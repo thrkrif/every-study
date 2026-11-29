@@ -14,8 +14,9 @@
 #      해당하는데 그 문서는 바뀌지 않았는가.
 #      문서를 고칠 내용이 없으면 커밋 메시지에 "Docs-Unchanged: <사유>" 줄을 넣어 건너뛴다.
 #      covers 패턴: ** 는 / 를 포함한 아무 문자열, * 는 / 를 뺀 문자열, ? 는 / 를 뺀 한 글자.
-#   6. (docs/PRD.md 와 docs/API.md 가 있을 때) API 엔드포인트 표마다 "화면" 열이 있고, 값이 PRD 5장의
-#      화면 번호·"공통"·"없음: <이유>" 중 하나인가 (화면 추적)
+#   6. (docs/PRD.md 와 API·PLAN 중 하나가 있을 때) FR 추적. PRD 4장 FR 표가 맞는가, API 오퍼레이션마다
+#      "요구사항" 열에 PRD 에 있는 FR(또는 "없음: <이유>")이 있는가, PLAN 작업에 [BE]·[FE]·[공통] 태그가
+#      있고 FR 줄이 PRD 에 있는 FR 인가, FR 마다 [BE] 작업이, 화면이 있는 FR 마다 [FE] 작업이 있는가
 #
 # 한계: 문서 내용이 바뀌었는데 version 을 올리지 않은 경우는 알 수 없다 (사람이 판단).
 #       covers 검사는 문서 파일이 바뀌었는지만 본다. 맞게 고쳤는지는 리뷰가 본다.
@@ -211,122 +212,91 @@ if [ -n "$MERGE_BASE" ] && [ -n "$COVERS" ]; then
   done < <(printf '%s' "$COVERS" | cut -f1 | sort -u)
 fi
 
-# ── 6. 화면 추적: API 의 쓰임새마다 그것을 쓰는 PRD 화면이 있는가 ──
-# 하위 문서(API)가 상위 문서(PRD)에 없는 기능을 조용히 더하는 것을 막는다 (PLAN T-073).
-# 엔드포인트 표("| 메서드 경로 |" 로 시작하는 머리 행)마다 "화면" 열이 있어야 하고, 값은 다음 중 하나다.
-#   - PRD "## 5. 화면 목록" 에 있는 번호들 (쉼표로 구분. 예: 2, 10)
-#     같은 화면에서 쓰임새가 둘 이상이거나 구분해 두고 싶으면 번호(쓰임새)로 적는다. 예: 2(온보딩), 10(수정)
-#   - 공통 (모든 화면이 쓰는 인증·메타 등)
-#   - 없음: <이유> (화면이 쓰지 않는 API. 이유를 반드시 적는다)
-PRD_DOC="$ROOT/docs/PRD.md"; API_DOC="$ROOT/docs/API.md"
-if [ -f "$PRD_DOC" ] && [ -f "$API_DOC" ]; then
-  screens="$(LC_ALL=C awk '/^## 5\. 화면 목록/ { f = 1; next } /^## / { f = 0 }
-                  f && /^[0-9]+\. / { n = $0; sub(/\..*/, "", n); printf "%s ", n }' "$PRD_DOC")"
-  if [ -z "$screens" ]; then
-    report "PRD.md" "화면 추적: '## 5. 화면 목록' 에서 번호 목록(1. 2. …)을 찾지 못함" \
-      "API.md 의 화면 열을 검사하려면 PRD 5장의 화면 번호가 필요합니다."
-  else
-    while IFS=$'\t' read -r line msg; do
-      [ -n "$line" ] && report "API.md" "화면 추적 ${line}행: $msg" \
-        "PRD 5장의 화면 번호(쉼표 구분), '공통', '없음: <이유>' 중 하나를 적으세요. PRD 에 없는 쓰임새라면 PRD 를 먼저 고치거나 PLAN 7장에 X 로 등록하세요."
-    done < <(LC_ALL=C awk -v screens="$screens" '
-      BEGIN { n = split(screens, s, " "); for (i = 1; i <= n; i++) ok[s[i]] = 1 }
-      function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
-      {
-        row = $0; gsub(/\\\|/, "\001", row)          # 셀 안의 \| 는 구분자가 아니다
-      }
-      index($0, "| 메서드 경로 |") == 1 {
-        intable = 1; col = 0
-        m = split(row, h, "|")
-        for (i = 2; i < m; i++) if (trim(h[i]) == "화면") col = i
-        if (!col) printf "%d\t엔드포인트 표에 \"화면\" 열이 없음\n", NR
-        next
-      }
-      intable && $0 ~ /^[|][ :|-]+[|][ \t]*$/ { next }   # 구분 행
-      intable && substr($0, 1, 1) == "|" {
-        if (!col) next
-        m = split(row, c, "|"); v = trim(c[col])
-        if (v == "공통") next
-        if (v ~ /^없음: *[^ ]/) next
-        if (v == "" ) { printf "%d\t화면 칸이 비었음\n", NR; next }
-        k = split(v, nums, /, */)
-        for (i = 1; i <= k; i++) {
-          x = trim(nums[i])
-          if (x !~ /^[0-9]+([(][^()]+[)])?$/) { printf "%d\t화면 항목 형식이 틀림: \"%s\" (번호 또는 번호(쓰임새))\n", NR, x; continue }
-          sub(/[(].*$/, "", x)
-          if (!(x in ok)) printf "%d\tPRD 5장에 없는 화면: \"%s\"\n", NR, x
-        }
-        next
-      }
-      { intable = 0 }
-    ' "$API_DOC")
-  fi
-fi
-
-# ── 7. 쓰임새 추적: API 의 (엔드포인트, 화면) 쌍마다 그것을 화면으로 만드는 [프론트] 작업이 있는가 ──
-# PLAN 의 "선행" 은 순서만 정하고, 백엔드가 만든 기능을 어느 프론트 작업이 받는지는 정하지 않는다.
-# 그래서 한 엔드포인트의 두 번째 쓰임새(PUT /me/profile 의 수정)가 어느 작업에도 없이 지나갔다 (PLAN T-074).
-# [프론트] 작업의 "  - 쓰임새:" 줄에 `메서드 경로` 화면항목 을 " · " 로 이어 적는다.
-#   예: - 쓰임새: `PUT /me/profile` 10(수정) · `GET /users/{id}` 10, 14
-# 경로의 /api/v1 과 ?쿼리 는 비교할 때 뺀다. 화면 항목은 API 화면 열에 적힌 그대로 써야 한다.
-# '공통' · '없음: …' 행은 짝지을 필요가 없다.
-PLAN_DOC="$ROOT/docs/PLAN.md"
-if [ -f "$API_DOC" ] && [ -f "$PLAN_DOC" ]; then
+# ── 6. FR 추적: PRD 기능 ID(FR)로 PRD·API·PLAN 을 잇는다 (PLAN T-073·T-074·T-075) ──
+# 하위 문서가 PRD 에 없는 기능을 조용히 더하는 것과, PRD 기능을 맡은 작업이 빠지는 것을 막는다.
+#   PRD   4장 FR 표: "| FR-0103 | 기능 | 화면 |". 화면은 5장 번호(쉼표 구분) 또는 없음
+#   API   "| 메서드 경로 |" 로 시작하는 표마다 "요구사항" 열. 값은 FR ID(쉼표 구분) 또는 "없음: <이유>"
+#   PLAN  작업 제목 "- [ ] T-번호 [BE|FE|공통] 제목", 기능 작업은 "  - FR: FR-0101, FR-0102" 줄
+#   검사  FR 마다 [BE] 작업이 있어야 하고, 화면이 있는 FR 은 [FE] 작업도 있어야 한다
+PRD_DOC="$ROOT/docs/PRD.md"; API_DOC="$ROOT/docs/API.md"; PLAN_DOC="$ROOT/docs/PLAN.md"
+if [ -f "$PRD_DOC" ] && { [ -f "$API_DOC" ] || [ -f "$PLAN_DOC" ]; }; then
+  files=("$PRD_DOC"); [ -f "$API_DOC" ] && files+=("$API_DOC"); [ -f "$PLAN_DOC" ] && files+=("$PLAN_DOC")
   while IFS=$'\t' read -r doc line msg; do
-    [ -n "$doc" ] && report "$doc" "쓰임새 추적 ${line}행: $msg" \
-      "API 화면 열의 (엔드포인트, 화면 항목)마다 그것을 만드는 [프론트] 작업의 '쓰임새' 줄에 적으세요. 맡을 작업이 없으면 PLAN 에 작업을 추가하세요."
-  done < <(LC_ALL=C awk '
+    [ -n "$doc" ] && report "$doc" "FR 추적 ${line}행: $msg" \
+      "PRD 4장 FR 표가 기능의 원본입니다. API 오퍼레이션은 '요구사항' 열에, PLAN 작업은 'FR' 줄에 그 ID를 적고, FR 마다 [BE] 작업(화면이 있으면 [FE] 작업도)을 두세요. PRD 에 없는 기능이면 PRD 를 먼저 고치거나 PLAN 7장에 X 로 등록하세요."
+  done < <(LC_ALL=C awk -v prd="$PRD_DOC" -v api="$API_DOC" -v plan="$PLAN_DOC" -v hasplan="$([ -f "$PLAN_DOC" ] && echo 1)" '
     function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
-    function norm(x) { sub(/\/api\/v1/, "", x); sub(/[?].*$/, "", x); return trim(x) }
-    FNR == 1 { file++ }
-    file == 1 {
-      row = $0; gsub(/\\\|/, "\001", row)
+    function isid(x) { return x ~ /^FR-[0-9][0-9][0-9][0-9]$/ }
+    # PRD: 5장 화면 번호와 FR 표
+    FILENAME == prd && /^## 5\. 화면 목록/ { s5 = 1; next }
+    FILENAME == prd && /^## / { s5 = 0 }
+    FILENAME == prd && s5 && /^[0-9]+\. / { n = $0; sub(/\..*/, "", n); screen[n] = 1; next }
+    FILENAME == prd && index($0, "| FR-") == 1 {
+      m = split($0, c, "|"); id = trim(c[2]); sc = trim(c[4])
+      if (!isid(id)) { printf "PRD.md\t%d\tFR ID 형식이 틀림: \"%s\" (FR-0103 형식)\n", FNR, id; next }
+      if (id in fr) { printf "PRD.md\t%d\tFR ID 가 겹침: %s\n", FNR, id; next }
+      fr[id] = FNR; frsc[id] = sc; order[++nfr] = id; next
+    }
+    # API: 요구사항 열
+    FILENAME == api {
+      row = $0; gsub(/\\\|/, "\001", row)          # 셀 안의 \| 는 구분자가 아니다
       if (index($0, "| 메서드 경로 |") == 1) {
-        intable = 1; col = 0
-        m = split(row, h, "|")
-        for (i = 2; i < m; i++) if (trim(h[i]) == "화면") col = i
+        intable = 1; col = 0; m = split(row, h, "|")
+        for (i = 2; i < m; i++) if (trim(h[i]) == "요구사항") col = i
+        if (!col) printf "API.md\t%d\t엔드포인트 표에 \"요구사항\" 열이 없음\n", FNR
         next
       }
       if (intable && $0 ~ /^[|][ :|-]+[|][ \t]*$/) next
       if (intable && substr($0, 1, 1) == "|") {
         if (!col) next
-        m = split(row, c, "|")
-        if (!match(c[2], /`[^`]+`/)) next
-        k = norm(substr(c[2], RSTART + 1, RLENGTH - 2)); known[k] = 1
-        v = trim(c[col])
-        if (v == "" || v == "공통" || v ~ /^없음:/) next
-        n = split(v, it, /, */)
-        for (i = 1; i <= n; i++) { q = k SUBSEP trim(it[i]); if (!(q in need)) { need[q] = FNR; order[++cnt] = q } }
+        m = split(row, c, "|"); v = trim(c[col])
+        if (v ~ /^없음: *[^ ]/) next
+        if (v == "") { printf "API.md\t%d\t요구사항 칸이 비었음\n", FNR; next }
+        k = split(v, ids, /, */)
+        for (i = 1; i <= k; i++) { x = trim(ids[i])
+          if (!isid(x)) printf "API.md\t%d\t요구사항 값이 FR ID 가 아님: \"%s\" (\"없음: <이유>\" 도 가능)\n", FNR, x
+          else if (!(x in fr)) printf "API.md\t%d\tPRD FR 표에 없는 FR: %s\n", FNR, x
+        }
         next
       }
       intable = 0; next
     }
-    /^- \[.\] T-/ { fe = index($0, "[프론트]") > 0; next }
-    /^  - 쓰임새:/ {
-      if (!fe) { printf "PLAN.md\t%d\t쓰임새 줄은 [프론트] 작업에만 둔다\n", FNR; next }
-      rest = $0; sub(/^  - 쓰임새:[ ]*/, "", rest)
-      n = split(rest, parts, / · /)
-      for (i = 1; i <= n; i++) {
-        p = trim(parts[i])
-        if (!match(p, /^`[^`]+`/)) { printf "PLAN.md\t%d\t형식이 틀림: \"%s\" (`메서드 경로` 화면항목)\n", FNR, p; continue }
-        k = norm(substr(p, 2, RLENGTH - 2)); items = trim(substr(p, RLENGTH + 1))
-        if (!(k in known)) { printf "PLAN.md\t%d\tAPI 표에 없는 엔드포인트: \"%s\"\n", FNR, k; continue }
-        if (items == "") { printf "PLAN.md\t%d\t화면 항목이 없음: \"%s\"\n", FNR, k; continue }
-        m = split(items, it, /, */)
-        for (j = 1; j <= m; j++) {
-          q = k SUBSEP trim(it[j])
-          if (q in need) got[q] = 1
-          else printf "PLAN.md\t%d\tAPI 화면 열에 없는 쓰임새: \"%s %s\"\n", FNR, k, trim(it[j])
-        }
+    # PLAN: 작업 태그와 FR 줄
+    FILENAME == plan && /^- \[.\] T-/ {
+      tag = ""
+      if ($0 ~ /^- \[.\] T-[0-9A-Za-z]+ \[BE\] /) tag = "BE"
+      else if ($0 ~ /^- \[.\] T-[0-9A-Za-z]+ \[FE\] /) tag = "FE"
+      else if ($0 ~ /^- \[.\] T-[0-9A-Za-z]+ \[공통\] /) tag = "공통"
+      t = $0; if (match(t, /T-[0-9A-Za-z]+/)) t = substr(t, RSTART, RLENGTH)
+      if (tag == "") printf "PLAN.md\t%d\t작업 제목에 [BE]·[FE]·[공통] 태그가 없음: %s\n", FNR, t
+      next
+    }
+    FILENAME == plan && /^  - FR:/ {
+      if (tag != "BE" && tag != "FE") { printf "PLAN.md\t%d\tFR 줄은 [BE]·[FE] 작업에만 둔다\n", FNR; next }
+      v = $0; sub(/^  - FR:[ ]*/, "", v); k = split(v, ids, /, */)
+      if (trim(v) == "") { printf "PLAN.md\t%d\tFR 줄이 비었음\n", FNR; next }
+      for (i = 1; i <= k; i++) { x = trim(ids[i])
+        if (!isid(x)) printf "PLAN.md\t%d\tFR ID 형식이 틀림: \"%s\"\n", FNR, x
+        else if (!(x in fr)) printf "PLAN.md\t%d\tPRD FR 표에 없는 FR: %s\n", FNR, x
+        else if (tag == "BE") be[x] = 1; else fe[x] = 1
       }
+      next
     }
     END {
-      for (i = 1; i <= cnt; i++) if (!(order[i] in got)) {
-        split(order[i], z, SUBSEP)
-        printf "API.md\t%d\t맡은 [프론트] 작업이 없는 쓰임새: \"%s %s\"\n", need[order[i]], z[1], z[2]
+      if (!nfr) { printf "PRD.md\t0\t4장 FR 표(\"| FR-0101 | 기능 | 화면 |\" 행)를 찾지 못함\n"; exit }
+      for (i = 1; i <= nfr; i++) {
+        id = order[i]; sc = frsc[id]; ui = 0
+        if (sc == "") printf "PRD.md\t%d\t%s 의 화면 칸이 비었음 (번호 또는 없음)\n", fr[id], id
+        else if (sc != "없음") {
+          ui = 1; k = split(sc, ns, /, */)
+          for (j = 1; j <= k; j++) if (!(trim(ns[j]) in screen)) printf "PRD.md\t%d\t%s 의 화면이 5장에 없음: \"%s\"\n", fr[id], id, trim(ns[j])
+        }
+        if (!hasplan) continue
+        if (!(id in be)) printf "PRD.md\t%d\t%s 를 맡은 [BE] 작업이 PLAN 에 없음\n", fr[id], id
+        if (ui && !(id in fe)) printf "PRD.md\t%d\t%s 는 화면(%s)이 있는데 맡은 [FE] 작업이 PLAN 에 없음\n", fr[id], id, sc
       }
     }
-  ' "$API_DOC" "$PLAN_DOC")
+  ' "${files[@]}")
 fi
 
 if [ "$ERR" -gt 0 ]; then
