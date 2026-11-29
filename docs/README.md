@@ -70,7 +70,7 @@ covers:                  # 이 문서가 설명하는 코드 경로 (코드가 �
 
 ### 검사 (`tools/docs-check.sh`)
 
-CI(`docs` job)가 모든 `docs/**/*.md`를 검사하고, 로컬 pre-commit은 같은 검사를 **경고로만** 보여 준다. `covers` 검사는 비교할 기준 브랜치가 있을 때만 한다 (CI는 PR의 대상 브랜치, pre-commit은 `origin/develop`. 직접 실행: `bash tools/docs-check.sh --base origin/develop`).
+CI(`docs` job)가 모든 `docs/**/*.md`를 검사하고, 로컬 pre-commit은 같은 검사를 **경고로만** 보여 준다. `covers` 검사는 비교할 기준 브랜치가 있을 때만 한다 (CI는 PR의 대상 브랜치, pre-commit은 `origin/develop`. 직접 실행: `bash tools/docs-check.sh --base origin/develop`). `bash tools/docs-check.sh --matrix`는 검사 대신 **FR 추적표**(FR마다 화면·API 오퍼레이션·`[BE]`·`[FE]` 작업, 빠진 작업은 `**없음**`, 열린 작업은 `(열림)`)를 출력한다. 손으로 관리하는 표가 아니라 매번 문서에서 만든다.
 
 | 검사 | 실패 조건 |
 |---|---|
