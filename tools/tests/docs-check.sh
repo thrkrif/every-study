@@ -147,66 +147,68 @@ expect 2 "--base 에 값이 없음" --base
 repo; expect 2 "--base 에 없는 참조" --root "$d" --base nope
 d="$(fresh)"; expect 2 "git 저장소가 아닌데 --base" --root "$d" --base develop
 
-echo "== ⑧ 화면 추적 (API 화면 열)"
-# PRD 5장 화면 목록과 API 엔드포인트 표를 만든다: <디렉토리> <API 표 본문 행들>
-screens() {
-  printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n\n## 5. 화면 목록\n\n1. 로그인\n2. 온보딩\n10. 마이페이지\n\n## 6. 다음\n\n1. 화면 아님\n' > "$1/docs/PRD.md"
-  printf -- '---\nstatus: draft\n---\n\n# API\n\n| 메서드 경로 | 권한 | 화면 | 설명 |\n|---|---|---|---|\n%s\n\n본문\n' "$2" > "$1/docs/API.md"
+echo "== ⑧ FR 추적 (PRD FR 표 · API 요구사항 열 · PLAN FR 줄)"
+# <디렉토리> <API 표 본문 행들> <PLAN 작업 줄들>. PLAN 이 비면 PLAN.md 를 만들지 않는다
+frset() {
+  printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n\n## 4. 기능\n\n| ID | 기능 | 화면 |\n|---|---|---|\n| FR-0102 | 온보딩 | 2 |\n| FR-0103 | 정보 수정 | 10 |\n| FR-0603 | 자동 판정 | 없음 |\n\n## 5. 화면 목록\n\n1. 로그인\n2. 온보딩\n10. 마이페이지\n\n## 6. 다음\n\n1. 화면 아님\n' > "$1/docs/PRD.md"
+  printf -- '---\nstatus: draft\n---\n\n# API\n\n| 메서드 경로 | 권한 | 요구사항 | 설명 |\n|---|---|---|---|\n%s\n\n본문\n' "$2" > "$1/docs/API.md"
+  [ -n "$3" ] && printf -- '---\nstatus: draft\n---\n\n# PLAN\n\n%s\n' "$3" > "$1/docs/PLAN.md"
+  return 0
 }
-d="$(fresh)"; screens "$d" '| `PUT /me/profile` | 회원 | 2, 10 | 온보딩·수정 |
-| `GET /me` | 회원 | 공통 | 내 정보 |
+API_OK='| `PUT /api/v1/me/profile` | 회원 | FR-0102, FR-0103 | 온보딩·수정 |
 | `GET /a\|b` | 운영자 | 없음: API 로만 조회 | 셀 안의 \| 는 구분자가 아님 |'
-expect 0 "번호·공통·없음: 이유" --root "$d"
-d="$(fresh)"; screens "$d" '| `GET /x` | 회원 | 14 | PRD 에 없는 화면 |'
-expect 1 "PRD 5장에 없는 번호" --root "$d"; expect_msg "없는 번호 메시지" "PRD 5장에 없는 화면" --root "$d"
-d="$(fresh)"; screens "$d" '| `GET /x` | 회원 |  | 빈 칸 |'
-expect 1 "빈 화면 칸" --root "$d"; expect_msg "빈 칸 메시지" "비었음" --root "$d"
-d="$(fresh)"; screens "$d" '| `GET /x` | 회원 | 없음: | 이유 없음 |'
+PLAN_OK='- [x] T-006 [BE] 내 정보 API
+  - FR: FR-0102, FR-0103
+- [x] T-031 [BE] 판정 배치
+  - FR: FR-0603
+- [x] T-001 [공통] 뼈대
+- [x] T-007 [FE] 온보딩 화면
+  - FR: FR-0102
+- [ ] T-072 [FE] 정보 수정 화면
+  - FR: FR-0103'
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
+expect 0 "FR·요구사항·태그가 모두 맞음 (열린 작업도 인정, 화면 없는 FR 은 BE 만)" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "${PLAN_OK%$'\n'*}"
+expect 1 "FR-0103 을 맡은 FE 작업 없음 (T-072 사례)" --root "$d"
+expect_msg "FE 없음 메시지" "FR-0103 는 화면(10)이 있는데 맡은 \[FE\] 작업이 PLAN 에 없음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$(printf '%s\n' "$PLAN_OK" | grep -vxF -- '  - FR: FR-0603')"
+expect 1 "화면 없는 FR 도 BE 작업은 필요" --root "$d"; expect_msg "BE 없음 메시지" "FR-0603 를 맡은 \[BE\] 작업" --root "$d"
+d="$(fresh)"; frset "$d" '| `PUT /me/nickname` | 회원 |  | FR 없는 새 기능 |' "$PLAN_OK"
+expect 1 "요구사항 칸이 빔 (범위 추가)" --root "$d"; expect_msg "빈 칸 메시지" "요구사항 칸이 비었음" --root "$d"
+d="$(fresh)"; frset "$d" '| `PUT /me/x` | 회원 | FR-0999 | 없는 FR |' "$PLAN_OK"
+expect 1 "API 가 PRD 에 없는 FR 을 적음" --root "$d"; expect_msg "없는 FR 메시지" "PRD FR 표에 없는 FR: FR-0999" --root "$d"
+d="$(fresh)"; frset "$d" '| `PUT /me/x` | 회원 | 2 | 화면 번호를 적음 |' "$PLAN_OK"
+expect 1 "요구사항 값이 FR ID 가 아님" --root "$d"
+d="$(fresh)"; frset "$d" '| `GET /x` | 회원 | 없음: | 이유 없음 |' "$PLAN_OK"
 expect 1 "이유 없는 없음" --root "$d"
-d="$(fresh)"; screens "$d" '| `GET /x` | 회원 | 1 | 설명 |'
-printf '\n| 메서드 경로 | 권한 | 설명 |\n|---|---|---|\n| `GET /y` | 회원 | 화면 열 없음 |\n' >> "$d/docs/API.md"
-expect 1 "화면 열이 없는 표" --root "$d"; expect_msg "열 없음 메시지" "\"화면\" 열이 없음" --root "$d"
-d="$(fresh)"; screens "$d" '| `GET /x` | 회원 | 1 | 설명 |'
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
+printf '\n| 메서드 경로 | 권한 | 설명 |\n|---|---|---|\n| `GET /y` | 회원 | 열 없음 |\n' >> "$d/docs/API.md"
+expect 1 "요구사항 열이 없는 표" --root "$d"; expect_msg "열 없음 메시지" "\"요구사항\" 열이 없음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [ ] T-099 태그 없는 작업"
+expect 1 "태그 없는 작업" --root "$d"; expect_msg "태그 메시지" "태그가 없음: T-099" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [ ] T-099 [공통] 도구
+  - FR: FR-0102"
+expect 1 "공통 작업의 FR 줄" --root "$d"; expect_msg "공통 FR 메시지" "\[BE\]·\[FE\] 작업에만" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [ ] T-099 [BE] 없는 기능
+  - FR: FR-0999"
+expect 1 "PLAN 이 PRD 에 없는 FR 을 적음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
+python3 - "$d/docs/PRD.md" <<'PY'
+import sys;p=sys.argv[1];s=open(p).read();s=s.replace('| FR-0603 |','| FR-0103 | 중복 | 2 |\n| FR-14 | 형식 틀림 | 2 |\n| FR-0701 | 없는 화면 | 14 |\n| FR-0603 |',1);open(p,'w').write(s)
+PY
+expect 1 "PRD FR 표 오류" --root "$d"
+expect_msg "중복 메시지" "FR ID 가 겹침: FR-0103" --root "$d"
+expect_msg "형식 메시지" "FR ID 형식이 틀림" --root "$d"
+expect_msg "없는 화면 메시지" "FR-0701 의 화면이 5장에 없음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" ""
 printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n' > "$d/docs/PRD.md"
-expect 1 "PRD 에 화면 목록이 없음" --root "$d"
-d="$(fresh)"; expect 0 "API.md 가 없으면 건너뜀" --root "$d"
-d="$(fresh)"; screens "$d" '| `PUT /me/profile` | 회원 | 2(온보딩), 10(수정) | 쓰임새 표기 |'
-expect 0 "번호(쓰임새) 표기" --root "$d"
-d="$(fresh)"; screens "$d" '| `PUT /me/profile` | 회원 | 10( | 괄호가 닫히지 않음 |'
-expect 1 "화면 항목 형식" --root "$d"; expect_msg "형식 메시지" "형식이 틀림" --root "$d"
-d="$(fresh)"; screens "$d" '| `PUT /me/profile` | 회원 | 14(수정) | 없는 번호 |'
-expect 1 "쓰임새 붙은 없는 번호" --root "$d"
-
-echo "== ⑨ 쓰임새 추적 (API 화면 열 ↔ PLAN [프론트] 작업)"
-# 화면 열이 있는 API 와 PLAN 을 만든다: <디렉토리> <PLAN 작업 줄들>
-usage() {
-  screens "$1" '| `PUT /api/v1/me/profile` | 회원 | 2(온보딩), 10(수정) | 온보딩·수정 |
-| `GET /api/v1/me/studies?role=host\|member` | 회원 | 10 | 쿼리는 비교에서 뺀다 |
-| `GET /api/v1/me` | 회원 | 공통 | 짝 불필요 |
-| `GET /api/v1/x` | 운영자 | 없음: API 로만 | 짝 불필요 |'
-  printf -- '---\nstatus: draft\n---\n\n# PLAN\n\n%s\n' "$2" > "$1/docs/PLAN.md"
-}
-d="$(fresh)"; usage "$d" '- [x] T-007 [프론트] 온보딩
-  - 쓰임새: `PUT /me/profile` 2(온보딩)
-- [ ] T-036 [프론트] 마이페이지
-  - 쓰임새: `PUT /api/v1/me/profile` 10(수정) · `GET /me/studies` 10'
-expect 0 "모든 쓰임새를 맡음 (/api/v1 생략·포함 모두)" --root "$d"
-d="$(fresh)"; usage "$d" '- [x] T-007 [프론트] 온보딩
-  - 쓰임새: `PUT /me/profile` 2(온보딩) · `GET /me/studies` 10'
-expect 1 "수정 쓰임새를 맡은 작업 없음 (T-072 사례)" --root "$d"
-expect_msg "맡지 않음 메시지" "맡은 \[프론트\] 작업이 없는 쓰임새: \"PUT /me/profile 10(수정)\"" --root "$d"
-d="$(fresh)"; usage "$d" '- [x] T-007 [프론트] 온보딩
-  - 쓰임새: `PUT /me/profile` 2(온보딩), 10(수정) · `GET /me/studies` 10 · `GET /nope` 3'
-expect 1 "API 에 없는 엔드포인트" --root "$d"; expect_msg "없는 엔드포인트 메시지" "API 표에 없는 엔드포인트" --root "$d"
-d="$(fresh)"; usage "$d" '- [x] T-007 [프론트] 온보딩
-  - 쓰임새: `PUT /me/profile` 2, 10(수정) · `GET /me/studies` 10'
-expect 1 "API 와 다르게 적은 화면 항목" --root "$d"; expect_msg "다른 항목 메시지" "API 화면 열에 없는 쓰임새" --root "$d"
-d="$(fresh)"; usage "$d" '- [x] T-006 내 정보 API
-  - 쓰임새: `PUT /me/profile` 2(온보딩), 10(수정) · `GET /me/studies` 10'
-expect 1 "백엔드 작업의 쓰임새 줄" --root "$d"; expect_msg "프론트 전용 메시지" "\[프론트\] 작업에만" --root "$d"
-d="$(fresh)"; usage "$d" '- [x] T-007 [프론트] 온보딩
-  - 쓰임새: PUT /me/profile 2(온보딩)'
-expect 1 "백틱 없는 쓰임새" --root "$d"
+expect 1 "API 가 있는데 PRD 에 FR 표가 없음" --root "$d"; expect_msg "FR 표 없음 메시지" "FR 표" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" ""
+expect 0 "PLAN 이 없으면 작업 커버리지는 건너뜀" --root "$d"
+d="$(fresh)"; expect 0 "API·PLAN 이 없으면 건너뜀" --root "$d"
 
 echo
 echo "통과 $pass · 실패 $fail"
