@@ -4,6 +4,7 @@
 #   bash tools/docs-check.sh --warn           # 같은 검사를 하되 항상 0 (로컬 pre-commit)
 #   bash tools/docs-check.sh --root <저장소>  # 다른 저장소 루트를 검사 (테스트용)
 #   bash tools/docs-check.sh --base <git 참조> # covers 검사도 한다 (5번). 예: --base origin/develop
+#   bash tools/docs-check.sh --matrix         # 검사 대신 FR 추적표(FR·화면·API·BE·FE 작업)를 출력하고 0
 #
 # 검사 항목 (docs/**/*.md 전부)
 #   1. 맨 위에 닫힌 YAML 머리말이 있고 status 가 draft|confirmed|superseded 인가
@@ -25,6 +26,7 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WARN=0
 BASE=""
+MATRIX=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --warn) WARN=1 ;;
@@ -32,13 +34,75 @@ while [ $# -gt 0 ]; do
             ROOT="$(cd "$2" && pwd)"; shift ;;
     --base) [ -n "${2:-}" ] || { echo "--base 에 git 참조가 필요합니다 (예: origin/develop)" >&2; exit 2; }
             BASE="$2"; shift ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    --matrix) MATRIX=1 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) echo "알 수 없는 옵션: $1" >&2; exit 2 ;;
   esac
   shift
 done
 
 [ -d "$ROOT/docs" ] || exit 0   # 문서가 없는 저장소는 검사할 것이 없다
+
+# ── --matrix: FR 추적표. PRD FR 표를 기준으로 API 오퍼레이션과 PLAN 작업을 한 줄에 모은다 ──
+# 마일스톤 종료 점검(PLAN 2장 규칙 11)에서 사람이 훑어보는 용도다. 손으로 관리하는 표가 아니라 매번 문서에서 만든다.
+# 빠진 작업은 "**없음**", 화면이 없어 FE 가 필요 없으면 "-", 아직 열린 작업은 "T-029(열림)" 으로 보인다.
+if [ "$MATRIX" = 1 ]; then
+  PRD_DOC="$ROOT/docs/PRD.md"; API_DOC="$ROOT/docs/API.md"; PLAN_DOC="$ROOT/docs/PLAN.md"
+  [ -f "$PRD_DOC" ] || { echo "docs/PRD.md 가 없어 추적표를 만들 수 없습니다" >&2; exit 2; }
+  files=("$PRD_DOC"); [ -f "$API_DOC" ] && files+=("$API_DOC"); [ -f "$PLAN_DOC" ] && files+=("$PLAN_DOC")
+  LC_ALL=C awk -v prd="$PRD_DOC" -v api="$API_DOC" -v plan="$PLAN_DOC" '
+    function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    function add(arr, id, v) { arr[id] = (arr[id] == "" ? v : arr[id] ", " v) }
+    FILENAME == prd && index($0, "| FR-") == 1 {
+      split($0, c, "|"); id = trim(c[2]); if (id in name) next
+      name[id] = trim(c[3]); sc[id] = trim(c[4]); order[++n] = id; next
+    }
+    FILENAME == api {
+      row = $0; gsub(/\\\|/, "\001", row)
+      if (index($0, "| 메서드 경로 |") == 1) {
+        intable = 1; col = 0; m = split(row, h, "|")
+        for (i = 2; i < m; i++) if (trim(h[i]) == "요구사항") col = i
+        next
+      }
+      if (intable && $0 ~ /^[|][ :|-]+[|][ \t]*$/) next
+      if (intable && substr($0, 1, 1) == "|") {
+        if (!col) next
+        m = split(row, c, "|")
+        if (!match(c[2], /`[^`]+`/)) next
+        op = substr(c[2], RSTART + 1, RLENGTH - 2); sub(/\/api\/v1/, "", op); sub(/[?].*$/, "", op)
+        k = split(trim(c[col]), ids, /, */)
+        for (i = 1; i <= k; i++) add(apis, trim(ids[i]), "`" trim(op) "`")
+        next
+      }
+      intable = 0; next
+    }
+    FILENAME == plan && /^- \[.\] T-/ {
+      t = $0; match(t, /T-[0-9A-Za-z]+/); t = substr(t, RSTART, RLENGTH)
+      if ($0 !~ /^- \[x\]/) t = t "(열림)"
+      tag = ""
+      if ($0 ~ /^- \[.\] T-[0-9A-Za-z]+ \[BE\] /) tag = "BE"; else if ($0 ~ /^- \[.\] T-[0-9A-Za-z]+ \[FE\] /) tag = "FE"
+      next
+    }
+    FILENAME == plan && /^  - FR:/ {
+      v = $0; sub(/^  - FR:[ ]*/, "", v); k = split(v, ids, /, */)
+      for (i = 1; i <= k; i++) { x = trim(ids[i]); if (tag == "BE") add(be, x, t); else if (tag == "FE") add(fe, x, t) }
+      next
+    }
+    END {
+      print "| FR | 기능 | 화면 | API | BE | FE |"
+      print "|---|---|---|---|---|---|"
+      for (i = 1; i <= n; i++) {
+        id = order[i]; ui = (sc[id] != "없음")
+        b = (id in be) ? be[id] : "**없음**"; if (!(id in be)) mb++
+        f = (id in fe) ? fe[id] : (ui ? "**없음**" : "-"); if (ui && !(id in fe)) mf++
+        a = (id in apis) ? apis[id] : "-"
+        printf "| %s | %s | %s | %s | %s | %s |\n", id, name[id], sc[id], a, b, f
+      }
+      printf "\nFR %d개 · BE 작업 없음 %d · FE 작업 없음 %d\n", n, mb + 0, mf + 0
+    }
+  ' "${files[@]}"
+  exit 0
+fi
 
 MERGE_BASE=""
 if [ -n "$BASE" ]; then

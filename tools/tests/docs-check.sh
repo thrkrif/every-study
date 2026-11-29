@@ -210,6 +210,19 @@ d="$(fresh)"; frset "$d" "$API_OK" ""
 expect 0 "PLAN 이 없으면 작업 커버리지는 건너뜀" --root "$d"
 d="$(fresh)"; expect 0 "API·PLAN 이 없으면 건너뜀" --root "$d"
 
+echo "== ⑨ FR 추적표 (--matrix)"
+# expect_out <라벨> <패턴> <인자...>   (stdout 에 패턴이 있어야 하고 종료 코드는 0)
+expect_out() { local label="$1" pat="$2"; shift 2; local out rc; out="$(bash "$CHECK" "$@" 2>/dev/null)"; rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -qF -- "$pat"; then ok; else bad "$label (rc=$rc, 출력에 '$pat' 없음)"; fi; }
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
+expect_out "FR 한 줄에 API·BE·FE, 열린 작업 표시" '| FR-0103 | 정보 수정 | 10 | `PUT /me/profile` | T-006 | T-072(열림) |' --root "$d" --matrix
+expect_out "화면 없는 FR 은 FE 가 -, API 없으면 -" '| FR-0603 | 자동 판정 | 없음 | - | T-031 | - |' --root "$d" --matrix
+expect_out "요약 줄" 'FR 3개 · BE 작업 없음 0 · FE 작업 없음 0' --root "$d" --matrix
+d="$(fresh)"; frset "$d" "$API_OK" "${PLAN_OK%$'\n'*}"
+expect_out "빠진 FE 작업은 **없음**" '| FR-0103 | 정보 수정 | 10 | `PUT /me/profile` | T-006 | **없음** |' --root "$d" --matrix
+expect_out "빠진 수 요약" 'FE 작업 없음 1' --root "$d" --matrix
+d="$(fresh)"; rm "$d/docs/PRD.md"; expect 2 "PRD 가 없으면 2" --root "$d" --matrix
+
 echo
 echo "통과 $pass · 실패 $fail"
 [ "$fail" = 0 ]
