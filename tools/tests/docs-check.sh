@@ -150,7 +150,7 @@ d="$(fresh)"; expect 2 "git 저장소가 아닌데 --base" --root "$d" --base de
 echo "== ⑧ FR 추적 (PRD FR 표 · API 요구사항 열 · PLAN FR 줄)"
 # <디렉토리> <API 표 본문 행들> <PLAN 작업 줄들>. PLAN 이 비면 PLAN.md 를 만들지 않는다
 frset() {
-  printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n\n## 4. 기능\n\n| ID | 기능 | 화면 |\n|---|---|---|\n| FR-0102 | 온보딩 | 2 |\n| FR-0103 | 정보 수정 | 10 |\n| FR-0603 | 자동 판정 | 없음 |\n\n## 5. 화면 목록\n\n1. 로그인\n2. 온보딩\n10. 마이페이지\n\n## 6. 다음\n\n1. 화면 아님\n' > "$1/docs/PRD.md"
+  printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n\n## 4. 기능\n\n| ID | 기능 | 구현 | 화면 |\n|---|---|---|---|\n| FR-0102 | 온보딩 | BE + FE | SCR-02 온보딩 |\n| FR-0103 | 정보 수정 | BE + FE | SCR-10 마이페이지, SCR-15 내 정보 수정 |\n| FR-0603 | 자동 판정 | BE | - |\n\n## 5. 화면 목록\n\n| ID | 화면 | 담는 내용 |\n|---|---|---|\n| SCR-02 | 온보딩 | 입력 |\n| SCR-10 | 마이페이지 | 지표 |\n| SCR-15 | 내 정보 수정 | 수정 |\n\n## 6. 다음\n\n| SCR-99 | 5장 밖 | 무시 |\n' > "$1/docs/PRD.md"
   printf -- '---\nstatus: draft\n---\n\n# API\n\n| 메서드 경로 | 권한 | 요구사항 | 설명 |\n|---|---|---|---|\n%s\n\n본문\n' "$2" > "$1/docs/API.md"
   [ -n "$3" ] && printf -- '---\nstatus: draft\n---\n\n# PLAN\n\n%s\n' "$3" > "$1/docs/PLAN.md"
   return 0
@@ -170,7 +170,7 @@ d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
 expect 0 "FR·요구사항·태그가 모두 맞음 (열린 작업도 인정, 화면 없는 FR 은 BE 만)" --root "$d"
 d="$(fresh)"; frset "$d" "$API_OK" "${PLAN_OK%$'\n'*}"
 expect 1 "FR-0103 을 맡은 FE 작업 없음 (T-072 사례)" --root "$d"
-expect_msg "FE 없음 메시지" "FR-0103 는 화면(10)이 있는데 맡은 \[FE\] 작업이 PLAN 에 없음" --root "$d"
+expect_msg "FE 없음 메시지" "FR-0103 는 구현이 BE + FE 인데 맡은 \[FE\] 작업이 PLAN 에 없음" --root "$d"
 d="$(fresh)"; frset "$d" "$API_OK" "$(printf '%s\n' "$PLAN_OK" | grep -vxF -- '  - FR: FR-0603')"
 expect 1 "화면 없는 FR 도 BE 작업은 필요" --root "$d"; expect_msg "BE 없음 메시지" "FR-0603 를 맡은 \[BE\] 작업" --root "$d"
 d="$(fresh)"; frset "$d" '| `PUT /me/nickname` | 회원 |  | FR 없는 새 기능 |' "$PLAN_OK"
@@ -197,12 +197,22 @@ d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
 expect 1 "PLAN 이 PRD 에 없는 FR 을 적음" --root "$d"
 d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
 python3 - "$d/docs/PRD.md" <<'PY'
-import sys;p=sys.argv[1];s=open(p).read();s=s.replace('| FR-0603 |','| FR-0103 | 중복 | 2 |\n| FR-14 | 형식 틀림 | 2 |\n| FR-0701 | 없는 화면 | 14 |\n| FR-0603 |',1);open(p,'w').write(s)
+import sys;p=sys.argv[1];s=open(p).read();s=s.replace('| FR-0603 |','| FR-0103 | 중복 | BE | - |\n| FR-14 | 형식 틀림 | BE | - |\n| FR-0701 | 없는 화면 | BE + FE | SCR-14 공개 프로필 |\n| FR-0702 | 이름 다름 | BE + FE | SCR-10 마이 |\n| FR-0801 | 구현 틀림 | FE | - |\n| FR-0802 | BE 인데 화면 | BE | SCR-10 마이페이지 |\n| FR-0803 | 화면 없는 FE | BE + FE | - |\n| FR-0603 |',1);open(p,'w').write(s)
 PY
 expect 1 "PRD FR 표 오류" --root "$d"
 expect_msg "중복 메시지" "FR ID 가 겹침: FR-0103" --root "$d"
 expect_msg "형식 메시지" "FR ID 형식이 틀림" --root "$d"
 expect_msg "없는 화면 메시지" "FR-0701 의 화면이 5장에 없음" --root "$d"
+expect_msg "화면 이름 다름 메시지" "FR-0702 의 화면 이름이 5장" --root "$d"
+expect_msg "구현 값 메시지" "FR-0801 의 구현 칸은" --root "$d"
+expect_msg "BE 인데 화면 메시지" "FR-0802 는 구현이 BE 라" --root "$d"
+expect_msg "BE + FE 인데 화면 없음 메시지" "FR-0803 는 구현이 BE + FE 인데 화면이 없음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
+printf -- '---\nstatus: draft\n---\n\n# DESIGN\n\n| ID | 화면 | 주소 | 비고 |\n|---|---|---|---|\n| SCR-02 | 온보딩 | `/onboarding` | |\n| SCR-10 | 마이 | `/me` | |\n| SCR-77 | 없는 화면 | `/x` | |\n' > "$d/docs/DESIGN.md"
+expect 1 "DESIGN 화면 표 오류" --root "$d"
+expect_msg "DESIGN 이름 다름" "SCR-10 의 이름이 PRD 5장" --root "$d"
+expect_msg "DESIGN 없는 ID" "PRD 5장에 없는 화면 ID: SCR-77" --root "$d"
+expect_msg "DESIGN 주소 빠짐" "SCR-15(내 정보 수정)의 주소가" --root "$d"
 d="$(fresh)"; frset "$d" "$API_OK" ""
 printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n' > "$d/docs/PRD.md"
 expect 1 "API 가 있는데 PRD 에 FR 표가 없음" --root "$d"; expect_msg "FR 표 없음 메시지" "FR 표" --root "$d"
@@ -215,11 +225,11 @@ echo "== ⑨ FR 추적표 (--matrix)"
 expect_out() { local label="$1" pat="$2"; shift 2; local out rc; out="$(bash "$CHECK" "$@" 2>/dev/null)"; rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -qF -- "$pat"; then ok; else bad "$label (rc=$rc, 출력에 '$pat' 없음)"; fi; }
 d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
-expect_out "FR 한 줄에 API·BE·FE, 열린 작업 표시" '| FR-0103 | 정보 수정 | 10 | `PUT /me/profile` | T-006 | T-072(열림) |' --root "$d" --matrix
-expect_out "화면 없는 FR 은 FE 가 -, API 없으면 -" '| FR-0603 | 자동 판정 | 없음 | - | T-031 | - |' --root "$d" --matrix
+expect_out "FR 한 줄에 API·BE·FE, 열린 작업 표시" '| FR-0103 | 정보 수정 | BE + FE | SCR-10 마이페이지, SCR-15 내 정보 수정 | `PUT /me/profile` | T-006 | T-072(열림) |' --root "$d" --matrix
+expect_out "구현이 BE 면 FE 가 -, API 없으면 -" '| FR-0603 | 자동 판정 | BE | - | - | T-031 | - |' --root "$d" --matrix
 expect_out "요약 줄" 'FR 3개 · BE 작업 없음 0 · FE 작업 없음 0' --root "$d" --matrix
 d="$(fresh)"; frset "$d" "$API_OK" "${PLAN_OK%$'\n'*}"
-expect_out "빠진 FE 작업은 **없음**" '| FR-0103 | 정보 수정 | 10 | `PUT /me/profile` | T-006 | **없음** |' --root "$d" --matrix
+expect_out "빠진 FE 작업은 **없음**" '| FR-0103 | 정보 수정 | BE + FE | SCR-10 마이페이지, SCR-15 내 정보 수정 | `PUT /me/profile` | T-006 | **없음** |' --root "$d" --matrix
 expect_out "빠진 수 요약" 'FE 작업 없음 1' --root "$d" --matrix
 d="$(fresh)"; rm "$d/docs/PRD.md"; expect 2 "PRD 가 없으면 2" --root "$d" --matrix
 

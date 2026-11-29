@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.14"
+version: "0.15"
 based_on:
-  - docs/PRD.md@0.21
+  - docs/PRD.md@0.22
 covers:
   - frontend/src/styles/**
   - frontend/src/components/**
@@ -241,6 +241,31 @@ covers:
 ## 6. 화면 구조 (M1)
 
 모든 화면은 360px 기준, 왼쪽 정렬이다. 가운데 정렬은 로그인과 빈 화면에서만 쓴다.
+
+### 화면 ID와 주소
+
+[PRD](PRD.md) 5장의 화면 ID마다 실제 주소를 적는다. PRD FR 표의 "화면" 칸에 적힌 ID를 여기서 찾아 바로 열어 볼 수 있다. 화면을 새로 만들 때는 PRD 5장에 ID를 먼저 정하고, 이 표에 주소를 더하고, 아래 화면 구조에 배치를 적은 뒤 FE 작업을 시작한다(시안 역할). `bash tools/docs-check.sh`가 PRD 5장의 모든 ID가 이 표에 같은 이름으로 있는지 검사한다.
+
+| ID | 화면 | 주소 | 비고 |
+|---|---|---|---|
+| SCR-01 | 랜딩/로그인 | `/login` | 비회원 첫 화면은 목록(`/`)이고 로그인은 헤더에서 연다 |
+| SCR-02 | 온보딩 | `/onboarding` |  |
+| SCR-03 | 스터디 목록 | `/` |  |
+| SCR-04 | 스터디 상세 | `/studies/{id}` |  |
+| SCR-05 | 스터디 만들기 | `/studies/new` |  |
+| SCR-06 | 내 스터디 관리 | `/studies/{id}/manage` | 주최자만 |
+| SCR-07 | 체크인 | 아직 없음 | PLAN T-029에서 만든다 |
+| SCR-08 | 채팅방 | `/studies/{id}/chat` |  |
+| SCR-09 | 새 주최자 안내 | `/studies/{id}/chat` | 채팅방 안의 승계 안내. 따로 주소가 없다 |
+| SCR-10 | 마이페이지 | `/me` |  |
+| SCR-11 | 이의 신청 | `/me/appeals`, `/studies/{id}/appeals` | 뒤는 주최자의 1차 의견 |
+| SCR-12 | 알림 센터 | `/notifications` |  |
+| SCR-13 | 관리자 | `/admin`, `/admin/appeals`, `/admin/reports` | 제재 관리는 신고 큐 화면 안에 있다 |
+| SCR-14 | 공개 프로필 | `/users/{id}` |  |
+| SCR-15 | 내 정보 수정 | `/me/edit` |  |
+| SCR-16 | 알림 설정 | `/notifications/settings` |  |
+| SCR-17 | 내 스터디 목록 | `/me/studies` |  |
+| SCR-18 | 탈퇴 | `/me/withdraw` |  |
 
 ### 폭에 따른 배치
 
