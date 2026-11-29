@@ -4,7 +4,7 @@
 #   bash tools/docs-check.sh --warn           # 같은 검사를 하되 항상 0 (로컬 pre-commit)
 #   bash tools/docs-check.sh --root <저장소>  # 다른 저장소 루트를 검사 (테스트용)
 #   bash tools/docs-check.sh --base <git 참조> # covers 검사도 한다 (5번). 예: --base origin/develop
-#   bash tools/docs-check.sh --matrix         # 검사 대신 FR 추적표(FR·화면·API·BE·FE 작업)를 출력하고 0
+#   bash tools/docs-check.sh --matrix         # 검사 대신 FR 추적표(FR·구현·화면·API·BE·FE 작업)를 출력하고 0
 #
 # 검사 항목 (docs/**/*.md 전부)
 #   1. 맨 위에 닫힌 YAML 머리말이 있고 status 가 draft|confirmed|superseded 인가
@@ -17,7 +17,8 @@
 #      covers 패턴: ** 는 / 를 포함한 아무 문자열, * 는 / 를 뺀 문자열, ? 는 / 를 뺀 한 글자.
 #   6. (docs/PRD.md 와 API·PLAN 중 하나가 있을 때) FR 추적. PRD 4장 FR 표가 맞는가, API 오퍼레이션마다
 #      "요구사항" 열에 PRD 에 있는 FR(또는 "없음: <이유>")이 있는가, PLAN 작업에 [BE]·[FE]·[공통] 태그가
-#      있고 FR 줄이 PRD 에 있는 FR 인가, FR 마다 [BE] 작업이, 화면이 있는 FR 마다 [FE] 작업이 있는가
+#      있고 FR 줄이 PRD 에 있는 FR 인가, FR 마다 [BE] 작업이, 구현이 BE + FE 인 FR 마다 [FE] 작업이 있는가,
+#      FR 의 화면이 PRD 5장 화면 표에 같은 이름으로 있는가, DESIGN 6장에 화면마다 주소가 있는가
 #
 # 한계: 문서 내용이 바뀌었는데 version 을 올리지 않은 경우는 알 수 없다 (사람이 판단).
 #       covers 검사는 문서 파일이 바뀌었는지만 본다. 맞게 고쳤는지는 리뷰가 본다.
@@ -45,7 +46,7 @@ done
 
 # ── --matrix: FR 추적표. PRD FR 표를 기준으로 API 오퍼레이션과 PLAN 작업을 한 줄에 모은다 ──
 # 마일스톤 종료 점검(PLAN 2장 규칙 11)에서 사람이 훑어보는 용도다. 손으로 관리하는 표가 아니라 매번 문서에서 만든다.
-# 빠진 작업은 "**없음**", 화면이 없어 FE 가 필요 없으면 "-", 아직 열린 작업은 "T-029(열림)" 으로 보인다.
+# 빠진 작업은 "**없음**", 구현이 BE 라 FE 가 필요 없으면 "-", 아직 열린 작업은 "T-029(열림)" 으로 보인다.
 if [ "$MATRIX" = 1 ]; then
   PRD_DOC="$ROOT/docs/PRD.md"; API_DOC="$ROOT/docs/API.md"; PLAN_DOC="$ROOT/docs/PLAN.md"
   [ -f "$PRD_DOC" ] || { echo "docs/PRD.md 가 없어 추적표를 만들 수 없습니다" >&2; exit 2; }
@@ -55,7 +56,7 @@ if [ "$MATRIX" = 1 ]; then
     function add(arr, id, v) { arr[id] = (arr[id] == "" ? v : arr[id] ", " v) }
     FILENAME == prd && index($0, "| FR-") == 1 {
       split($0, c, "|"); id = trim(c[2]); if (id in name) next
-      name[id] = trim(c[3]); sc[id] = trim(c[4]); order[++n] = id; next
+      name[id] = trim(c[3]); impl[id] = trim(c[4]); sc[id] = trim(c[5]); order[++n] = id; next
     }
     FILENAME == api {
       row = $0; gsub(/\\\|/, "\001", row)
@@ -89,14 +90,14 @@ if [ "$MATRIX" = 1 ]; then
       next
     }
     END {
-      print "| FR | 기능 | 화면 | API | BE | FE |"
-      print "|---|---|---|---|---|---|"
+      print "| FR | 기능 | 구현 | 화면 | API | BE | FE |"
+      print "|---|---|---|---|---|---|---|"
       for (i = 1; i <= n; i++) {
-        id = order[i]; ui = (sc[id] != "없음")
+        id = order[i]; ui = (impl[id] == "BE + FE")
         b = (id in be) ? be[id] : "**없음**"; if (!(id in be)) mb++
         f = (id in fe) ? fe[id] : (ui ? "**없음**" : "-"); if (ui && !(id in fe)) mf++
         a = (id in apis) ? apis[id] : "-"
-        printf "| %s | %s | %s | %s | %s | %s |\n", id, name[id], sc[id], a, b, f
+        printf "| %s | %s | %s | %s | %s | %s | %s |\n", id, name[id], impl[id], sc[id], a, b, f
       }
       printf "\nFR %d개 · BE 작업 없음 %d · FE 작업 없음 %d\n", n, mb + 0, mf + 0
     }
@@ -278,28 +279,37 @@ fi
 
 # ── 6. FR 추적: PRD 기능 ID(FR)로 PRD·API·PLAN 을 잇는다 (PLAN T-073·T-074·T-075) ──
 # 하위 문서가 PRD 에 없는 기능을 조용히 더하는 것과, PRD 기능을 맡은 작업이 빠지는 것을 막는다.
-#   PRD   4장 FR 표: "| FR-0103 | 기능 | 화면 |". 화면은 5장 번호(쉼표 구분) 또는 없음
+#   PRD   4장 FR 표: "| FR-0103 | 기능 | 구현 | 화면 |". 구현은 "BE + FE" 또는 "BE",
+#         화면은 5장의 "SCR-10 마이페이지" 를 쉼표로 (BE + FE 면 하나 이상, BE 면 "-")
+#         5장 화면 표: "| SCR-10 | 마이페이지 | 담는 내용 |"
+#   DESIGN 6장 "| ID | 화면 | 주소 |" 표가 있으면 PRD 5장의 모든 화면이 같은 이름으로 있어야 한다
 #   API   "| 메서드 경로 |" 로 시작하는 표마다 "요구사항" 열. 값은 FR ID(쉼표 구분) 또는 "없음: <이유>"
 #   PLAN  작업 제목 "- [ ] T-번호 [BE|FE|공통] 제목", 기능 작업은 "  - FR: FR-0101, FR-0102" 줄
-#   검사  FR 마다 [BE] 작업이 있어야 하고, 화면이 있는 FR 은 [FE] 작업도 있어야 한다
-PRD_DOC="$ROOT/docs/PRD.md"; API_DOC="$ROOT/docs/API.md"; PLAN_DOC="$ROOT/docs/PLAN.md"
+#   검사  FR 마다 [BE] 작업이 있어야 하고, 구현이 "BE + FE" 인 FR 은 [FE] 작업도 있어야 한다
+PRD_DOC="$ROOT/docs/PRD.md"; API_DOC="$ROOT/docs/API.md"; PLAN_DOC="$ROOT/docs/PLAN.md"; DESIGN_DOC="$ROOT/docs/DESIGN.md"
 if [ -f "$PRD_DOC" ] && { [ -f "$API_DOC" ] || [ -f "$PLAN_DOC" ]; }; then
   files=("$PRD_DOC"); [ -f "$API_DOC" ] && files+=("$API_DOC"); [ -f "$PLAN_DOC" ] && files+=("$PLAN_DOC")
+  [ -f "$DESIGN_DOC" ] && files+=("$DESIGN_DOC")
   while IFS=$'\t' read -r doc line msg; do
     [ -n "$doc" ] && report "$doc" "FR 추적 ${line}행: $msg" \
-      "PRD 4장 FR 표가 기능의 원본입니다. API 오퍼레이션은 '요구사항' 열에, PLAN 작업은 'FR' 줄에 그 ID를 적고, FR 마다 [BE] 작업(화면이 있으면 [FE] 작업도)을 두세요. PRD 에 없는 기능이면 PRD 를 먼저 고치거나 PLAN 7장에 X 로 등록하세요."
-  done < <(LC_ALL=C awk -v prd="$PRD_DOC" -v api="$API_DOC" -v plan="$PLAN_DOC" -v hasplan="$([ -f "$PLAN_DOC" ] && echo 1)" '
+      "PRD 4장 FR 표가 기능의 원본입니다. API 오퍼레이션은 '요구사항' 열에, PLAN 작업은 'FR' 줄에 그 ID를 적고, FR 마다 [BE] 작업(구현이 BE + FE 면 [FE] 작업도)을 두세요. PRD 에 없는 기능이면 PRD 를 먼저 고치거나 PLAN 7장에 X 로 등록하세요."
+  done < <(LC_ALL=C awk -v prd="$PRD_DOC" -v api="$API_DOC" -v plan="$PLAN_DOC" -v design="$DESIGN_DOC" -v hasplan="$([ -f "$PLAN_DOC" ] && echo 1)" '
     function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
     function isid(x) { return x ~ /^FR-[0-9][0-9][0-9][0-9]$/ }
-    # PRD: 5장 화면 번호와 FR 표
+    # PRD: 5장 화면 표와 FR 표
     FILENAME == prd && /^## 5\. 화면 목록/ { s5 = 1; next }
     FILENAME == prd && /^## / { s5 = 0 }
-    FILENAME == prd && s5 && /^[0-9]+\. / { n = $0; sub(/\..*/, "", n); screen[n] = 1; next }
+    FILENAME == prd && s5 && index($0, "| SCR-") == 1 {
+      split($0, c, "|"); id = trim(c[2]); nm = trim(c[3])
+      if (id !~ /^SCR-[0-9][0-9]$/) { printf "PRD.md\t%d\t화면 ID 형식이 틀림: \"%s\" (SCR-10 형식)\n", FNR, id; next }
+      if (id in scr) { printf "PRD.md\t%d\t화면 ID 가 겹침: %s\n", FNR, id; next }
+      scr[id] = nm; scrline[id] = FNR; sorder[++nscr] = id; next
+    }
     FILENAME == prd && index($0, "| FR-") == 1 {
-      m = split($0, c, "|"); id = trim(c[2]); sc = trim(c[4])
+      split($0, c, "|"); id = trim(c[2])
       if (!isid(id)) { printf "PRD.md\t%d\tFR ID 형식이 틀림: \"%s\" (FR-0103 형식)\n", FNR, id; next }
       if (id in fr) { printf "PRD.md\t%d\tFR ID 가 겹침: %s\n", FNR, id; next }
-      fr[id] = FNR; frsc[id] = sc; order[++nfr] = id; next
+      fr[id] = FNR; frimpl[id] = trim(c[4]); frsc[id] = trim(c[5]); order[++nfr] = id; next
     }
     # API: 요구사항 열
     FILENAME == api {
@@ -346,19 +356,36 @@ if [ -f "$PRD_DOC" ] && { [ -f "$API_DOC" ] || [ -f "$PLAN_DOC" ]; }; then
       }
       next
     }
+    # DESIGN: 화면 ID와 주소 표
+    FILENAME == design && index($0, "| ID | 화면 | 주소 |") == 1 { dtable = 1; hasd = 1; next }
+    FILENAME == design && dtable && index($0, "| SCR-") == 1 {
+      split($0, c, "|"); id = trim(c[2]); nm = trim(c[3])
+      if (!(id in scr)) printf "DESIGN.md\t%d\tPRD 5장에 없는 화면 ID: %s\n", FNR, id
+      else if (nm != scr[id]) printf "DESIGN.md\t%d\t%s 의 이름이 PRD 5장(\"%s\")과 다름: \"%s\"\n", FNR, id, scr[id], nm
+      indesign[id] = 1; next
+    }
+    FILENAME == design && dtable && substr($0, 1, 1) != "|" { dtable = 0 }
     END {
-      if (!nfr) { printf "PRD.md\t0\t4장 FR 표(\"| FR-0101 | 기능 | 화면 |\" 행)를 찾지 못함\n"; exit }
+      if (!nfr) { printf "PRD.md\t0\t4장 FR 표(\"| FR-0101 | 기능 | 구현 | 화면 |\" 행)를 찾지 못함\n"; exit }
       for (i = 1; i <= nfr; i++) {
-        id = order[i]; sc = frsc[id]; ui = 0
-        if (sc == "") printf "PRD.md\t%d\t%s 의 화면 칸이 비었음 (번호 또는 없음)\n", fr[id], id
-        else if (sc != "없음") {
-          ui = 1; k = split(sc, ns, /, */)
-          for (j = 1; j <= k; j++) if (!(trim(ns[j]) in screen)) printf "PRD.md\t%d\t%s 의 화면이 5장에 없음: \"%s\"\n", fr[id], id, trim(ns[j])
+        id = order[i]; im = frimpl[id]; sc = frsc[id]; ui = (im == "BE + FE")
+        if (im != "BE + FE" && im != "BE") { printf "PRD.md\t%d\t%s 의 구현 칸은 \"BE + FE\" 또는 \"BE\": \"%s\"\n", fr[id], id, im; continue }
+        if (!ui && sc != "-") printf "PRD.md\t%d\t%s 는 구현이 BE 라 화면 칸이 \"-\" 여야 함: \"%s\"\n", fr[id], id, sc
+        if (ui && (sc == "" || sc == "-")) printf "PRD.md\t%d\t%s 는 구현이 BE + FE 인데 화면이 없음\n", fr[id], id
+        if (ui && sc != "" && sc != "-") {
+          k = split(sc, ns, /, */)
+          for (j = 1; j <= k; j++) {
+            it = trim(ns[j]); sid = it; sub(/ .*$/, "", sid); snm = it; sub(/^[^ ]+ */, "", snm)
+            if (!(sid in scr)) printf "PRD.md\t%d\t%s 의 화면이 5장에 없음: \"%s\"\n", fr[id], id, it
+            else if (snm != scr[sid]) printf "PRD.md\t%d\t%s 의 화면 이름이 5장(\"%s %s\")과 다름: \"%s\"\n", fr[id], id, sid, scr[sid], it
+          }
         }
         if (!hasplan) continue
         if (!(id in be)) printf "PRD.md\t%d\t%s 를 맡은 [BE] 작업이 PLAN 에 없음\n", fr[id], id
-        if (ui && !(id in fe)) printf "PRD.md\t%d\t%s 는 화면(%s)이 있는데 맡은 [FE] 작업이 PLAN 에 없음\n", fr[id], id, sc
+        if (ui && !(id in fe)) printf "PRD.md\t%d\t%s 는 구현이 BE + FE 인데 맡은 [FE] 작업이 PLAN 에 없음\n", fr[id], id
       }
+      if (hasd) for (i = 1; i <= nscr; i++) if (!(sorder[i] in indesign))
+        printf "DESIGN.md\t0\t%s(%s)의 주소가 6장 \"화면 ID와 주소\" 표에 없음\n", sorder[i], scr[sorder[i]]
     }
   ' "${files[@]}")
 fi

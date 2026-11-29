@@ -70,7 +70,7 @@ covers:                  # 이 문서가 설명하는 코드 경로 (코드가 �
 
 ### 검사 (`tools/docs-check.sh`)
 
-CI(`docs` job)가 모든 `docs/**/*.md`를 검사하고, 로컬 pre-commit은 같은 검사를 **경고로만** 보여 준다. `covers` 검사는 비교할 기준 브랜치가 있을 때만 한다 (CI는 PR의 대상 브랜치, pre-commit은 `origin/develop`. 직접 실행: `bash tools/docs-check.sh --base origin/develop`). `bash tools/docs-check.sh --matrix`는 검사 대신 **FR 추적표**(FR마다 화면·API 오퍼레이션·`[BE]`·`[FE]` 작업, 빠진 작업은 `**없음**`, 열린 작업은 `(열림)`)를 출력한다. 손으로 관리하는 표가 아니라 매번 문서에서 만든다.
+CI(`docs` job)가 모든 `docs/**/*.md`를 검사하고, 로컬 pre-commit은 같은 검사를 **경고로만** 보여 준다. `covers` 검사는 비교할 기준 브랜치가 있을 때만 한다 (CI는 PR의 대상 브랜치, pre-commit은 `origin/develop`. 직접 실행: `bash tools/docs-check.sh --base origin/develop`). `bash tools/docs-check.sh --matrix`는 검사 대신 **FR 추적표**(FR마다 구현·화면·API 오퍼레이션·`[BE]`·`[FE]` 작업, 빠진 작업은 `**없음**`, 열린 작업은 `(열림)`)를 출력한다. 손으로 관리하는 표가 아니라 매번 문서에서 만든다.
 
 | 검사 | 실패 조건 |
 |---|---|
@@ -78,7 +78,7 @@ CI(`docs` job)가 모든 `docs/**/*.md`를 검사하고, 로컬 pre-commit은 �
 | `based_on` | 형식이 `경로@버전`이 아님, 대상 없음, 대상에 `version` 없음, **버전이 다름(오래됨)** |
 | 링크 | 상대 경로 링크의 대상이 없음 (코드 블록·인라인 코드·외부 링크 제외) |
 | `covers` | 기준 브랜치에서 갈라진 뒤 바뀐 파일이 어떤 문서의 `covers`에 해당하는데, 그 문서는 바뀌지 않음 |
-| FR 추적 | `PRD.md` 4장 FR 표: ID 형식·중복, 화면이 5장에 없음. `API.md` 엔드포인트 표에 "요구사항" 열이 없음, 칸이 비었음, PRD에 없는 FR. `PLAN.md` 작업에 `[BE]`·`[FE]`·`[공통]` 태그가 없음, FR 줄이 `[공통]` 작업에 있음, PRD에 없는 FR. **FR마다 `[BE]` 작업이 없음, 화면이 있는 FR에 `[FE]` 작업이 없음.** PRD와 API·PLAN 중 하나가 있을 때만 검사 |
+| FR 추적 | `PRD.md` 4장 FR 표: ID 형식·중복, 구현이 `BE + FE`/`BE`가 아님, 구현과 화면이 맞지 않음(`BE + FE`인데 화면 없음, `BE`인데 화면 있음), 화면 ID·이름이 5장 화면 표와 다름. `DESIGN.md` 6장 "화면 ID와 주소" 표에 화면이 빠졌거나 이름이 다름. `API.md` 엔드포인트 표에 "요구사항" 열이 없음, 칸이 비었음, PRD에 없는 FR. `PLAN.md` 작업에 `[BE]`·`[FE]`·`[공통]` 태그가 없음, FR 줄이 `[공통]` 작업에 있음, PRD에 없는 FR. **FR마다 `[BE]` 작업이 없음, 구현이 `BE + FE`인 FR에 `[FE]` 작업이 없음.** PRD와 API·PLAN 중 하나가 있을 때만 검사 |
 
 - **오래됨**이 뜨면: 상위 문서의 변경을 확인하고 이 문서를 고친 뒤 `based_on`의 버전을 올린다. 상위 문서의 `version`을 올리는 PR은 이 때문에 하위 문서를 함께 확인하게 된다.
 - 한계: 내용을 바꿨는데 `version`을 올리지 않은 경우는 알 수 없다. 의미 있는 변경(수치·규칙·구조)이면 `version`을 올리는 것이 규칙이다.
