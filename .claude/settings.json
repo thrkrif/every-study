@@ -12,7 +12,17 @@
       "Read(**/*.key)",
       "Read(**/*.pem)",
       "Read(**/.env)",
-      "Read(**/secrets/**)"
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Read(**/secrets/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.git-credentials)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.netrc)",
+      "Read(~/.ssh/**)"
     ]
   },
   "hooks": {
@@ -40,5 +50,24 @@
         ]
       }
     ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "excludedCommands": [
+      "gh *"
+    ],
+    "filesystem": {
+      "allowWrite": [
+        "~/.gradle"
+      ]
+    },
+    "network": {
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "github.com",
+        "registry.npmjs.org"
+      ]
+    },
+    "allowUnsandboxedCommands": false
   }
 }

@@ -12,7 +12,9 @@ TEMPLATE="$HERE/../settings.template.json"
 [ -f "$HOOKS_DIR/run-guard.sh" ] || { echo "run-guard.sh 없음: $HOOKS_DIR" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq 미설치" >&2; exit 1; }
 
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+# macOS 의 mktemp -d 는 TMPDIR 을 무시하고 /var/folders 에 만든다. 샌드박스는 TMPDIR 만 쓰기를 허용하므로 경로를 지정한다.
+T="$(mktemp -d "${TMPDIR:-/tmp}/hooks-test.XXXXXX")" || { echo "임시 폴더 생성 실패" >&2; exit 1; }
+trap 'rm -rf "$T"' EXIT
 export HOOKS_LOG="$T/test.log"
 BASH_BIN="$(command -v bash)"
 if command -v shasum >/dev/null; then SUM="shasum -a 256"; else SUM="sha256sum"; fi
@@ -186,7 +188,7 @@ b 2 $M 'pnpm publish'
 b 2 $M 'npm unpublish x'
 b 2 $M './gradlew publish'
 b 2 $M './gradlew :backend:publishMavenPublicationToMavenRepository'
-b 0 $M './gradlew publishToMavenLocal'
+b 0 $M './gradlew publishToMavenLocal --no-daemon --offline'
 b 0 $M 'npm run build'
 # 시크릿
 b 2 $M 'cat .env'
@@ -198,7 +200,13 @@ b 0 $M 'cat .env.example'
 b 2 $M 'printenv'
 b 2 $M 'cat ~/.ssh/id_rsa'
 b 2 $M 'cat server.pem'
-b 0 $M './gradlew test'
+b 0 $M './gradlew test --no-daemon --offline'
+b 0 $M 'cd backend && ./gradlew test --offline --no-daemon --console=plain'
+b 2 $M './gradlew test'
+b 2 $M './gradlew test --no-daemon'
+b 2 $M './gradlew test --offline'
+b 0 $M './gradlew --stop'
+b 0 $M './gradlew --version'
 b 0 $M 'npm run build'
 f 2 Read '{"file_path":"/a/b/.env"}'
 f 2 Read '{"file_path":"/a/b/.env.production"}'
@@ -577,6 +585,11 @@ fresh; err="$(printf '%s' "$OK_BASH" | PATH="$T/fakebin" "$BASH_BIN" "$H/run-gua
 echo "== ③ 설정 템플릿 정적 검사"
 jq -e '.hooks.PreToolUse | length == 2 and all(.[].hooks[]; .onFailure == "block" and (.command | contains("run-guard.sh")))' "$TEMPLATE" >/dev/null 2>&1; rc=$?
 report "onFailure=block 전부" "settings 템플릿" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
+# 샌드박스: 두 템플릿 모두 켜져 있고, 홈의 자격증명 폴더를 읽기 금지(→ 샌드박스 denyRead 로도 들어감)
+for tpl in "$TEMPLATE" "$HERE/../settings.mvp.template.json"; do
+  jq -e '.sandbox.enabled == true and (.permissions.deny | index("Read(~/.ssh/**)") and index("Read(~/.aws/**)"))' "$tpl" >/dev/null 2>&1; rc=$?
+  report "sandbox 켜짐 + 자격증명 읽기 금지" "$(basename "$tpl")" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
+done
 
 echo "== 결과: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

@@ -72,6 +72,7 @@ merge_settings() { # $1=출력 파일
     | $cur
     | .permissions.deny = (((.permissions.deny // []) + $t.permissions.deny) | unique)
     | .hooks.PreToolUse = ((((.hooks.PreToolUse // []) | map(select((tojson | contains("run-guard.sh") or contains("/hooks/guard-")) | not))) + $t.hooks.PreToolUse))
+    | if $t.sandbox then .sandbox = ((.sandbox // {}) * $t.sandbox) else . end
   ' > "$1" && jq -e . "$1" >/dev/null 2>&1
 }
 
@@ -175,6 +176,7 @@ cmd_check() {
     jq -e '[.hooks.PreToolUse[]? | select(.hooks[]?.command | tostring | contains("run-guard.sh")) | .hooks[] | .onFailure] | all(. == "block")' "$SETTINGS" >/dev/null 2>&1 \
       && ok "onFailure=block (fail-closed)" || { bad "onFailure=block 이 아님 (fail-open 위험)"; fail=1; }
     jq -e '.disableAllHooks != true' "$SETTINGS" >/dev/null 2>&1 && ok "disableAllHooks 꺼짐" || { bad "disableAllHooks=true — 모든 훅이 비활성"; fail=1; }
+    jq -e '.sandbox.enabled == true' "$SETTINGS" >/dev/null 2>&1 && ok "sandbox 켜짐" || { bad "sandbox 꺼짐 — 자식 프로세스의 비밀 파일 읽기·외부 접속이 막히지 않음"; note "조치: ! bash tools/hooks-ctl.sh install"; fail=1; }
   fi
   if [ -f "$CDIR/settings.local.json" ] && jq -e '.disableAllHooks == true' "$CDIR/settings.local.json" >/dev/null 2>&1; then bad "settings.local.json 에서 disableAllHooks=true"; fail=1; fi
   say "== 원본 대비 드리프트"
