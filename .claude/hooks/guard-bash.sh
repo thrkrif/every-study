@@ -272,6 +272,34 @@ shopt -u nocasematch
 cmd_scan="$(strip_heredocs "$cmd")" || internal "heredoc 처리 실패"
 cmd_scan="$(mask_text_args "$cmd_scan")" || internal "인자 역할 처리 실패"
 
+# ── 0-1. DB 데이터 삭제 (SQL 클라이언트가 보일 때만) ─────────
+#   TRUNCATE, WHERE 없는 DELETE 는 되돌릴 수 없다. 글자 자리(커밋 메시지·검색어)는 위에서 치환했고,
+#   SQL 클라이언트가 없는 명령(예: 코드 검색)은 오탐을 피하려고 검사하지 않는다.
+SQL_CLIENT_RE='(^|[^a-z0-9_])(psql|mysql|mariadb|sqlite3|sqlcmd|pgcli|mycli)([^a-z0-9_]|$)'
+TRUNCATE_RE='(^|[^a-z0-9_])truncate[[:space:]]+(table[[:space:]]+)?[a-z_"`]'
+DELETE_RE='(^|[^a-z0-9_])delete[[:space:]]+from[[:space:]]'
+WHERE_RE='[^a-z0-9_]where[^a-z0-9_]'
+shopt -s nocasematch
+if [[ "$cmd_scan" =~ $SQL_CLIENT_RE ]]; then
+  while IFS= read -r stmt; do
+    [[ "$stmt" =~ $TRUNCATE_RE ]] && { shopt -u nocasematch; deny "TRUNCATE 차단" "DB 데이터 삭제는 사용자가 직접 실행하세요."; }
+    if [[ "$stmt" =~ $DELETE_RE ]] && ! [[ "$stmt " =~ $WHERE_RE ]]; then
+      shopt -u nocasematch; deny "WHERE 없는 DELETE 차단" "지울 행을 WHERE 로 좁히세요. 전체 삭제는 사용자가 직접 실행합니다."
+    fi
+  done < <(printf '%s' "$cmd_scan" | tr '\n;' ' \n'; echo)   # 끝 개행이 없으면 마지막 문장을 읽지 못한다
+fi
+shopt -u nocasematch
+
+# 주소가 이 컴퓨터(localhost)인가. curl/wget 의 파일 업로드는 로컬 개발 서버로만 허용한다.
+is_local_url() {
+  local u="${1#*://}"
+  u="${u%%[/?#]*}"; u="${u##*@}"
+  case "$u" in '[::1]'*) return 0 ;; esac
+  u="${u%%:*}"
+  case "$u" in localhost|127.0.0.1|0.0.0.0|*.localhost) return 0 ;; esac
+  return 1
+}
+
 # ── 1. 세그먼트(; & | 개행 기준)별 검사 ───────────────────
 while IFS= read -r seg; do
   read -ra w <<< "$seg"
@@ -442,7 +470,32 @@ while IFS= read -r seg; do
           for a in "${rest[@]}"; do
             if [[ "$a" =~ ^-[a-zA-Z]*f ]] || [ "$a" = "--force" ]; then deny "git clean -f 차단"; fi
           done ;;
+        restore)
+          # --staged 만 쓰면 스테이징만 풀고 파일은 그대로다. 작업 트리를 되돌리면 커밋 안 한 변경이 사라진다.
+          staged=0; wt=0
+          for a in "${rest[@]}"; do
+            case "$a" in
+              --staged) staged=1 ;;
+              --worktree) wt=1 ;;
+              --*) ;;
+              -*) [[ "$a" == *S* ]] && staged=1; [[ "$a" == *W* ]] && wt=1 ;;
+            esac
+          done
+          if [ "$staged" -eq 0 ] || [ "$wt" -eq 1 ]; then
+            deny "git restore 로 작업 트리 되돌리기 차단" "커밋 안 한 변경이 사라집니다. 스테이징만 풀려면 'git restore --staged <파일>'. 버리기는 사용자가 직접 실행합니다."
+          fi ;;
+        stash)
+          case "${rest[0]:-}" in
+            drop|clear) deny "git stash ${rest[0]} 차단" "stash 를 지우면 되찾기 어렵습니다. 사용자가 직접 실행하세요." ;;
+          esac ;;
         checkout|switch)
+          # 커밋 안 한 변경을 버리는 형태: checkout -- <경로>, checkout ., -f/--force, switch --discard-changes
+          for a in "${rest[@]}"; do
+            case "$a" in
+              --|.|./|-f|--force|--discard-changes)
+                deny "git $sub $a 차단 (커밋 안 한 변경을 버림)" "브랜치 이동만 하려면 'git $sub <브랜치>'. 변경을 버리는 일은 사용자가 직접 실행합니다." ;;
+            esac
+          done
           target=""; skip=0
           for k in "${!rest[@]}"; do
             a="${rest[$k]}"
@@ -494,6 +547,62 @@ while IFS= read -r seg; do
           esac ;;
       esac ;;
 
+    # ── 컨테이너 볼륨 (로컬 DB 데이터) ──────────────────────
+    docker|docker-compose|podman)
+      down=0; prev=""
+      [ "$c0" = docker-compose ] && compose=1 || compose=0
+      for a in "${args[@]}"; do
+        [ "$a" = compose ] && compose=1
+        [ "$compose" -eq 1 ] && [ "$a" = down ] && down=1
+        if [ "$down" -eq 1 ] && { [[ "$a" =~ ^-[a-zA-Z]*v ]] || [[ "$a" == --volumes* ]]; }; then
+          deny "docker compose down -v 차단 (볼륨=로컬 DB 데이터 삭제)" "컨테이너만 내리려면 -v 없이 'docker compose down'. 볼륨 삭제는 사용자가 직접 실행합니다."
+        fi
+        if [ "$prev" = volume ]; then
+          case "$a" in rm|remove|prune) deny "docker volume $a 차단 (볼륨 데이터 삭제)" "사용자가 직접 실행하세요." ;; esac
+        fi
+        [ "$a" = --volumes ] && [[ " ${args[*]} " == *" prune "* ]] && deny "docker system prune --volumes 차단"
+        [[ "$a" != -* ]] && prev="$a"
+      done ;;
+
+    # ── 밖으로 내보내기: 파일 업로드는 로컬 개발 서버로만 ─────
+    curl|wget)
+      upload=""; targets=(); skip=0
+      for k in "${!args[@]}"; do
+        a="${args[$k]}"; nx="${args[$((k+1))]:-}"
+        if [ "$skip" -eq 1 ]; then skip=0; continue; fi
+        case "$a" in
+          -T|--upload-file|--post-file|--body-file) upload="$a $nx"; skip=1 ;;
+          -T?*|--upload-file=*|--post-file=*|--body-file=*) upload="$a" ;;
+          -d|--data|--data-binary|--data-ascii|--data-urlencode|-F|--form|--json)
+            [[ "$nx" == @* || "$nx" == *=@* || "$nx" == *=\<* || ( "$a" == --data-urlencode && "$nx" == *@* ) ]] && upload="$a $nx"
+            skip=1 ;;
+          -d@*|--data=@*|--data-binary=@*|--json=@*) upload="$a" ;;
+          --url) targets+=("$nx"); skip=1 ;;
+          --url=*) targets+=("${a#--url=}") ;;
+          -H|-X|-o|-u|-A|-e|-b|-c|-w|-K|-m|-O|-P|--header|--request|--output|--user|--user-agent|--referer|--cookie|--cookie-jar|--write-out|--config|--max-time|--connect-timeout|--retry|--method|--output-document|--directory-prefix) skip=1 ;;
+          -*) ;;
+          *) # 주소처럼 생긴 토큰만 대상으로 본다: scheme://, 점 있는 호스트, localhost·IP
+             #   (훅은 따옴표 안 공백도 쪼개므로 -H "Content-Type: application/json" 의 조각이 여기 온다)
+             if [[ "$a" == *://* || "$a" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(:[0-9]+)?(/|$) || "$a" =~ ^(localhost|\[::1\])(:|/|$) ]]; then targets+=("$a"); fi ;;
+        esac
+      done
+      if [ -n "$upload" ]; then
+        bad=""
+        [ "${#targets[@]}" -eq 0 ] && bad="(주소 확인 불가)"
+        for u in "${targets[@]}"; do is_local_url "$u" || bad="$u"; done
+        [ -n "$bad" ] && deny "외부로 파일 전송 차단: $c0 $upload → $bad" "파일 업로드는 localhost 개발 서버로만 허용합니다. 외부 전송은 사용자가 직접 실행하세요."
+      fi ;;
+
+    # ── 패키지 배포 (공개되면 되돌릴 수 없음) ─────────────────
+    npm|pnpm|yarn|bun|npx)
+      for a in "${args[@]}"; do
+        case "$a" in publish|unpublish|deprecate) deny "$c0 $a 차단 (패키지 배포)" "배포는 사용자가 직접 실행합니다." ;; esac
+      done ;;
+    gradlew|gradle)
+      for a in "${args[@]}"; do
+        [[ "$a" =~ (^|:)publish($|[A-Z][A-Za-z]*(Repository|Repositories|Plugins)$) ]] && deny "gradle $a 차단 (패키지 배포)" "배포는 사용자가 직접 실행합니다."
+      done ;;
+
     # ── GitHub CLI ─────────────────────────────────────────
     gh)
       g1="${args[0]:-}"; g2="${args[1]:-}"
@@ -509,7 +618,30 @@ while IFS= read -r seg; do
         [ "$base" != "develop" ] && deny "develop 이외 대상 PR 생성 차단: $base" "git flow: 에이전트의 PR 은 항상 --base develop. main 대상(release/hotfix)은 사용자가 직접 만듭니다."
       fi
       [ "$g1" = "pr" ] && [ "$g2" = "merge" ] && deny "gh pr merge 차단" "병합은 사용자가 직접 수행합니다."
-      [ "$g1" = "repo" ] && [ "$g2" = "delete" ] && deny "gh repo delete 차단" ;;
+      [ "$g1" = "repo" ] && [ "$g2" = "delete" ] && deny "gh repo delete 차단"
+      [ "$g1" = "repo" ] && [ "$g2" = "archive" ] && deny "gh repo archive 차단"
+      if [ "$g1" = "repo" ] && [ "$g2" = "edit" ]; then
+        for a in "${args[@]}"; do [[ "$a" == --visibility* ]] && deny "gh repo edit --visibility 차단 (저장소 공개 범위 변경)" "사용자가 직접 실행하세요."; done
+      fi
+      if [ "$g1" = "release" ]; then
+        case "$g2" in create|delete|delete-asset|edit|upload) deny "gh release $g2 차단" "릴리스는 사용자가 직접 만듭니다(git flow: main 은 사람이 관리)." ;; esac
+      fi
+      # gh api 는 무엇이든 보낼 수 있다: DELETE 요청과 공개 범위 변경을 막는다
+      if [ "$g1" = "api" ]; then
+        m=""
+        for k in "${!args[@]}"; do
+          a="${args[$k]}"
+          case "$a" in
+            -X|--method) m="${args[$((k+1))]:-}" ;;
+            -X?*) m="${a#-X}" ;;
+            --method=*) m="${a#--method=}" ;;
+            visibility=*|private=*) deny "gh api 로 저장소 공개 범위 변경 차단: $a" "사용자가 직접 실행하세요." ;;
+          esac
+        done
+        shopt -s nocasematch
+        [[ "$m" == DELETE ]] && { shopt -u nocasematch; deny "gh api -X DELETE 차단" "삭제 요청은 사용자가 직접 실행합니다."; }
+        shopt -u nocasematch
+      fi ;;
   esac
 done < <(printf '%s\n' "$cmd_scan" | sed -E 's#[0-9]*>&[0-9-]+##g; s#&?[0-9]*>{1,2}[[:space:]]*/dev/null##g' | tr ';&|' '\n\n\n')   # /dev/null·fd 복제(2>&1) 리다이렉션은 쓰기가 아니므로 제거 후 분할. 끝의 개행 필수: 없으면 마지막 줄을 읽고도 루프가 돌지 않음
 

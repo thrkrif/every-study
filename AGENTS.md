@@ -68,7 +68,7 @@ AI 에이전트(Claude Code 등)와 사람 모두가 따르는 프로젝트 규�
 
 - 규칙의 단일 출처: `tools/git-policy.sh`. clone 후 한 번 `bash tools/setup-git-hooks.sh`.
 - 테스트: `bash tools/tests/git-policy.sh` (②), `bash tools/hooks-src/tests/run.sh` (①).
-- 차단 대상: main 직접 commit/push·PR·병합, 시크릿 파일 접근(`.env.example` 제외), `rm -r`·`git reset --hard` 등 파괴 명령, 훅·설정 파일 수정.
+- 차단 대상: main 직접 commit/push·PR·병합, 시크릿 파일 접근(`.env.example` 제외), `rm -r`·`git reset --hard`·커밋 안 한 변경 버리기·DB 볼륨 삭제 등 파괴 명령, 외부로 파일 전송·패키지 배포·`gh api -X DELETE`, 훅·설정 파일 수정.
 
 ### 에이전트 행동 규칙
 - 차단되면 **우회하지 않는다** (다른 명령/도구로 같은 동작 시도 금지). 사유를 사용자에게 전달하고 사람이 할 일을 안내한다.
