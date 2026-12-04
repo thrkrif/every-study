@@ -599,9 +599,22 @@ while IFS= read -r seg; do
         case "$a" in publish|unpublish|deprecate) deny "$c0 $a 차단 (패키지 배포)" "배포는 사용자가 직접 실행합니다." ;; esac
       done ;;
     gradlew|gradle)
+      nd=0; off=0; info=0
       for a in "${args[@]}"; do
         [[ "$a" =~ (^|:)publish($|[A-Z][A-Za-z]*(Repository|Repositories|Plugins)$) ]] && deny "gradle $a 차단 (패키지 배포)" "배포는 사용자가 직접 실행합니다."
-      done ;;
+        case "$a" in
+          --no-daemon) nd=1 ;;
+          --offline) off=1 ;;
+          --stop|--status|--version|-v|-h|--help|-\?) info=1 ;;
+        esac
+      done
+      # 샌드박스 안에서 돌게 하려는 규칙 (docs/guides/agent-hooks.md "샌드박스")
+      #   --no-daemon: 이미 떠 있는 데몬(사람이 샌드박스 밖에서 띄웠을 수 있음)에 빌드가 넘어가지 않게
+      #   --offline  : Java 는 샌드박스 프록시(HTTPS_PROXY)를 쓰지 않아 어차피 저장소에 못 닿는다. 의존성은 캐시에서
+      if [ "$info" -eq 0 ]; then
+        [ "$nd" -eq 0 ] && deny "gradle 은 --no-daemon 으로 실행" "샌드박스 밖에서 시작된 데몬에 빌드가 넘어가는 것을 막습니다. 예: ./gradlew test --no-daemon --offline"
+        [ "$off" -eq 0 ] && deny "gradle 은 --offline 으로 실행" "샌드박스 안의 Gradle 은 저장소에 접속하지 못합니다. 새 의존성은 사람이 '! ./gradlew build' 로 받아 캐시에 넣습니다."
+      fi ;;
 
     # ── GitHub CLI ─────────────────────────────────────────
     gh)

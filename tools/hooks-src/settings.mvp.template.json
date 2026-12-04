@@ -12,8 +12,33 @@
       "Edit(/.claude/settings.local.json)",
       "Bash(rm -rf *)",
       "Bash(git push --force*)",
-      "Bash(git push -f*)"
+      "Bash(git push -f*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)"
     ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": ["gh *"],
+    "filesystem": {
+      "allowWrite": ["~/.gradle"]
+    },
+    "network": {
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "github.com",
+        "registry.npmjs.org"
+      ]
+    }
   },
   "hooks": {
     "PreToolUse": [

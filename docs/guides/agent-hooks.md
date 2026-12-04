@@ -77,5 +77,23 @@ covers:
 ### 한계
 
 훅은 셸 문자열을 단순 분석하므로 `bash -c`, 변수 치환, 스크립트 내부 명령 같은 우회까지는 막지 못한다. 보조 방어선일 뿐이고, 최종 방어선은 GitHub Branch Protection(③)이다.
-훅과 `permissions.deny` 는 **Claude 가 입력한 명령만** 본다. `npm test`·`./gradlew test` 가 띄운 프로그램(의존성의 설치 스크립트, 테스트 플러그인) 안에서 `.env` 를 읽어 외부로 보내는 일은 둘 다 보지 못한다. 이 경로는 운영체제 수준의 샌드박스(`settings.json` 의 `sandbox`: 파일 읽기 제한 + 네트워크 허용 목록)만 막을 수 있으며, 아직 켜지 않았다. 그래서 로컬 `.env` 에는 개발용 값만 두고 운영 비밀값은 이 컴퓨터에 두지 않는다.
+훅과 `permissions.deny` 는 **Claude 가 입력한 명령만** 본다. `npm test`·`./gradlew test` 가 띄운 프로그램(의존성의 설치 스크립트, 테스트 플러그인) 안에서 `.env` 를 읽어 외부로 보내는 일은 둘 다 보지 못한다. 이 경로는 운영체제 수준의 샌드박스만 막을 수 있다(아래 절). 그래도 로컬 `.env` 에는 개발용 값만 두고 운영 비밀값은 이 컴퓨터에 두지 않는다.
+
+### 샌드박스 (`settings.json` 의 `sandbox`)
+
+Claude 가 실행한 Bash 명령과 그 자식 프로세스(`npm test` 가 띄운 node, `./gradlew` 의 JVM)에 운영체제(macOS Seatbelt)가 파일·네트워크 제한을 건다. 설정 원본은 두 템플릿의 `sandbox` 블록이고 `install` 이 합친다.
+
+- 읽기 금지: `permissions.deny` 의 `Read(...)` 가 샌드박스 읽기 금지로도 들어간다. 그래서 홈의 자격증명(`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gh`, `~/.docker/config.json`, `~/.netrc`, `~/.git-credentials`)을 deny 에 둔다. 시험(2026-12-04)에서 이 규칙이 없을 때 자식 프로세스가 `~/.ssh` 개인 키와 `~/.aws/credentials` 를 읽을 수 있었다. git 은 HTTPS + 키체인을 쓰므로 `~/.ssh` 를 막아도 push 에 영향이 없다.
+- 네트워크: 바깥 접속은 샌드박스의 필터링 프록시(`HTTPS_PROXY`)를 거쳐 허용 목록(`network.allowedDomains`)에 있는 곳만 나간다(시험에서 node 의 외부 POST 차단 확인). 목록은 `github.com`(git push), `registry.npmjs.org`(npm)뿐이다. 새로 필요하면 템플릿에 추가하고 이유를 여기 적는다.
+- Gradle 은 에이전트가 `--no-daemon --offline` 으로만 실행한다(훅이 강제, `--stop`·`--version` 은 예외).
+  - `--offline`: Java 는 `HTTPS_PROXY` 를 읽지 않아 샌드박스 안에서 저장소에 바로 접속하려다 끊긴다(2026-12-04 시험). 그래서 Gradle 저장소 도메인은 허용 목록에 넣어도 효과가 없어 넣지 않았다. 의존성은 `~/.gradle` 캐시에서 쓰고, 새 의존성은 사람이 `! cd backend && ./gradlew build` 로 한 번 받는다. CI 는 샌드박스 밖이라 영향이 없다.
+  - `--no-daemon`: `./gradlew` 는 이미 떠 있는 데몬에게 빌드를 넘긴다. 사람이 샌드박스 밖에서 띄운 데몬이 살아 있으면 에이전트의 테스트 코드가 그 데몬(샌드박스 밖)에서 돈다.
+- 예외와 이유
+  - `gh *` 는 샌드박스 밖에서 실행(`excludedCommands`): Go 프로그램이 샌드박스 안에서 TLS 인증서를 검증하지 못한다. `gh` 는 에이전트 훅이 따로 검사한다.
+    예외는 연결된 명령 전체가 해당할 때만 적용된다. `gh … | tail` 처럼 파이프를 붙이면 샌드박스 안에서 돌아 실패하므로 `gh` 는 단독으로 실행한다.
+  - `~/.gradle` 쓰기 허용: Gradle 래퍼·의존성 캐시.
+  - 로컬 포트 열기 허용(`network.allowLocalBinding`): Gradle 이 시작할 때 localhost 포트를 연다(`FileLockContentionHandler`). 이 컴퓨터 안의 포트만 열리고 외부 접속 제한은 그대로다.
+  - Docker 는 열지 않는다: Docker 소켓은 사실상 이 컴퓨터의 관리자 권한이라 열면 샌드박스가 의미 없다. 그래서 `tools/dev.sh` 와 `./gradlew integrationTest`(Testcontainers)는 사람이 `!` 로 실행하고, 에이전트는 CI 의 `integrationTest` 결과로 확인한다.
+- Strict(`allowUnsandboxedCommands: false`): 에이전트가 샌드박스 밖 재실행을 요청할 수 없다. 샌드박스 때문에 안 되는 일(Docker, 새 의존성 받기)은 사람이 `!` 로 한다. `excludedCommands`(`gh`)는 이와 별개로 샌드박스 밖에서 돈다.
+- `/sandbox` 의 모드는 Regular permissions(허락 흐름은 그대로)로 쓴다. 고른 모드는 `.claude/settings.local.json` 에 저장된다.
 알려진 후속 과제: 따옴표 안의 `;`·`|` 분리로 인한 오탐, `git -C <dir> commit` heredoc 미처리.
