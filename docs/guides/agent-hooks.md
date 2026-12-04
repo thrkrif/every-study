@@ -37,6 +37,10 @@ covers:
 - main 직접 commit/push, force push, main 대상 PR, PR 병합, 규칙 위반 브랜치명
 - `.env`·키·인증서·`secrets/` 등 시크릿 파일의 읽기/쓰기 (`.env.example` 은 허용)
 - `rm -r/-rf`, `find -delete`, `git reset --hard`, `git clean -f`, `DROP DATABASE/TABLE` 등
+- 커밋 안 한 변경 버리기: `git checkout -- <경로>`·`git checkout .`·`checkout -f`, `git switch --discard-changes`, `git restore`(작업 트리. `--staged` 만 쓰면 허용), `git stash drop/clear`
+- 로컬 DB 데이터 삭제: `docker compose down -v`, `docker volume rm/prune`, `docker system prune --volumes`, SQL 클라이언트(`psql`·`mysql` 등)로 보내는 `TRUNCATE`·`WHERE` 없는 `DELETE`
+- GitHub 원격 작업: `gh api -X DELETE`, `gh api` 로 공개 범위 바꾸기(`visibility=`·`private=`), `gh repo edit --visibility`, `gh repo archive`, `gh release create/edit/delete/upload`
+- 밖으로 내보내기: `curl`·`wget` 의 파일 업로드(`-d @파일`, `-F x=@파일`, `-T`, `--post-file` 등)는 `localhost`·`127.0.0.1` 로만 허용, 패키지 배포(`npm/pnpm/yarn publish`, `gradle publish`)
 - `.claude/hooks`, `.claude/settings*.json`, `tools/hooks-ctl.sh` 수정/실행 (읽기는 허용)
 
 **Fail-Closed**: 훅이 고장 나도 도구 호출은 통과되지 않는다. 대신 정책 위반(🚫)과 훅 고장(⛔ `hook-error`)을 구분해 원인과 복구 명령을 알려 준다.
@@ -73,4 +77,5 @@ covers:
 ### 한계
 
 훅은 셸 문자열을 단순 분석하므로 `bash -c`, 변수 치환, 스크립트 내부 명령 같은 우회까지는 막지 못한다. 보조 방어선일 뿐이고, 최종 방어선은 GitHub Branch Protection(③)이다.
+훅과 `permissions.deny` 는 **Claude 가 입력한 명령만** 본다. `npm test`·`./gradlew test` 가 띄운 프로그램(의존성의 설치 스크립트, 테스트 플러그인) 안에서 `.env` 를 읽어 외부로 보내는 일은 둘 다 보지 못한다. 이 경로는 운영체제 수준의 샌드박스(`settings.json` 의 `sandbox`: 파일 읽기 제한 + 네트워크 허용 목록)만 막을 수 있으며, 아직 켜지 않았다. 그래서 로컬 `.env` 에는 개발용 값만 두고 운영 비밀값은 이 컴퓨터에 두지 않는다.
 알려진 후속 과제: 따옴표 안의 `;`·`|` 분리로 인한 오탐, `git -C <dir> commit` heredoc 미처리.
