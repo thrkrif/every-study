@@ -119,6 +119,9 @@ jobs:
       - name: git 훅 / 공용 규칙 테스트
         run: bash tools/tests/git-policy.sh
 
+      - name: 서버 배포 스크립트 자체 테스트 (deploy/remote-deploy.sh)
+        run: bash tools/tests/remote-deploy.sh
+
       - name: 에이전트 훅 원본 빌드와 자체 테스트
         run: bash tools/hooks-ctl.sh verify
 

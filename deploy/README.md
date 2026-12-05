@@ -6,7 +6,8 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 |---|---|
 | `compose.yaml` | 서버에서 도는 서비스. MySQL과 백엔드는 밖으로 포트를 열지 않고, Caddy만 80·443을 연다 |
 | `Caddyfile` | `app.` → 프론트, `api.` → 백엔드, 루트 도메인 → `app.`으로 이동. 인증서는 Caddy가 Let's Encrypt에서 자동으로 받고 갱신한다 |
-| `deploy.sh` | 내 컴퓨터에서 이미지를 빌드해 서버로 보내고 다시 띄운다. 레지스트리를 쓰지 않는다 |
+| `deploy.sh` | 수동 배포: 내 컴퓨터에서 이미지를 빌드해 서버로 보내고 다시 띄운다. 레지스트리를 쓰지 않는다 |
+| `remote-deploy.sh`, `CD.md` | **자동 배포(CD)**: `main` 병합이나 수동 실행 때 GitHub Actions가 이미지를 ECR에 올리고 AWS SSM으로 서버에 시킨다. 준비와 동작은 [CD.md](CD.md) |
 | `../backend/Dockerfile`, `../frontend/Dockerfile` | 운영 이미지 |
 
 백업·복구·모니터링 같은 운영 마감은 T-065에서 한다.

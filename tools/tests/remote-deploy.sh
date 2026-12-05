@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# deploy/remote-deploy.sh 자체 테스트. docker·aws·curl 을 가짜로 바꿔 서버 없이 돈다.
+#   bash tools/tests/remote-deploy.sh
+set -u
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+WORK="${TMPDIR:-/tmp}/remote-deploy-test.$$"
+mkdir -p "$WORK/bin" "$WORK/src"
+trap 'rm -f "$WORK"/bin/* "$WORK"/src/* "$WORK"/*.log "$WORK"/fail-health 2>/dev/null; rm -rf "$WORK" 2>/dev/null' EXIT
+
+pass=0
+failed=0
+check() { # check <이름> <조건 종료코드>
+  if [ "$2" -eq 0 ]; then pass=$((pass + 1)); printf '  통과: %s\n' "$1"; else failed=$((failed + 1)); printf '  실패: %s\n' "$1"; fi
+}
+
+# 가짜 명령: 호출을 기록하고, curl 은 fail-health 파일이 있으면 실패한다
+cat > "$WORK/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+echo "docker $*" >> "$FAKE_LOG"
+if [ "$1" = compose ] && [ "$2" = ps ] && [[ "$*" == *"--services"* ]]; then echo caddy; fi
+if [ "$1" = login ]; then cat >/dev/null; fi
+exit 0
+EOF
+cat > "$WORK/bin/aws" <<'EOF'
+#!/usr/bin/env bash
+echo "aws $*" >> "$FAKE_LOG"
+echo fake-token
+EOF
+cat > "$WORK/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+echo "curl $*" >> "$FAKE_LOG"
+[ ! -e "$FAKE_FAIL" ]
+EOF
+printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/sleep"
+chmod +x "$WORK"/bin/*
+
+cp "$ROOT/deploy/compose.yaml" "$ROOT/deploy/Caddyfile" "$WORK/src/"
+
+new_env() {
+  mkdir -p "$WORK/srv"
+  printf 'APP_DOMAIN=example.test\nJWT_SECRET=do-not-print\nBACKEND_IMAGE=%s\n' "$1" > "$WORK/srv/.env"
+  chmod 600 "$WORK/srv/.env"
+}
+
+run() { # run <TARGET> — 환경변수는 호출 전에 export
+  FAKE_LOG="$WORK/calls.log" FAKE_FAIL="$WORK/fail-health" PATH="$WORK/bin:$PATH" \
+    DEPLOY_DIR="$WORK/srv" TARGET="$1" REGISTRY=123.dkr.ecr.ap-northeast-2.amazonaws.com AWS_REGION=ap-northeast-2 \
+    BACKEND_IMAGE="${BACKEND_IMAGE:-}" FRONTEND_IMAGE="${FRONTEND_IMAGE:-}" \
+    bash "$ROOT/deploy/remote-deploy.sh" "$WORK/src" > "$WORK/out.log" 2>&1
+}
+
+NEW_BACKEND=123.dkr.ecr.ap-northeast-2.amazonaws.com/every-study-backend:newsha
+OLD_BACKEND=123.dkr.ecr.ap-northeast-2.amazonaws.com/every-study-backend:oldsha
+
+echo "백엔드 배포 성공"
+: > "$WORK/calls.log"; rm -f "$WORK/fail-health"
+new_env "$OLD_BACKEND"
+BACKEND_IMAGE="$NEW_BACKEND" run backend; rc=$?
+[ "$rc" -eq 0 ] || sed -n '1,30p' "$WORK/out.log"   # 실패 원인을 바로 볼 수 있게
+check "종료 코드 0" "$rc"
+grep -q "^BACKEND_IMAGE=$NEW_BACKEND\$" "$WORK/srv/.env"; check ".env 의 백엔드 이미지가 새 값" $?
+grep -q '^JWT_SECRET=do-not-print$' "$WORK/srv/.env"; check "다른 키는 그대로" $?
+! grep -q 'do-not-print' "$WORK/out.log"; check "출력에 비밀값이 없음" $?
+grep -q 'docker compose up -d --no-deps backend' "$WORK/calls.log"; check "백엔드만 다시 띄움" $?
+[ "$(stat -c '%a' "$WORK/srv/.env" 2>/dev/null || stat -f '%Lp' "$WORK/srv/.env")" = 600 ]; check ".env 권한 600 유지" $?
+
+echo "상태 확인 실패 → 이전 이미지로 되돌림"
+: > "$WORK/calls.log"; touch "$WORK/fail-health"
+new_env "$OLD_BACKEND"
+BACKEND_IMAGE="$NEW_BACKEND" run backend; rc=$?
+[ "$rc" -ne 0 ]; check "종료 코드가 실패" $?
+grep -q "^BACKEND_IMAGE=$OLD_BACKEND\$" "$WORK/srv/.env"; check ".env 가 이전 값으로 복원" $?
+
+echo "이전 값이 없던 서버(수동 배포 이미지)에서 실패 → 키 삭제"
+: > "$WORK/calls.log"
+mkdir -p "$WORK/srv"; printf 'APP_DOMAIN=example.test\n' > "$WORK/srv/.env"; chmod 600 "$WORK/srv/.env"
+BACKEND_IMAGE="$NEW_BACKEND" run backend; rc=$?
+[ "$rc" -ne 0 ]; check "종료 코드가 실패" $?
+! grep -q '^BACKEND_IMAGE=' "$WORK/srv/.env"; check "키를 지워 기본값으로" $?
+
+echo "잘못된 이미지 주소는 거절"
+rm -f "$WORK/fail-health"; new_env "$OLD_BACKEND"
+BACKEND_IMAGE='evil;rm -rf /' run backend; rc=$?
+[ "$rc" -ne 0 ]; check "거절됨" $?
+grep -q "^BACKEND_IMAGE=$OLD_BACKEND\$" "$WORK/srv/.env"; check ".env 가 바뀌지 않음" $?
+
+echo "config 만 반영"
+: > "$WORK/calls.log"; new_env "$OLD_BACKEND"
+run config; rc=$?
+check "종료 코드 0" "$rc"
+! grep -q 'docker pull' "$WORK/calls.log"; check "이미지를 받지 않음" $?
+grep -q "^BACKEND_IMAGE=$OLD_BACKEND\$" "$WORK/srv/.env"; check "이미지 키 그대로" $?
+
+echo
+echo "통과 $pass, 실패 $failed"
+[ "$failed" -eq 0 ]
