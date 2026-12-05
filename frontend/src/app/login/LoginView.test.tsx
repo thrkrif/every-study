@@ -56,6 +56,19 @@ describe("LoginView", () => {
     ).toHaveAttribute("href", `${BASE_URL}/oauth2/authorization/google`);
   });
 
+  it("로그인 상태를 확인하는 동안 버튼 자리를 비워 두지 않고 확인 중임을 알린다", () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+
+    renderView();
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "로그인 상태를 확인하고 있어요",
+    );
+    expect(
+      screen.queryByRole("link", { name: "카카오 로그인" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("소셜 로그인이 실패해 돌아오면 이유를 알려 준다", async () => {
     fetchMock.mockImplementation(async () =>
       json(401, { status: 401, code: "UNAUTHENTICATED" }),

@@ -46,6 +46,16 @@ export function LoginView({ error }: { error?: string }) {
 
         {/* 로그인 버튼 주소는 브라우저에서만 만든다(빌드 시 API 주소가 없을 수 있다) */}
         <div className={styles.actions}>
+          {/* 확인 중(또는 회원이라 이동하기 직전)에도 버튼 자리를 비워 두지 않는다 */}
+          {(session.status === "loading" || session.status === "member") && (
+            <div className={styles.placeholder} role="status">
+              <span className="visually-hidden">
+                로그인 상태를 확인하고 있어요
+              </span>
+              <span className={styles.slot} aria-hidden="true" />
+              <span className={styles.slot} aria-hidden="true" />
+            </div>
+          )}
           {session.status === "anonymous" && <SocialLoginButtons />}
           {session.status === "error" && (
             <p className={styles.error} role="alert">
