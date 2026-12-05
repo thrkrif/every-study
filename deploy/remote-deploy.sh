@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# 서버에서 도는 배포 스크립트 (PLAN T-013, GitHub Actions 의 deploy.yml 이 AWS SSM 으로 실행한다).
+#
+#   TARGET=<all|backend|frontend|config> BACKEND_IMAGE=<ECR 주소:태그> FRONTEND_IMAGE=<ECR 주소:태그> \
+#   REGISTRY=<ECR 레지스트리> AWS_REGION=<리전> bash remote-deploy.sh <설정 파일이 있는 디렉토리>
+#
+# - 첫 인자: compose.yaml·Caddyfile 을 풀어 둔 임시 디렉토리. 서버의 배포 디렉토리(기본 ~/every-study)로 복사한다.
+# - TARGET: 새 이미지로 바꿀 서비스. config 는 이미지 없이 compose·Caddyfile 만 반영한다.
+# - 서버 환경 파일(.env)은 읽기만 하고 이미지 키(BACKEND_IMAGE, FRONTEND_IMAGE)만 고친다. 값을 출력하지 않는다.
+# - 새 이미지로 띄운 뒤 상태 확인에 실패하면 이전 이미지로 되돌린다. DB 스키마(Flyway)는 되돌리지 않으니
+#   스키마를 바꾼 배포가 실패하면 사람이 확인한다.
+set -euo pipefail
+
+SRC="${1:?설정 파일이 있는 디렉토리를 첫 인자로 주세요}"
+DIR="${DEPLOY_DIR:-$HOME/every-study}"
+TARGET="${TARGET:-all}"
+
+say() { printf '[remote-deploy] %s\n' "$*"; }
+fail() { printf '[remote-deploy] 실패: %s\n' "$*" >&2; exit 1; }
+
+case "$TARGET" in all | backend | frontend | config) ;; *) fail "TARGET 은 all, backend, frontend, config 중 하나입니다 (지금: $TARGET)" ;; esac
+
+# 이미지 주소는 레지스트리 주소/이름:태그 모양만 받는다 (환경 파일에 그대로 쓰기 때문)
+image_ok() { [[ "$1" =~ ^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+:[A-Za-z0-9._-]+$ ]]; }
+
+mkdir -p "$DIR"
+cd "$DIR"
+[ -f .env ] || fail "$DIR/.env 가 없습니다 (deploy/README.md '서버 환경 파일')"
+
+# .env 한 키를 고친다. 없으면 덧붙인다. 같은 파일에 덮어써서(cat >) 권한·소유자를 그대로 둔다 (sed -i 는 OS 마다 문법이 다르다)
+get_env() { grep -E "^$1=" .env | head -n1 | cut -d= -f2- || true; }
+rewrite_env() { # rewrite_env <sed 식>
+  local tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/env.XXXXXX")"
+  sed "$1" .env > "$tmp"
+  cat "$tmp" > .env
+  rm -f "$tmp"
+}
+set_env() {
+  if grep -qE "^$1=" .env; then
+    rewrite_env "s|^$1=.*|$1=$2|"
+  else
+    printf '%s=%s\n' "$1" "$2" >> .env
+  fi
+}
+
+# 되돌릴 때: 이전 값이 있었으면 그 값으로, 없었으면(수동 배포한 로컬 이미지를 쓰던 때) 키를 지워 compose 기본값으로 돌린다
+restore_env() {
+  if [ -n "$2" ]; then set_env "$1" "$2"; else rewrite_env "/^$1=/d"; fi
+}
+
+# 설정 파일 반영. Caddyfile 은 컨테이너가 파일 하나를 그대로 마운트하므로 새 파일로 바꾸지 않고 같은 파일에 덮어쓴다
+caddy_changed=false
+if [ -f Caddyfile ] && ! cmp -s "$SRC/Caddyfile" Caddyfile; then caddy_changed=true; fi
+cp "$SRC/compose.yaml" compose.yaml
+if [ -f Caddyfile ]; then cat "$SRC/Caddyfile" > Caddyfile; else cp "$SRC/Caddyfile" Caddyfile; fi
+
+prev_backend="$(get_env BACKEND_IMAGE)"
+prev_frontend="$(get_env FRONTEND_IMAGE)"
+
+# 이미지 받기: 실패하면 .env 를 바꾸기 전에 멈춘다
+if [ "$TARGET" != config ]; then
+  [ -n "${REGISTRY:-}" ] && [ -n "${AWS_REGION:-}" ] || fail "REGISTRY, AWS_REGION 이 필요합니다"
+  command -v aws >/dev/null || fail "서버에 AWS CLI 가 없습니다 (deploy/CD.md 서버 준비)"
+  say "ECR 에 로그인합니다"
+  aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
+  for t in backend frontend; do
+    if [ "$TARGET" = all ] || [ "$TARGET" = "$t" ]; then
+      var="$(echo "$t" | tr a-z A-Z)_IMAGE"
+      image="${!var:-}"
+      [ -n "$image" ] || fail "$var 가 비어 있습니다"
+      image_ok "$image" || fail "$var 모양이 올바르지 않습니다"
+      say "$t 이미지를 받습니다: ${image##*/}"
+      docker pull -q "$image" >/dev/null
+      set_env "$var" "$image"
+    fi
+  done
+fi
+
+# 띄우기. 백엔드·프론트 중 하나만 바꾸면 그것만 다시 만든다
+up() {
+  if [ "$TARGET" = backend ] || [ "$TARGET" = frontend ]; then
+    docker compose up -d --no-deps "$TARGET"
+  else
+    docker compose up -d
+  fi
+}
+say "서비스를 띄웁니다"
+up
+
+if [ "$caddy_changed" = true ] && docker compose ps --status running --services | grep -x caddy >/dev/null; then
+  say "Caddyfile 이 바뀌어 다시 읽습니다"
+  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+fi
+
+# 상태 확인: 로그인 전에도 열리는 공개 API 와 프론트 첫 화면이 HTTPS 로 응답하는지 (백엔드는 시작에 30초~1분)
+domain="$(get_env APP_DOMAIN)"
+[ -n "$domain" ] || fail "APP_DOMAIN 을 .env 에서 찾지 못했습니다"
+healthy=false
+for _ in $(seq 1 40); do
+  if curl -fsS -o /dev/null --max-time 5 "https://api.$domain/api/v1/meta/options" \
+    && curl -fsS -o /dev/null --max-time 5 "https://app.$domain/"; then
+    healthy=true
+    break
+  fi
+  sleep 5
+done
+
+if [ "$healthy" = true ]; then
+  docker image prune -f >/dev/null
+  say "배포 완료: https://app.$domain"
+  exit 0
+fi
+
+say "상태 확인에 실패했습니다. 컨테이너 상태와 백엔드 로그 끝부분:"
+docker compose ps || true
+docker compose logs --tail 40 backend || true
+
+if [ "$TARGET" != config ]; then
+  say "이전 이미지로 되돌립니다"
+  restore_env BACKEND_IMAGE "$prev_backend"
+  restore_env FRONTEND_IMAGE "$prev_frontend"
+  up || true
+fi
+fail "배포 뒤 상태 확인에 실패했습니다 (되돌림을 시도했습니다. Flyway 스키마 변경은 되돌리지 않습니다)"

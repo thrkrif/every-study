@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.55"
+version: "0.57"
 based_on:
   - docs/PRD.md@0.22
-  - docs/ARCHITECTURE.md@0.21
+  - docs/ARCHITECTURE.md@0.22
   - docs/DATA-MODEL.md@0.36
   - docs/API.md@0.45
 ---
@@ -711,7 +711,7 @@ based_on:
 |---|---|---|---|
 | D-1 | **결정됨(2026-11-16, ADR-0001)**: Spring Boot 4.1.x, JDK 21, Gradle 9.x, Next.js 16.x, Node 24(CI 반영), ESLint·Prettier, Vitest 5·Testing Library. 패치 버전은 T-001·T-002에서 최신 안정 버전을 확인하고, JUnit·Testcontainers는 Boot 4.1이 관리하는 버전을 T-001에서 확정한다 | ADR-0001, ci.yml | T-001, T-002 |
 | D-2 | **결정됨(2026-11-16, ADR-0003 후속 결정)**: 모듈 경계 검사 도구는 ArchUnit 1.5.1(코어만 사용). T-003에서 함께 정한 것: 모듈의 공개 면은 `service`·`event` 패키지, `web`은 같은 모듈의 `domain` 타입을 쓸 수 있고 `repository`는 못 쓴다 | ADR-0003 | T-003 |
-| D-3 | **일부 결정(2026-11-18, ARCHITECTURE 9장)**: M1 배포는 클라우드 VM 1대 + 도메인 + Caddy(HTTPS), MySQL은 같은 VM의 컨테이너, 이미지는 SSH로 전달(`deploy/`). 임시 호스트·터널은 쓰지 않는다. **업체·도메인 확정(2026-11-23, 사용자)**: 서버는 AWS EC2(서울, `t4g.small`, `deploy/README.md`), 도메인은 가비아에서 구매한 `every-study.kr`(프론트 `app.every-study.kr`, API `api.every-study.kr`, DNS는 가비아에서 A 레코드 2개). 서비스 이름은 "모두의 스터디"를 유지한다. 남은 것: 백업(T-065). 원래 항목: 호스팅 업체·도메인·DB 운영 방식·백업. M1의 HTTPS 임시 배포에 필요한 최소 결정(임시 호스트·터널 허용 여부 포함)을 먼저 | ARCHITECTURE 9장·11장 1번 | T-013, T-065 |
+| D-3 | **일부 결정(2026-11-18, ARCHITECTURE 9장)**: M1 배포는 클라우드 VM 1대 + 도메인 + Caddy(HTTPS), MySQL은 같은 VM의 컨테이너, 이미지는 SSH로 전달(`deploy/`). 임시 호스트·터널은 쓰지 않는다. **업체·도메인 확정(2026-11-23, 사용자)**: 서버는 AWS EC2(서울, `t4g.small`, `deploy/README.md`), 도메인은 가비아에서 구매한 `every-study.kr`(프론트 `app.every-study.kr`, API `api.every-study.kr`, DNS는 가비아에서 A 레코드 3개: `app`, `api`, 루트 `@`. 루트 도메인으로 들어오면 Caddy가 `https://app.every-study.kr`로 이동시킨다(2026-12-05, 앱은 app·api 구조를 유지: 쿠키·OAuth·CORS 전제)). **배포 자동화 결정(2026-12-05, 사용자)**: GitHub Actions가 Arm 이미지를 빌드해 AWS ECR에 올리고 AWS SSM으로 EC2에 배포한다(SSH 포트 미개방, GitHub OIDC 역할). 시점은 `main` 병합과 수동 실행(`develop`은 배포하지 않음: 서버 1대라 develop이 곧 운영이 되고, MVP 모드에서는 사람이 보지 않은 변경이 올라갈 수 있어서). 상태 확인 실패 시 이전 이미지로 되돌림. 세부 선택(ECR, 커밋 SHA 태그, 변경 경로별 배포, 이미지 주소는 서버 `.env`의 `BACKEND_IMAGE`·`FRONTEND_IMAGE`)은 `deploy/CD.md`. 서비스 이름은 "모두의 스터디"를 유지한다. 남은 것: 백업(T-065). 원래 항목: 호스팅 업체·도메인·DB 운영 방식·백업. M1의 HTTPS 임시 배포에 필요한 최소 결정(임시 호스트·터널 허용 여부 포함)을 먼저 | ARCHITECTURE 9장·11장 1번 | T-013, T-065 |
 | D-4 | **결정됨(2026-11-22, 사용자 확인, 권장안대로. DATA-MODEL 9장).** 신고 사유는 6종: `SPAM_AD`(광고·홍보), `ABUSE`(욕설·비방), `INAPPROPRIATE_RECRUIT`(부적절한 모집), `HARASSMENT`(괴롭힘·성적 불쾌감), `FRAUD`(사기·위장), `OTHER`(기타, 상세 필수) | DATA-MODEL 11장 1번 | T-053 |
 | D-5 | **결정됨(2026-11-22, 사용자 확인, 권장안대로. API 9장 1번).** 호출 제한 수치: 체크인 코드 입력 회원당 분당 10, 참여 신청 분당 20, 신고 시간당 20, 채팅 전송 분당 60, 비회원 목록·상세 조회 IP당 분당 120. 모두 설정값 | API 9장 1번 | T-064 |
 | D-6 | **결정됨(2026-11-22, 사용자 확인, 권장안대로. DATA-MODEL 7장·11장 2번).** 수신 설정 때문에 건너뛴 알림은 `SKIPPED` 상태를 추가해 표기한다 | DATA-MODEL 11장 2번 | T-043 |

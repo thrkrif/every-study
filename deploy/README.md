@@ -5,8 +5,9 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 | 파일 | 내용 |
 |---|---|
 | `compose.yaml` | 서버에서 도는 서비스. MySQL과 백엔드는 밖으로 포트를 열지 않고, Caddy만 80·443을 연다 |
-| `Caddyfile` | `app.` → 프론트, `api.` → 백엔드. 인증서는 Caddy가 Let's Encrypt에서 자동으로 받고 갱신한다 |
-| `deploy.sh` | 내 컴퓨터에서 이미지를 빌드해 서버로 보내고 다시 띄운다. 레지스트리를 쓰지 않는다 |
+| `Caddyfile` | `app.` → 프론트, `api.` → 백엔드, 루트 도메인 → `app.`으로 이동. 인증서는 Caddy가 Let's Encrypt에서 자동으로 받고 갱신한다 |
+| `deploy.sh` | 수동 배포: 내 컴퓨터에서 이미지를 빌드해 서버로 보내고 다시 띄운다. 레지스트리를 쓰지 않는다 |
+| `remote-deploy.sh`, `CD.md` | **자동 배포(CD)**: `main` 병합이나 수동 실행 때 GitHub Actions가 이미지를 ECR에 올리고 AWS SSM으로 서버에 시킨다. 준비와 동작은 [CD.md](CD.md) |
 | `../backend/Dockerfile`, `../frontend/Dockerfile` | 운영 이미지 |
 
 백업·복구·모니터링 같은 운영 마감은 T-065에서 한다.
@@ -15,7 +16,7 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 
 1. **VM**: 메모리 2GB 이상(MySQL·백엔드 JVM·프론트가 함께 돈다). 리눅스에 Docker Engine과 Compose 플러그인을 설치하고, 방화벽(보안 그룹)에서 22(SSH), 80, 443(TCP·UDP)을 연다. EC2로 만드는 순서는 아래 "EC2로 서버 만들기".
 2. **SSH**: 내 컴퓨터에서 키로 접속되게 하고 `~/.ssh/config`에 이름을 붙여 두면 편하다(예: `every-study-vm`). 접속 사용자가 `sudo` 없이 `docker`를 쓸 수 있어야 한다(`docker` 그룹).
-3. **도메인과 DNS**: 도메인을 사서 A 레코드 두 개를 VM의 공인 IP로 둔다: `app.<도메인>`, `api.<도메인>`. Cloudflare DNS를 쓰면 프록시(주황 구름)는 끈다(Caddy가 인증서를 직접 받는다).
+3. **도메인과 DNS**: 도메인을 사서 A 레코드 세 개를 VM의 공인 IP로 둔다: `app.<도메인>`, `api.<도메인>`, 루트(`@`, 호스트 칸을 `@`로 둔다). 루트는 `https://app.<도메인>`으로 넘어가게 Caddy가 처리한다(사용자가 `<도메인>`만 입력해도 접속된다). Cloudflare DNS를 쓰면 프록시(주황 구름)는 끈다(Caddy가 인증서를 직접 받는다).
 4. **OAuth 리다이렉트 URI** (H-7): 카카오·구글 콘솔에 `https://api.<도메인>/login/oauth2/code/kakao`, `https://api.<도메인>/login/oauth2/code/google`을 추가한다. 구글은 승인된 JavaScript 원본에 `https://app.<도메인>`도 둔다.
 5. **카카오맵** (H-2·H-7): 지도를 쓸 때만. JavaScript SDK 도메인에 `https://app.<도메인>`을 추가한다. 지도를 켜지 않은 임시 환경에서는 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드해 예시 장소로 시험한다.
 
