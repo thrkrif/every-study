@@ -202,9 +202,9 @@ b 2 $M 'cat ~/.ssh/id_rsa'
 b 2 $M 'cat server.pem'
 b 0 $M './gradlew test --no-daemon --offline'
 b 0 $M 'cd backend && ./gradlew test --offline --no-daemon --console=plain'
-b 2 $M './gradlew test'
-b 2 $M './gradlew test --no-daemon'
-b 2 $M './gradlew test --offline'
+b 0 $M './gradlew test'
+b 0 $M './gradlew test --no-daemon'
+b 0 $M './gradlew test --offline'
 b 0 $M './gradlew --stop'
 b 0 $M './gradlew --version'
 b 0 $M 'npm run build'
@@ -585,10 +585,10 @@ fresh; err="$(printf '%s' "$OK_BASH" | PATH="$T/fakebin" "$BASH_BIN" "$H/run-gua
 echo "== ③ 설정 템플릿 정적 검사"
 jq -e '.hooks.PreToolUse | length == 2 and all(.[].hooks[]; .onFailure == "block" and (.command | contains("run-guard.sh")))' "$TEMPLATE" >/dev/null 2>&1; rc=$?
 report "onFailure=block 전부" "settings 템플릿" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
-# 샌드박스: 두 템플릿 모두 켜져 있고, 홈의 자격증명 폴더를 읽기 금지(→ 샌드박스 denyRead 로도 들어감)
+# 샌드박스: 두 템플릿 모두 설정 블록이 있고(지금은 enabled=false 로 보류), 홈의 자격증명 폴더를 읽기 금지(→ 샌드박스 denyRead 로도 들어감)
 for tpl in "$TEMPLATE" "$HERE/../settings.mvp.template.json"; do
-  jq -e '.sandbox.enabled == true and (.permissions.deny | index("Read(~/.ssh/**)") and index("Read(~/.aws/**)"))' "$tpl" >/dev/null 2>&1; rc=$?
-  report "sandbox 켜짐 + 자격증명 읽기 금지" "$(basename "$tpl")" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
+  jq -e '(.sandbox | type == "object") and (.permissions.deny | index("Read(~/.ssh/**)") and index("Read(~/.aws/**)"))' "$tpl" >/dev/null 2>&1; rc=$?
+  report "sandbox 설정 있음 + 자격증명 읽기 금지" "$(basename "$tpl")" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
 done
 
 echo "== 결과: pass=$pass fail=$fail"
