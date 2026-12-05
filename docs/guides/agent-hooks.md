@@ -83,6 +83,9 @@ covers:
 
 Claude 가 실행한 Bash 명령과 그 자식 프로세스(`npm test` 가 띄운 node, `./gradlew` 의 JVM)에 운영체제(macOS Seatbelt)가 파일·네트워크 제한을 건다. 설정 원본은 두 템플릿의 `sandbox` 블록이고 `install` 이 합친다.
 
+> **현재 보류(2026-12-05)**: 제약(Gradle 오프라인, Docker·의존성 받기는 사람이 실행, `gh` 단독 실행, 브랜치 전환 순서)이 지금 개발 속도에 비해 크다고 판단해 끈다. JSON 은 주석이 없으므로 블록은 그대로 두고 두 템플릿의 `sandbox.enabled` 만 `false` 로 바꿨다. Gradle `--no-daemon --offline` 강제도 샌드박스 때문에 둔 것이라 함께 뺐다(배포 차단은 유지). 그동안 자식 프로세스의 비밀 파일 읽기·외부 전송은 막히지 않으므로(위 "한계"), 로컬 `.env` 에 개발용 값만 두는 원칙이 유일한 방어다. `Read(~/.ssh/**)` 등 읽기 금지는 Claude 의 Read 도구에는 계속 적용된다.
+> 다시 켜기: 템플릿 두 곳의 `enabled` 를 `true` 로, `guard-bash*.sh` 의 gradle 플래그 강제와 `tests/run.sh` 의 gradle 차단 사례를 PR #98 버전으로 되돌린 뒤 `install`, 그리고 `/sandbox` 에서 켠다. 아래 내용은 켤 때의 동작이다.
+
 - 읽기 금지: `permissions.deny` 의 `Read(...)` 가 샌드박스 읽기 금지로도 들어간다. 그래서 홈의 자격증명(`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gh`, `~/.docker/config.json`, `~/.netrc`, `~/.git-credentials`)을 deny 에 둔다. 시험(2026-12-04)에서 이 규칙이 없을 때 자식 프로세스가 `~/.ssh` 개인 키와 `~/.aws/credentials` 를 읽을 수 있었다. git 은 HTTPS + 키체인을 쓰므로 `~/.ssh` 를 막아도 push 에 영향이 없다.
 - 네트워크: 바깥 접속은 샌드박스의 필터링 프록시(`HTTPS_PROXY`)를 거쳐 허용 목록(`network.allowedDomains`)에 있는 곳만 나간다(시험에서 node 의 외부 POST 차단 확인). 목록은 `github.com`(git push), `registry.npmjs.org`(npm)뿐이다. 새로 필요하면 템플릿에 추가하고 이유를 여기 적는다.
 - Gradle 은 에이전트가 `--no-daemon --offline` 으로만 실행한다(훅이 강제, `--stop`·`--version` 은 예외).

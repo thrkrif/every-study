@@ -176,7 +176,7 @@ cmd_check() {
     jq -e '[.hooks.PreToolUse[]? | select(.hooks[]?.command | tostring | contains("run-guard.sh")) | .hooks[] | .onFailure] | all(. == "block")' "$SETTINGS" >/dev/null 2>&1 \
       && ok "onFailure=block (fail-closed)" || { bad "onFailure=block 이 아님 (fail-open 위험)"; fail=1; }
     jq -e '.disableAllHooks != true' "$SETTINGS" >/dev/null 2>&1 && ok "disableAllHooks 꺼짐" || { bad "disableAllHooks=true — 모든 훅이 비활성"; fail=1; }
-    jq -e '.sandbox.enabled == true' "$SETTINGS" >/dev/null 2>&1 && ok "sandbox 켜짐" || { bad "sandbox 꺼짐 — 자식 프로세스의 비밀 파일 읽기·외부 접속이 막히지 않음"; note "조치: ! bash tools/hooks-ctl.sh install"; fail=1; }
+    jq -e '.sandbox.enabled == true' "$SETTINGS" >/dev/null 2>&1 && ok "sandbox 켜짐" || note "sandbox 꺼짐(보류 중) — 자식 프로세스의 비밀 파일 읽기·외부 접속은 막히지 않음. docs/guides/agent-hooks.md 샌드박스 절"
   fi
   if [ -f "$CDIR/settings.local.json" ] && jq -e '.disableAllHooks == true' "$CDIR/settings.local.json" >/dev/null 2>&1; then bad "settings.local.json 에서 disableAllHooks=true"; fail=1; fi
   say "== 원본 대비 드리프트"
