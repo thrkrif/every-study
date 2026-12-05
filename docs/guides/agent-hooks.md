@@ -96,4 +96,10 @@ Claude 가 실행한 Bash 명령과 그 자식 프로세스(`npm test` 가 띄�
   - Docker 는 열지 않는다: Docker 소켓은 사실상 이 컴퓨터의 관리자 권한이라 열면 샌드박스가 의미 없다. 그래서 `tools/dev.sh` 와 `./gradlew integrationTest`(Testcontainers)는 사람이 `!` 로 실행하고, 에이전트는 CI 의 `integrationTest` 결과로 확인한다.
 - Strict(`allowUnsandboxedCommands: false`): 에이전트가 샌드박스 밖 재실행을 요청할 수 없다. 샌드박스 때문에 안 되는 일(Docker, 새 의존성 받기)은 사람이 `!` 로 한다. `excludedCommands`(`gh`)는 이와 별개로 샌드박스 밖에서 돈다.
 - `/sandbox` 의 모드는 Regular permissions(허락 흐름은 그대로)로 쓴다. 고른 모드는 `.claude/settings.local.json` 에 저장된다.
+- 브랜치 전환(머지 뒤 develop 으로 돌아갈 때)
+  - 왜 조심하나: 샌드박스는 에이전트 명령이 `.claude/hooks`·`.claude/settings*.json` 에 쓰는 것을 막는다. `git switch` 도 파일을 고쳐 쓰는 일이라 같이 막힌다.
+  - 겪은 일(2026-12-04, PR #98): 훅을 바꾼 PR 을 머지한 뒤 로컬 develop 은 아직 머지 전(옛 훅)이었다. 에이전트가 `git switch develop` 하자 git 이 파일을 옛 버전으로 바꾸기 시작했고, 일반 파일은 옛 버전이 됐지만 `.claude/` 는 샌드박스에 막혀 새 버전으로 남았다. 작업 폴더가 옛 것과 새 것이 섞여 사람이 `git restore` 로 정리했다.
+  - 순서: 기능 브랜치에 머문 채 ① `git fetch origin develop:develop` — 파일은 그대로 두고 로컬 develop 이 가리키는 커밋만 최신으로 옮긴다(fast-forward 가 안 되면 아무것도 안 바꾸고 실패). ② `git switch develop` — 이제 두 브랜치의 `.claude/` 가 같아 git 이 고쳐 쓸 파일이 없으니 막히지 않는다.
+  - 예외: 두 브랜치의 `.claude/` 가 실제로 다를 때(예: 훅 PR 이 머지되기 전에 다른 브랜치로 가야 할 때)는 샌드박스 밖에서 해야 하므로 사람이 `!` 로 한다.
+  - 하지 않는 것: 샌드박스에 `.claude/` 쓰기를 허용하면 이 불편은 사라지지만, 오염된 테스트 코드도 훅을 지울 수 있게 되므로 허용하지 않는다.
 알려진 후속 과제: 따옴표 안의 `;`·`|` 분리로 인한 오탐, `git -C <dir> commit` heredoc 미처리.
