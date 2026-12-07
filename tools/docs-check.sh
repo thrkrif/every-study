@@ -19,6 +19,9 @@
 #      "요구사항" 열에 PRD 에 있는 FR(또는 "없음: <이유>")이 있는가, PLAN 작업에 [BE]·[FE]·[공통] 태그가
 #      있고 FR 줄이 PRD 에 있는 FR 인가, FR 마다 [BE] 작업이, 구현이 BE + FE 인 FR 마다 [FE] 작업이 있는가,
 #      FR 의 화면이 PRD 5장 화면 표에 같은 이름으로 있는가, DESIGN 6장에 화면마다 주소가 있는가
+#   7. (docs/PLAN.md 가 있을 때) PLAN 보관. 완료([x]) 작업 아래에 FR 줄 말고 상세가 남았는가,
+#      완료 작업마다 docs/plan-archive/*.md 에 "## T-번호" 절이 있는가, 보관된 작업이 PLAN 에서
+#      다시 열리거나(- [ ]) 지워졌는가
 #
 # 한계: 문서 내용이 바뀌었는데 version 을 올리지 않은 경우는 알 수 없다 (사람이 판단).
 #       covers 검사는 문서 파일이 바뀌었는지만 본다. 맞게 고쳤는지는 리뷰가 본다.
@@ -36,7 +39,7 @@ while [ $# -gt 0 ]; do
     --base) [ -n "${2:-}" ] || { echo "--base 에 git 참조가 필요합니다 (예: origin/develop)" >&2; exit 2; }
             BASE="$2"; shift ;;
     --matrix) MATRIX=1 ;;
-    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "알 수 없는 옵션: $1" >&2; exit 2 ;;
   esac
   shift
@@ -388,6 +391,44 @@ if [ -f "$PRD_DOC" ] && { [ -f "$API_DOC" ] || [ -f "$PLAN_DOC" ]; }; then
         printf "DESIGN.md\t0\t%s(%s)의 주소가 6장 \"화면 ID와 주소\" 표에 없음\n", sorder[i], scr[sorder[i]]
     }
   ' "${files[@]}")
+fi
+
+# ── 7. PLAN 보관: 완료한 작업의 상세는 docs/plan-archive/ 에 둔다 (PLAN 2장 규칙 2) ──
+# PLAN 은 에이전트가 작업마다 읽으므로, 끝난 작업의 상세가 남으면 컨텍스트를 낭비한다.
+#   PLAN     "- [x] T-번호 ..." 아래에는 "  - FR:" 줄만 둔다
+#   보관     docs/plan-archive/*.md 의 "## T-번호 제목" 절. [x] 작업마다 하나 있어야 한다
+#   되열기   보관된 작업이 PLAN 에서 "- [ ]" 이거나 없어지면 오류. 끝난 기능을 고치려면 새 작업을 만든다
+if [ -f "$PLAN_DOC" ]; then
+  archives=()
+  for f in "$ROOT"/docs/plan-archive/*.md; do [ -f "$f" ] && archives+=("$f"); done
+  while IFS=$'\t' read -r doc line msg; do
+    [ -n "$doc" ] && report "$doc" "PLAN 보관 ${line}행: $msg" \
+      "완료한 작업은 PLAN 4장에 제목·FR 줄만 남기고, 선행·참조·완료·문서 줄은 docs/plan-archive/M<번호>.md 의 '## T-번호 제목' 절로 옮기세요. 끝난 작업을 고쳐야 하면 체크를 풀지 말고 새 작업을 추가하세요 (PLAN 2장 규칙 2)."
+  done < <(LC_ALL=C awk -v plan="$PLAN_DOC" '
+    FILENAME == plan && /^- \[.\] T-/ {
+      t = $0; match(t, /T-[0-9A-Za-z]+/); t = substr(t, RSTART, RLENGTH)
+      done = ($0 ~ /^- \[x\]/); state[t] = done ? "x" : "o"; pline[t] = FNR; next
+    }
+    FILENAME == plan && done && /^  / {
+      if ($0 !~ /^  - FR:/) printf "PLAN.md\t%d\t완료한 작업 %s 의 상세가 PLAN 에 남아 있음\n", FNR, t
+      next
+    }
+    FILENAME == plan { if ($0 !~ /^[ \t]*$/) done = 0; next }
+    /^## T-[0-9A-Za-z]+( |$)/ {
+      a = $0; match(a, /T-[0-9A-Za-z]+/); a = substr(a, RSTART, RLENGTH)
+      n = FILENAME; sub(/^.*\/docs\//, "", n)
+      if (a in arch) printf "%s\t%d\t%s 절이 보관 문서에 두 번 있음 (%s)\n", n, FNR, a, arch[a]
+      arch[a] = n; aline[a] = FNR
+      if (!(a in state)) missing[a] = n
+      else if (state[a] == "o") printf "PLAN.md\t%d\t%s 는 %s 에 보관된 완료 작업인데 PLAN 에서 열려 있음\n", pline[a], a, n
+      next
+    }
+    END {
+      for (t in state) if (state[t] == "x" && !(t in arch))
+        printf "PLAN.md\t%d\t완료한 작업 %s 의 상세 절(## %s)이 docs/plan-archive/ 에 없음\n", pline[t], t, t
+      for (a in missing) printf "%s\t%d\t%s 가 PLAN 에 없음 (보관된 작업은 PLAN 에서 지우지 않는다)\n", missing[a], aline[a], a
+    }
+  ' "$PLAN_DOC" ${archives[@]+"${archives[@]}"})
 fi
 
 if [ "$ERR" -gt 0 ]; then

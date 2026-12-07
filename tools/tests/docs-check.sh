@@ -153,7 +153,13 @@ frset() {
   printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n\n## 4. 기능\n\n| ID | 기능 | 구현 | 화면 |\n|---|---|---|---|\n| FR-0102 | 온보딩 | BE + FE | SCR-02 온보딩 |\n| FR-0103 | 정보 수정 | BE + FE | SCR-10 마이페이지, SCR-15 내 정보 수정 |\n| FR-0603 | 자동 판정 | BE | - |\n\n## 5. 화면 목록\n\n| ID | 화면 | 담는 내용 |\n|---|---|---|\n| SCR-02 | 온보딩 | 입력 |\n| SCR-10 | 마이페이지 | 지표 |\n| SCR-15 | 내 정보 수정 | 수정 |\n\n## 6. 다음\n\n| SCR-99 | 5장 밖 | 무시 |\n' > "$1/docs/PRD.md"
   printf -- '---\nstatus: draft\n---\n\n# API\n\n| 메서드 경로 | 권한 | 요구사항 | 설명 |\n|---|---|---|---|\n%s\n\n본문\n' "$2" > "$1/docs/API.md"
   [ -n "$3" ] && printf -- '---\nstatus: draft\n---\n\n# PLAN\n\n%s\n' "$3" > "$1/docs/PLAN.md"
+  [ -n "$3" ] && archive "$1" "$(printf '%s\n' "$3" | sed -n 's/^- \[x\] \(T-[0-9A-Za-z]*\).*/\1/p')"
   return 0
+}
+# <디렉토리> <작업 번호들>: 완료 작업의 보관 절을 docs/plan-archive/M1.md 에 만든다 (검사 7번)
+archive() {
+  mkdir -p "$1/docs/plan-archive"
+  { printf -- '---\nstatus: confirmed\n---\n\n# 보관\n'; for t in $2; do printf '\n## %s 제목\n\n- 완료: 기준\n' "$t"; done; } > "$1/docs/plan-archive/M1.md"
 }
 API_OK='| `PUT /api/v1/me/profile` | 회원 | FR-0102, FR-0103 | 온보딩·수정 |
 | `GET /a\|b` | 운영자 | 없음: API 로만 조회 | 셀 안의 \| 는 구분자가 아님 |'
@@ -220,7 +226,31 @@ d="$(fresh)"; frset "$d" "$API_OK" ""
 expect 0 "PLAN 이 없으면 작업 커버리지는 건너뜀" --root "$d"
 d="$(fresh)"; expect 0 "API·PLAN 이 없으면 건너뜀" --root "$d"
 
-echo "== ⑨ FR 추적표 (--matrix)"
+echo "== ⑨ PLAN 보관 (완료 작업의 상세는 docs/plan-archive/)"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
+expect 0 "완료 작업은 제목·FR 줄만, 상세는 보관 문서" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [x] T-008 [공통] 상세가 남은 작업
+  - 완료: 옮기지 않은 기준
+    · 이어지는 줄"
+expect 1 "완료 작업의 상세가 PLAN 에 남음" --root "$d"
+expect_msg "상세 남음 메시지" "완료한 작업 T-008 의 상세가 PLAN 에 남아 있음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; archive "$d" "T-006 T-031 T-001"
+expect 1 "완료 작업의 보관 절이 없음" --root "$d"
+expect_msg "보관 절 없음 메시지" "완료한 작업 T-007 의 상세 절(## T-007)이 docs/plan-archive/ 에 없음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; archive "$d" "T-006 T-031 T-001 T-007 T-072"
+expect 1 "보관된 작업을 PLAN 에서 다시 염" --root "$d"
+expect_msg "되열기 메시지" "T-072 는 plan-archive/M1.md 에 보관된 완료 작업인데 PLAN 에서 열려 있음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; archive "$d" "T-006 T-031 T-001 T-007 T-099"
+expect 1 "보관된 작업이 PLAN 에서 지워짐" --root "$d"
+expect_msg "지워짐 메시지" "T-099 가 PLAN 에 없음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; printf -- '---\nstatus: confirmed\n---\n\n# 또\n\n## T-006 또\n' > "$d/docs/plan-archive/M2.md"
+expect 1 "같은 작업이 두 번 보관됨" --root "$d"
+expect_msg "두 번 메시지" "T-006 절이 보관 문서에 두 번 있음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; rm "$d/docs/plan-archive/M1.md"
+expect 1 "보관 문서가 하나도 없어도 완료 작업은 검사" --root "$d"
+
+echo "== ⑩ FR 추적표 (--matrix)"
 # expect_out <라벨> <패턴> <인자...>   (stdout 에 패턴이 있어야 하고 종료 코드는 0)
 expect_out() { local label="$1" pat="$2"; shift 2; local out rc; out="$(bash "$CHECK" "$@" 2>/dev/null)"; rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -qF -- "$pat"; then ok; else bad "$label (rc=$rc, 출력에 '$pat' 없음)"; fi; }
