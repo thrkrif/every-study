@@ -128,7 +128,7 @@ jobs:
       - name: 설치본(.claude/hooks)이 원본과 같은지
         run: |
           set -e
-          for f in _lib.sh guard-bash.sh guard-files.sh run-guard.sh; do
+          for f in _lib.sh guard-bash.sh guard-bash-mvp.sh guard-files.sh run-guard.sh; do
             cmp "tools/hooks-src/$f" ".claude/hooks/$f" \
               || { echo "::error::설치본이 원본과 다름: $f — 사람이 'bash tools/hooks-ctl.sh install' 후 함께 커밋하세요"; exit 1; }
           done
