@@ -3,7 +3,13 @@
 #   exit 2 = 정책 위반(차단), exit 70 = 내부 오류(런처가 훅 고장으로 처리)
 # 한계: 셸 문자열을 단순 토큰화하므로 변수 치환·eval·bash -c·스크립트 안의 명령 같은
 #       우회까지는 막지 못한다. 실제 보호는 GitHub Branch Protection 과 병행해야 한다.
-HOOK_NAME="guard-bash"
+# 모드: 운영용(기본)은 gh pr merge 를 막는다. MVP 모드는 guard-bash-mvp.sh 가 이 파일을 불러 실행하며
+#       gh pr merge 를 허용하되 --admin 은 막는다. 규칙은 이 파일 한 곳에만 둔다.
+#       모드는 실행된 파일 이름($0)으로 정한다. 환경 변수로 정하면 바깥 환경이 모드를 바꿀 수 있어서다.
+case "$(basename "$0")" in
+  guard-bash-mvp.sh) GUARD_MODE=mvp; HOOK_NAME="guard-bash-mvp" ;;
+  *)                 GUARD_MODE=prod; HOOK_NAME="guard-bash" ;;
+esac
 . "$(cd "$(dirname "$0")" && pwd)/_lib.sh"
 
 PROTECTED_RE='^(main|master)$'                # 직접 push/commit 금지
@@ -618,7 +624,13 @@ while IFS= read -r seg; do
         [ -z "$base" ] && deny "gh pr create 에 --base 가 없음 (기본값이 main 이라 차단)" "--base develop 을 명시하세요."
         [ "$base" != "develop" ] && deny "develop 이외 대상 PR 생성 차단: $base" "git flow: 에이전트의 PR 은 항상 --base develop. main 대상(release/hotfix)은 사용자가 직접 만듭니다."
       fi
-      [ "$g1" = "pr" ] && [ "$g2" = "merge" ] && deny "gh pr merge 차단" "병합은 사용자가 직접 수행합니다."
+      if [ "$g1" = "pr" ] && [ "$g2" = "merge" ]; then
+        [ "$GUARD_MODE" = mvp ] || deny "gh pr merge 차단" "병합은 사용자가 직접 수행합니다."
+        # MVP 모드: CI 통과 후 에이전트의 PR 병합 허용 (CI 통과 확인은 에이전트 규칙, --admin 은 CI 우회라 차단)
+        for a in "${args[@]}"; do
+          [ "$a" = "--admin" ] && deny "gh pr merge --admin 차단" "CI 를 건너뛰는 병합은 사용자가 직접 수행합니다."
+        done
+      fi
       [ "$g1" = "repo" ] && [ "$g2" = "delete" ] && deny "gh repo delete 차단"
       [ "$g1" = "repo" ] && [ "$g2" = "archive" ] && deny "gh repo archive 차단"
       if [ "$g1" = "repo" ] && [ "$g2" = "edit" ]; then

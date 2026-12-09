@@ -96,6 +96,8 @@ if [ -f "$HOOKS_DIR/guard-bash-mvp.sh" ]; then
   bm 2 $F 'gh api -X DELETE repos/o/r'
   bm 2 $M 'npm publish'
 fi
+# 모드는 실행된 파일 이름으로만 정한다: 환경 변수로 MVP 모드를 켤 수 없어야 한다
+GUARD_MODE=mvp b 2 $F 'gh pr merge 3 --merge'
 b 2 $F 'git checkout -b fix-login'
 b 2 $F 'git switch -c Feature/Foo'
 b 0 $F 'git checkout -b feature/login'
