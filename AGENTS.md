@@ -4,7 +4,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 
 - **1부(1~7장)는 공통 규칙**이다. 다른 프로젝트에도 같은 내용으로 쓰는 하네스 규칙이라, 이 프로젝트의 이름·경로·기술을 넣지 않는다. 프로젝트마다 다른 값은 2부(8~11장)에 두고 1부는 그 장을 가리킨다.
 - **2부(8~11장)는 이 프로젝트 전용**이다.
-- 두 부분을 파일 하나에 두는 이유: Codex 등은 `AGENTS.md` 만 자동으로 읽고 `@파일` 가져오기를 지원하지 않는다. Claude Code 는 `CLAUDE.md` 의 `@AGENTS.md` 한 줄로 같은 파일을 읽는다. 1부는 `<!-- harness:begin -->`~`<!-- harness:end -->` 표시 사이에 두어, 템플릿으로 옮기거나 템플릿의 새 버전으로 바꿔 끼울 때 이 구간만 다룬다.
+- 두 부분을 파일 하나에 두는 이유: Codex 등은 `AGENTS.md` 만 자동으로 읽고 `@파일` 가져오기를 지원하지 않는다. Claude Code 는 `CLAUDE.md` 의 `@AGENTS.md` 한 줄로 같은 파일을 읽는다. 1부는 `<!-- harness:begin -->`~`<!-- harness:end -->` 표시 사이에 있고, 원본은 하네스 저장소([agent-harness](https://github.com/thrkrif/agent-harness))다. 적용된 버전은 `.harness-version`, 하네스와의 차이는 하네스의 `status.sh` 로 본다. 이 프로젝트에서 1부를 고쳐 써도 되고, 다른 프로젝트에도 좋은 변경이면 하네스에 올린다.
 - 이 파일은 매 세션 전부 읽히므로 짧게 유지한다. 긴 설명·예시는 `docs/` 에 두고 가리킨다.
 
 <!-- harness:begin -->
@@ -161,7 +161,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 - 전략과 층별 기준은 [ARCHITECTURE 8장](docs/ARCHITECTURE.md)이 원본이다. 통합 테스트는 Testcontainers 를 쓴다.
 - 시간은 `Clock`, 무작위는 `RandomSource`를 주입한다.
 - 실행: `./gradlew test`(단위·슬라이스, Docker 불필요), `./gradlew integrationTest`(Testcontainers). 명령은 `backend/README.md`.
-- 샌드박스는 지금 보류 중이다(켜면 Gradle 은 `--no-daemon --offline` 으로만 실행). 켜져 있는 동안 `integrationTest` 는 Docker 가 필요해 사람이 `!` 로 실행하거나 CI 결과로 확인한다. 이유는 [docs/guides/agent-hooks.md](docs/guides/agent-hooks.md) "샌드박스".
+- 샌드박스는 지금 보류 중이다(켜면 Gradle 은 `--no-daemon --offline` 으로만 실행). 켜져 있는 동안 `integrationTest` 는 Docker 가 필요해 사람이 `!` 로 실행하거나 CI 결과로 확인한다. 이유는 [결정 기록 D-25](docs/plan-archive/decisions.md), 켤 때의 동작은 [docs/guides/stack-spring-next.md](docs/guides/stack-spring-next.md) 3장.
 - 이름: 단위·슬라이스는 `<대상>Test`, 통합은 `<대상>IntegrationTest`. 메서드 이름은 영어 camelCase, `@DisplayName`에 한국어로 기대 동작을 한 문장으로 적는다.
 - 태그: 통합 테스트는 `com.everystudy.support.IntegrationTestSupport`를 상속한다 (`integration` 태그와 공유 MySQL 컨테이너가 따라온다). `@SpringBootTest`를 직접 붙이지 않는다.
 - 위치: 테스트 데이터 빌더는 `src/test/java/com/everystudy/<모듈>/fixture/<엔티티>Fixture`, 여러 모듈이 쓰는 테스트 도구(고정 시계 `TestClocks` 등)는 `com.everystudy.support`.

@@ -28,7 +28,7 @@ check_commit_subject() {
   esac
   if ! [[ "$s" =~ $CC_RE ]]; then
     gp_err "커밋 메시지가 Conventional Commits 형식이 아님: $s" \
-           "<type>(<scope>): <제목>   type: ${CC_TYPES//|/ }   예) feat(backend): 스터디 생성 API 추가"
+           "<type>(<scope>): <제목>   type: ${CC_TYPES//|/ }   예) feat(auth): 로그인 API 추가"
     return 1
   fi
   if [[ "$s" == *. ]]; then

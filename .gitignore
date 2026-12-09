@@ -1,3 +1,6 @@
+# harness:begin
+# 하네스가 관리하는 구간 (upgrade.sh 가 이 구간만 바꾼다). 프로젝트 항목은 아래 구간 밖에 둔다.
+
 # ── OS / 에디터 ─────────────────────────────
 .DS_Store
 .idea/
@@ -26,6 +29,16 @@
 *.jks
 *.keystore
 secrets/
+
+# ── 로컬 DB / 덤프 / 업로드 (실데이터 유출 방지) ─────
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+uploads/
+# harness:end
+
+# ── 스택: Spring Boot 설정 시크릿 ───────────
 application-secret*.yml
 application-secret*.properties
 
@@ -63,13 +76,6 @@ out/
 target/
 *.hprof
 *.pid
-
-# ── 로컬 DB / 덤프 / 업로드 (실데이터 유출 방지) ─────
-*.sqlite
-*.sqlite3
-*.db
-*.dump
-uploads/
 
 # ── 기타 ────────────────────────────────────
 coverage/
