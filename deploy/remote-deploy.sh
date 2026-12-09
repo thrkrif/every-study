@@ -99,7 +99,7 @@ domain="$(get_env APP_DOMAIN)"
 healthy=false
 for _ in $(seq 1 40); do
   if curl -fsS -o /dev/null --max-time 5 "https://api.$domain/api/v1/meta/options" \
-    && curl -fsS -o /dev/null --max-time 5 "https://app.$domain/"; then
+    && curl -fsS -o /dev/null --max-time 5 "https://$domain/"; then
     healthy=true
     break
   fi
@@ -108,7 +108,7 @@ done
 
 if [ "$healthy" = true ]; then
   docker image prune -f >/dev/null
-  say "배포 완료: https://app.$domain"
+  say "배포 완료: https://$domain"
   exit 0
 fi
 

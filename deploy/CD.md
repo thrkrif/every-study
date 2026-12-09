@@ -129,11 +129,11 @@ IAM > 역할 > 역할 생성 > **웹 자격 증명** > 위 공급자 선택. 역
 
 ### 6. 첫 배포
 
-Actions > Deploy > **Run workflow** > 브랜치 `develop`(또는 `main`), target `all`. 처음에는 서버의 `.env`에 `BACKEND_IMAGE`, `FRONTEND_IMAGE`가 없어서 `all`로 한다. 끝나면 `https://app.every-study.kr`이 새 이미지로 떠 있다.
+Actions > Deploy > **Run workflow** > 브랜치 `develop`(또는 `main`), target `all`. 처음에는 서버의 `.env`에 `BACKEND_IMAGE`, `FRONTEND_IMAGE`가 없어서 `all`로 한다. 끝나면 `https://every-study.kr`이 새 이미지로 떠 있다.
 
 ## 되돌리기와 한계
 
-- 배포 뒤 `https://api.<도메인>/api/v1/meta/options`와 `https://app.<도메인>/`이 최대 약 3분 안에 응답하지 않으면 **이전 이미지로 자동으로 되돌리고** 실패로 끝난다. 서버 로그(컨테이너 상태, 백엔드 로그 마지막 40줄)가 Actions 로그에 남는다.
+- 배포 뒤 `https://api.<도메인>/api/v1/meta/options`와 `https://<도메인>/`이 최대 약 3분 안에 응답하지 않으면 **이전 이미지로 자동으로 되돌리고** 실패로 끝난다. 서버 로그(컨테이너 상태, 백엔드 로그 마지막 40줄)가 Actions 로그에 남는다.
 - **Flyway 스키마 변경은 되돌리지 않는다.** 마이그레이션이 이미 적용된 뒤 새 코드가 실패하면, 이전 코드가 새 스키마와 맞는지 사람이 확인한다. 그래서 스키마는 "추가만 하고 나중에 지운다"는 순서로 바꾸는 게 안전하다.
 - 사람이 직접 되돌리려면 이전 커밋을 골라 **Run workflow**를 다시 돌린다(그 커밋의 이미지는 ECR에 남아 있다. 다시 빌드한다).
 - 헬스 체크용 전용 엔드포인트(`/actuator/health` 등)는 아직 없어서, 로그인 없이 열리는 `/api/v1/meta/options`로 대신한다. 전용 엔드포인트는 운영 마감(T-065)에서 정한다.

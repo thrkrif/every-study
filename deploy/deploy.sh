@@ -68,4 +68,4 @@ else
   ssh "$DEPLOY_HOST" "cd '$DEPLOY_DIR' && docker compose up -d --no-deps $TARGET"
 fi
 ssh "$DEPLOY_HOST" "docker image prune -f >/dev/null"
-say "끝났습니다: https://app.$APP_DOMAIN · https://api.$APP_DOMAIN (처음에는 인증서 발급에 1~2분 걸릴 수 있습니다)"
+say "끝났습니다: https://$APP_DOMAIN · https://api.$APP_DOMAIN (처음에는 인증서 발급에 1~2분 걸릴 수 있습니다)"

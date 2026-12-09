@@ -4,15 +4,14 @@
 	email {$ACME_EMAIL}
 }
 
-# 루트 도메인(every-study.kr)으로 들어온 사용자를 프론트(app.)로 보낸다. 앱 자체는 app.·api. 구조를 그대로 둔다
-# (쿠키 도메인·OAuth 리다이렉트·CORS 가 이 구조를 전제로 한다). 경로와 쿼리는 그대로 넘긴다.
+# 프론트의 정식 주소는 루트 도메인(every-study.kr)이다. 예전 주소 app.<도메인> 으로 오면 루트로 보낸다(경로·쿼리 유지).
 {$APP_DOMAIN} {
-	redir https://app.{$APP_DOMAIN}{uri}
+	encode zstd gzip
+	reverse_proxy frontend:3000
 }
 
 app.{$APP_DOMAIN} {
-	encode zstd gzip
-	reverse_proxy frontend:3000
+	redir https://{$APP_DOMAIN}{uri}
 }
 
 api.{$APP_DOMAIN} {

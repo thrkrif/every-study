@@ -1,11 +1,11 @@
 # 배포 (PLAN T-013)
 
-VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운다 ([ARCHITECTURE 9장](../docs/ARCHITECTURE.md)). 프론트는 `https://app.<도메인>`, API는 `https://api.<도메인>`이다. 둘 다 같은 등록 도메인 아래라 로그인 쿠키가 first-party로 오간다 ([ADR-0002](../docs/adr/0002-auth-token-cookie.md)).
+VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운다 ([ARCHITECTURE 9장](../docs/ARCHITECTURE.md)). 프론트는 `https://<도메인>`, API는 `https://api.<도메인>`이다. 둘 다 같은 등록 도메인 아래라 로그인 쿠키가 first-party로 오간다 ([ADR-0002](../docs/adr/0002-auth-token-cookie.md)).
 
 | 파일 | 내용 |
 |---|---|
 | `compose.yaml` | 서버에서 도는 서비스. MySQL과 백엔드는 밖으로 포트를 열지 않고, Caddy만 80·443을 연다 |
-| `Caddyfile` | `app.` → 프론트, `api.` → 백엔드, 루트 도메인 → `app.`으로 이동. 인증서는 Caddy가 Let's Encrypt에서 자동으로 받고 갱신한다 |
+| `Caddyfile` | 루트 도메인 → 프론트, `api.` → 백엔드, `app.` → 루트로 이동(예전 주소 호환). 인증서는 Caddy가 Let's Encrypt에서 자동으로 받고 갱신한다 |
 | `deploy.sh` | 수동 배포: 내 컴퓨터에서 이미지를 빌드해 서버로 보내고 다시 띄운다. 레지스트리를 쓰지 않는다 |
 | `remote-deploy.sh`, `CD.md` | **자동 배포(CD)**: `main` 병합이나 수동 실행 때 GitHub Actions가 이미지를 ECR에 올리고 AWS SSM으로 서버에 시킨다. 준비와 동작은 [CD.md](CD.md) |
 | `../backend/Dockerfile`, `../frontend/Dockerfile` | 운영 이미지 |
@@ -16,9 +16,9 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 
 1. **VM**: 메모리 2GB 이상(MySQL·백엔드 JVM·프론트가 함께 돈다). 리눅스에 Docker Engine과 Compose 플러그인을 설치하고, 방화벽(보안 그룹)에서 22(SSH), 80, 443(TCP·UDP)을 연다. EC2로 만드는 순서는 아래 "EC2로 서버 만들기".
 2. **SSH**: 내 컴퓨터에서 키로 접속되게 하고 `~/.ssh/config`에 이름을 붙여 두면 편하다(예: `every-study-vm`). 접속 사용자가 `sudo` 없이 `docker`를 쓸 수 있어야 한다(`docker` 그룹).
-3. **도메인과 DNS**: 도메인을 사서 A 레코드 세 개를 VM의 공인 IP로 둔다: `app.<도메인>`, `api.<도메인>`, 루트(`@`, 호스트 칸을 `@`로 둔다). 루트는 `https://app.<도메인>`으로 넘어가게 Caddy가 처리한다(사용자가 `<도메인>`만 입력해도 접속된다). Cloudflare DNS를 쓰면 프록시(주황 구름)는 끈다(Caddy가 인증서를 직접 받는다).
-4. **OAuth 리다이렉트 URI** (H-7): 카카오·구글 콘솔에 `https://api.<도메인>/login/oauth2/code/kakao`, `https://api.<도메인>/login/oauth2/code/google`을 추가한다. 구글은 승인된 JavaScript 원본에 `https://app.<도메인>`도 둔다.
-5. **카카오맵** (H-2·H-7): 지도를 쓸 때만. JavaScript SDK 도메인에 `https://app.<도메인>`을 추가한다. 지도를 켜지 않은 임시 환경에서는 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드해 예시 장소로 시험한다.
+3. **도메인과 DNS**: 도메인을 사서 A 레코드 세 개를 VM의 공인 IP로 둔다: `app.<도메인>`, `api.<도메인>`, 루트(`@`, 호스트 칸을 `@`로 둔다). 루트가 정식 주소다. `app.`으로 오면 Caddy가 루트로 넘긴다. Cloudflare DNS를 쓰면 프록시(주황 구름)는 끈다(Caddy가 인증서를 직접 받는다).
+4. **OAuth 리다이렉트 URI** (H-7): 카카오·구글 콘솔에 `https://api.<도메인>/login/oauth2/code/kakao`, `https://api.<도메인>/login/oauth2/code/google`을 추가한다. 구글은 승인된 JavaScript 원본에 `https://<도메인>`도 둔다.
+5. **카카오맵** (H-2·H-7): 지도를 쓸 때만. JavaScript SDK 도메인에 `https://<도메인>`을 추가한다. 지도를 켜지 않은 임시 환경에서는 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드해 예시 장소로 시험한다.
 
 ## EC2로 서버 만들기 (예: 서울 리전 t4g.small)
 
@@ -85,5 +85,5 @@ DEPLOY_HOST=every-study-vm APP_DOMAIN=example.com NEXT_PUBLIC_SAMPLE_PLACES=true
 | 다시 시작 | `docker compose restart backend` |
 | 모두 끄기 (데이터는 볼륨에 남음) | `docker compose down` |
 
-- 로그인 뒤 다시 로그인 화면으로 돌아오면: `AUTH_COOKIE_DOMAIN`이 `APP_DOMAIN`과 같은지(compose가 맞춰 넣는다), 브라우저 주소가 `app.<도메인>`인지 확인한다.
+- 로그인 뒤 다시 로그인 화면으로 돌아오면: `AUTH_COOKIE_DOMAIN`이 `APP_DOMAIN`과 같은지(compose가 맞춰 넣는다), 브라우저 주소가 `<도메인>`(루트)인지 확인한다.
 - 공급자가 `redirect_uri_mismatch`를 주면: 콘솔에 등록한 주소가 `https://api.<도메인>/login/oauth2/code/<공급자>`와 글자까지 같은지 확인한다.
