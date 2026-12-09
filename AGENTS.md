@@ -78,7 +78,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 
 - 규칙의 단일 출처: `tools/git-policy.sh`. clone 후 한 번 `bash tools/setup-git-hooks.sh`.
 - 테스트: `bash tools/tests/git-policy.sh` (②), `bash tools/hooks-src/tests/run.sh` (①).
-- 차단 대상: main 직접 commit/push·PR·병합, 시크릿 파일 접근(`.env.example` 제외), `rm -r`·`git reset --hard`·커밋 안 한 변경 버리기·DB 볼륨 삭제 등 파괴 명령, 외부로 파일 전송·패키지 배포·`gh api -X DELETE`, `gh api` 로 서버 규칙(Ruleset·브랜치 보호) 바꾸기, 훅·설정 파일 수정.
+- 차단 대상: main 직접 commit/push·PR·병합, 시크릿 파일 접근(`.env.example` 제외), `rm -r`·`git reset --hard`·커밋 안 한 변경 버리기·DB 볼륨 삭제 등 파괴 명령, 외부로 파일 전송·패키지 배포·`gh api -X DELETE`, `gh api` 로 서버 규칙(Ruleset·브랜치 보호) 바꾸기, gh 로그인 토큰 출력, 훅·설정 파일 수정.
 
 ### 에이전트 행동 규칙
 - 긴 글(PR 설명, 커밋 본문, 이슈·댓글)은 저장소 밖 임시 폴더에 파일로 먼저 쓰고 `gh pr create --body-file <파일>`, `git commit -F <파일>` 로 넘긴다. 본문이 명령 문자열에 들어가면 가드가 본문 속 글자(예: 보호 경로, 금지 옵션)를 명령으로 읽어 막는다. 이 오탐을 피하려고 가드 검사를 느슨하게 하지 않는다.

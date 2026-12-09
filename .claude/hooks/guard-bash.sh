@@ -631,6 +631,13 @@ while IFS= read -r seg; do
           [ "$a" = "--admin" ] && deny "gh pr merge --admin 차단" "CI 를 건너뛰는 병합은 사용자가 직접 수행합니다."
         done
       fi
+      # gh 로그인 토큰을 화면에 꺼내면 대화 기록에 남고, 그 토큰으로 가드 밖(curl 등)에서 무엇이든 보낼 수 있다
+      if [ "$g1" = "auth" ]; then
+        [ "$g2" = "token" ] && deny "gh auth token 차단 (로그인 토큰 출력)" "토큰이 필요한 작업은 사용자가 직접 실행하세요."
+        for a in "${args[@]}"; do
+          case "$a" in -t|--show-token) deny "gh auth status $a 차단 (로그인 토큰 출력)" "로그인 상태 확인은 옵션 없이 gh auth status 로 하세요." ;; esac
+        done
+      fi
       [ "$g1" = "repo" ] && [ "$g2" = "delete" ] && deny "gh repo delete 차단"
       [ "$g1" = "repo" ] && [ "$g2" = "archive" ] && deny "gh repo archive 차단"
       if [ "$g1" = "repo" ] && [ "$g2" = "edit" ]; then
@@ -670,8 +677,21 @@ while IFS= read -r seg; do
             fi
           done
         fi
-        # GraphQL 로도 같은 변경을 보낼 수 있다 (한계: 질의를 -F query=@파일 로 넘기면 내용을 보지 못한다)
+        # GraphQL 로도 같은 변경을 보낼 수 있다. 질의를 파일·표준 입력·명령 치환으로 넘기면 가드가 내용을
+        # 볼 수 없으므로, graphql 에서는 이런 입력 방식을 막고 질의를 명령에 직접 적게 한다.
         if [ "$g2" = graphql ]; then
+          for k in "${!args[@]}"; do
+            a="${args[$k]}"; v=""
+            case "$a" in
+              --input|--input=*) deny "gh api graphql --input 차단 (가드가 질의 내용을 볼 수 없음)" "질의를 -f query='...' 로 명령에 직접 적으세요." ;;
+              -F|--field) v="${args[$((k+1))]:-}" ;;
+              -F?*) v="${a#-F}" ;;
+              --field=*) v="${a#--field=}" ;;
+            esac
+            [[ "$v" == *=@* ]] && deny "gh api graphql -F 이름=@파일 차단 (가드가 질의 내용을 볼 수 없음)" "질의를 -f query='...' 로 명령에 직접 적으세요."
+          done
+          # clean_tok 이 괄호·백틱을 지우므로 정리 전 구간(seg)에서 본다
+          [[ "$seg" == *'$('* || "$seg" == *'`'* ]] && deny "gh api graphql 인자의 명령 치환 차단 (가드가 질의 내용을 볼 수 없음)" "질의를 -f query='...' 로 명령에 직접 적으세요."
           for a in "${args[@]}"; do
             if [[ "$a" =~ (create|update|delete)(BranchProtectionRule|RepositoryRuleset) ]]; then
               shopt -u nocasematch
