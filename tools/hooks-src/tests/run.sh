@@ -183,6 +183,23 @@ b 0 $F 'gh api -X GET repos/o/r/rulesets -f per_page=100'
 b 0 $F 'gh api repos/o/r/rules/branches/main'
 b 0 $F 'gh api repos/o/r/branches/main/protection'
 b 0 $F "gh api graphql -f query='query { repository(owner:\"o\",name:\"r\") { rulesets(first:5) { nodes { name } } } }'"
+# graphql 질의를 가드가 볼 수 없는 입력(파일·표준 입력·명령 치환)은 차단
+b 2 $F 'gh api graphql -F query=@q.graphql'
+b 2 $F 'gh api graphql -Fquery=@q.graphql'
+b 2 $F 'gh api graphql --field query=@q.graphql'
+b 2 $F 'gh api graphql --field=query=@q.graphql'
+b 2 $F 'gh api graphql --input q.json'
+b 2 $F 'gh api graphql --input=-'
+b 2 $F 'gh api graphql -f query="$(cat q.graphql)"'
+b 2 $F 'gh api graphql -f query=`cat q.graphql`'
+b 0 $F "gh api graphql -F owner=o -f query='query(\$owner:String!){ repositoryOwner(login:\$owner){ login } }'"
+b 0 $F 'gh api repos/o/r/issues -F title=x -F body=@body.md'
+# 로그인 토큰 출력 차단
+b 2 $F 'gh auth token'
+b 2 $F 'gh auth token -h github.com'
+b 2 $F 'gh auth status -t'
+b 2 $F 'gh auth status --show-token'
+b 0 $F 'gh auth status'
 b 2 $F 'gh release create v1.0.0'
 b 2 $F 'gh release delete v1.0.0'
 b 0 $F 'gh release list'
