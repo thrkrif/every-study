@@ -653,6 +653,32 @@ while IFS= read -r seg; do
         done
         shopt -s nocasematch
         [[ "$m" == DELETE ]] && { shopt -u nocasematch; deny "gh api -X DELETE 차단" "삭제 요청은 사용자가 직접 실행합니다."; }
+        # 서버 규칙(Ruleset·브랜치 보호)은 3겹 방어의 최종 방어선이다. gh 는 사용자(관리자) 계정으로
+        # 로그인돼 있어, 에이전트가 이 규칙을 고치거나 끄면 나머지 방어가 의미를 잃는다. 읽기(GET)만 허용한다.
+        # 메서드를 적지 않아도 -f/-F/--field/--raw-field/--input 이 있으면 gh 는 POST 로 보낸다.
+        rm_="$m"
+        if [ -z "$rm_" ]; then
+          for a in "${args[@]}"; do
+            case "$a" in -f|-F|--field|--raw-field|--input|-f?*|-F?*|--field=*|--raw-field=*|--input=*) rm_=POST ;; esac
+          done
+        fi
+        if [ -n "$rm_" ] && [[ "$rm_" != GET ]] && [[ "$rm_" != HEAD ]]; then
+          for a in "${args[@]:1}"; do
+            if [[ "$a" =~ (^|/)rulesets(/|\?|$) ]] || [[ "$a" =~ /branches/.+/protection(/|\?|$) ]]; then
+              shopt -u nocasematch
+              deny "gh api 로 저장소 규칙·브랜치 보호 변경 차단 ($rm_ $a)" "서버 규칙은 3겹 방어의 최종 방어선입니다. 바꾸려면 사용자가 GitHub 설정 화면에서 직접 바꾸세요."
+            fi
+          done
+        fi
+        # GraphQL 로도 같은 변경을 보낼 수 있다 (한계: 질의를 -F query=@파일 로 넘기면 내용을 보지 못한다)
+        if [ "$g2" = graphql ]; then
+          for a in "${args[@]}"; do
+            if [[ "$a" =~ (create|update|delete)(BranchProtectionRule|RepositoryRuleset) ]]; then
+              shopt -u nocasematch
+              deny "gh api graphql 로 저장소 규칙·브랜치 보호 변경 차단" "서버 규칙은 3겹 방어의 최종 방어선입니다. 바꾸려면 사용자가 GitHub 설정 화면에서 직접 바꾸세요."
+            fi
+          done
+        fi
         shopt -u nocasematch
       fi ;;
   esac
