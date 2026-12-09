@@ -45,7 +45,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?환경 파일에 GOOGLE_CLIENT_ID 를 적으세요}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?환경 파일에 GOOGLE_CLIENT_SECRET 를 적으세요}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
-      FRONTEND_URL: https://app.${APP_DOMAIN:?환경 파일에 APP_DOMAIN 을 적으세요}
+      FRONTEND_URL: https://${APP_DOMAIN:?환경 파일에 APP_DOMAIN 을 적으세요}
       AUTH_COOKIE_SECURE: "true"
       AUTH_COOKIE_DOMAIN: ${APP_DOMAIN}
       # 힙 상한. 2GB VM 에서 MySQL·프론트와 나눠 쓰도록 묶는다(지정하면 이미지의 MaxRAMPercentage 보다 우선)
@@ -56,7 +56,7 @@ services:
     image: ${FRONTEND_IMAGE:-every-study-frontend:latest}
     restart: unless-stopped
 
-  # HTTPS 를 끝내고 app.<도메인> → 프론트, api.<도메인> → 백엔드로 보낸다. 인증서는 Caddy 가 자동으로 받고 갱신한다
+  # HTTPS 를 끝내고 <도메인> → 프론트(app.<도메인> 은 루트로 이동), api.<도메인> → 백엔드로 보낸다. 인증서는 Caddy 가 자동으로 받고 갱신한다
   caddy:
     image: caddy:2
     depends_on:

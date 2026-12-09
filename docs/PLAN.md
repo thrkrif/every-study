@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.61"
+version: "0.62"
 based_on:
   - docs/PRD.md@0.22
-  - docs/ARCHITECTURE.md@0.22
+  - docs/ARCHITECTURE.md@0.23
   - docs/DATA-MODEL.md@0.36
   - docs/API.md@0.45
 ---
@@ -337,7 +337,7 @@ based_on:
 
 | 번호 | 항목 | 출처 | 막는 작업 |
 |---|---|---|---|
-| D-3 | **일부 결정(2026-11-18, ARCHITECTURE 9장)**: M1 배포는 클라우드 VM 1대 + 도메인 + Caddy(HTTPS), MySQL은 같은 VM의 컨테이너, 이미지는 SSH로 전달(`deploy/`). 임시 호스트·터널은 쓰지 않는다. **업체·도메인 확정(2026-11-23, 사용자)**: 서버는 AWS EC2(서울, `t4g.small`, `deploy/README.md`), 도메인은 가비아에서 구매한 `every-study.kr`(프론트 `app.every-study.kr`, API `api.every-study.kr`, DNS는 가비아에서 A 레코드 3개: `app`, `api`, 루트 `@`. 루트 도메인으로 들어오면 Caddy가 `https://app.every-study.kr`로 이동시킨다(2026-12-05, 앱은 app·api 구조를 유지: 쿠키·OAuth·CORS 전제)). **배포 자동화 결정(2026-12-05, 사용자)**: GitHub Actions가 Arm 이미지를 빌드해 AWS ECR에 올리고 AWS SSM으로 EC2에 배포한다(SSH 포트 미개방, GitHub OIDC 역할). 시점은 `main` 병합과 수동 실행(`develop`은 배포하지 않음: 서버 1대라 develop이 곧 운영이 되고, MVP 모드에서는 사람이 보지 않은 변경이 올라갈 수 있어서). 상태 확인 실패 시 이전 이미지로 되돌림. 세부 선택(ECR, 커밋 SHA 태그, 변경 경로별 배포, 이미지 주소는 서버 `.env`의 `BACKEND_IMAGE`·`FRONTEND_IMAGE`)은 `deploy/CD.md`. 서비스 이름은 "모두의 스터디"를 유지한다. 남은 것: 백업(T-065). 원래 항목: 호스팅 업체·도메인·DB 운영 방식·백업. M1의 HTTPS 임시 배포에 필요한 최소 결정(임시 호스트·터널 허용 여부 포함)을 먼저 | ARCHITECTURE 9장·11장 1번 | T-013, T-065 |
+| D-3 | **일부 결정(2026-11-18, ARCHITECTURE 9장)**: M1 배포는 클라우드 VM 1대 + 도메인 + Caddy(HTTPS), MySQL은 같은 VM의 컨테이너, 이미지는 SSH로 전달(`deploy/`). 임시 호스트·터널은 쓰지 않는다. **업체·도메인 확정(2026-11-23, 사용자)**: 서버는 AWS EC2(서울, `t4g.small`, `deploy/README.md`), 도메인은 가비아에서 구매한 `every-study.kr`(프론트 `every-study.kr`, API `api.every-study.kr`, DNS는 가비아에서 A 레코드 3개: `app`, `api`, 루트 `@`. **정식 프론트 주소는 루트(2026-12-10, 사용자)**: `FRONTEND_URL`(CORS·웹소켓·로그인 뒤 이동)을 루트로 바꾸고 Caddy가 `app.every-study.kr`를 루트로 이동시킨다. 카카오·구글 콘솔의 JavaScript 도메인·원본에는 사람이 루트를 추가한다). **배포 자동화 결정(2026-12-05, 사용자)**: GitHub Actions가 Arm 이미지를 빌드해 AWS ECR에 올리고 AWS SSM으로 EC2에 배포한다(SSH 포트 미개방, GitHub OIDC 역할). 시점은 `main` 병합과 수동 실행(`develop`은 배포하지 않음: 서버 1대라 develop이 곧 운영이 되고, MVP 모드에서는 사람이 보지 않은 변경이 올라갈 수 있어서). 상태 확인 실패 시 이전 이미지로 되돌림. 세부 선택(ECR, 커밋 SHA 태그, 변경 경로별 배포, 이미지 주소는 서버 `.env`의 `BACKEND_IMAGE`·`FRONTEND_IMAGE`)은 `deploy/CD.md`. 서비스 이름은 "모두의 스터디"를 유지한다. 남은 것: 백업(T-065). 원래 항목: 호스팅 업체·도메인·DB 운영 방식·백업. M1의 HTTPS 임시 배포에 필요한 최소 결정(임시 호스트·터널 허용 여부 포함)을 먼저 | ARCHITECTURE 9장·11장 1번 | T-013, T-065 |
 | D-8 | 이메일 발송 수단(SMTP 업체·발신 주소) — 문서에 없음 | 없음 | T-041 |
 | D-13 | 주최자 제재 수치("확인 필요" 표기) 확정. 구현은 설정값이라 먼저 진행 가능 | PRD 4.13C | T-068 |
 | D-14 | 개인정보 처리방침 작성 주체와 검토 방법 | PRD 8장, ARCHITECTURE 7장 | T-066 |
