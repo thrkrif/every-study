@@ -39,7 +39,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 - 에이전트는 커밋·push·PR 까지 하고, **사람이 PR 에서 diff 를 확인해 병합한다.** 확인 지점을 커밋 전이 아니라 병합 전에 두는 이유: feature 브랜치의 커밋·push 는 Branch Protection 이 develop·main 을 막아 주어 위험하지 않고, 코드가 실제로 합쳐지는 곳은 병합이며, 동료가 생겨도 같은 자리에서 리뷰할 수 있다.
 - PR 설명에 "무엇을 만들었고 무엇을 정했는지"를 적는다.
 - force push, `git reset --hard`, `git clean -f` 는 사용하지 않는다.
-- GitHub 쪽 **Branch Protection**(main/develop: PR 필수, 직접 push 금지)을 반드시 함께 설정한다. 로컬 훅은 이를 대체하지 못한다.
+- GitHub 쪽 **Branch Protection**(저장소 규칙 Ruleset 도 같다. main/develop: PR 필수, `CI 통과` 필수 검사, force push·삭제 금지)을 반드시 함께 설정한다. 로컬 훅은 이를 대체하지 못한다.
 
 ### 커밋 메시지 (Conventional Commits)
 
@@ -74,11 +74,14 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 
 같은 규칙을 ① 에이전트 훅(`.claude/`) ② 로컬 git 훅(`.githooks/`) ③ CI + Branch Protection 세 층에서 강제한다. 상세·사람용 명령·한계는 [`docs/guides/agent-hooks.md`](docs/guides/agent-hooks.md).
 
+**최종 방어선은 ③ 서버 규칙이다.** ①·② 는 명령 문자열을 단순하게 읽기 때문에 글자를 명령으로 잘못 막기도 하고(오탐), 교묘하게 쓴 명령을 놓치기도 한다. 그래서 main·develop 의 직접 push·force push·삭제와 CI 를 건너뛴 병합은 서버 규칙이 막아야 한다.
+
 - 규칙의 단일 출처: `tools/git-policy.sh`. clone 후 한 번 `bash tools/setup-git-hooks.sh`.
 - 테스트: `bash tools/tests/git-policy.sh` (②), `bash tools/hooks-src/tests/run.sh` (①).
 - 차단 대상: main 직접 commit/push·PR·병합, 시크릿 파일 접근(`.env.example` 제외), `rm -r`·`git reset --hard`·커밋 안 한 변경 버리기·DB 볼륨 삭제 등 파괴 명령, 외부로 파일 전송·패키지 배포·`gh api -X DELETE`, 훅·설정 파일 수정.
 
 ### 에이전트 행동 규칙
+- 긴 글(PR 설명, 커밋 본문, 이슈·댓글)은 저장소 밖 임시 폴더에 파일로 먼저 쓰고 `gh pr create --body-file <파일>`, `git commit -F <파일>` 로 넘긴다. 본문이 명령 문자열에 들어가면 가드가 본문 속 글자(예: 보호 경로, 금지 옵션)를 명령으로 읽어 막는다. 이 오탐을 피하려고 가드 검사를 느슨하게 하지 않는다.
 - 차단되면 **우회하지 않는다** (다른 명령/도구로 같은 동작 시도 금지). 사유를 사용자에게 전달하고 사람이 할 일을 안내한다.
 - `⛔ hook-error` 를 만나면 직접 고치려 하지 말고 사용자에게 `! bash tools/hooks-ctl.sh check` / `fix` 실행을 요청한다.
 - 훅 로직을 바꾸려면 `tools/hooks-src/` 를 수정하고 테스트가 통과하는지 확인한 뒤, **사람이** `! bash tools/hooks-ctl.sh install` 로 반영한다.
