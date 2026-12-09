@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Flyway 마이그레이션 파일명 검사. 규칙은 AGENTS.md 6장 "DB 마이그레이션"과 ADR-0001.
+# Flyway 마이그레이션 파일명 검사. 규칙은 AGENTS.md 7장·11장 "DB 마이그레이션"과 ADR-0001.
 #   bash tools/flyway-check.sh                # 오류가 있으면 1 (CI)
 #   bash tools/flyway-check.sh --dir <경로>   # 다른 디렉토리를 검사 (테스트용)
 #
