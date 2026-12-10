@@ -136,11 +136,15 @@ jobs:
           TARGET: ${{ matrix.target }}
           TAG: ${{ github.sha }}
         run: |
-          if aws ecr describe-images --repository-name "every-study-$TARGET" --image-ids "imageTag=$TAG" >/dev/null 2>&1; then
+          # 없을 때(ImageNotFoundException)만 빌드하고, 권한 부족 같은 다른 오류는 숨기지 않고 여기서 실패시킨다
+          if out="$(aws ecr describe-images --repository-name "every-study-$TARGET" --image-ids "imageTag=$TAG" 2>&1)"; then
             echo "같은 태그의 이미지가 이미 있어 빌드를 건너뜁니다: every-study-$TARGET:$TAG"
             echo "found=true" >> "$GITHUB_OUTPUT"
-          else
+          elif [[ "$out" == *ImageNotFoundException* ]]; then
             echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::ECR 이미지 확인에 실패했습니다 (배포 역할에 ecr:DescribeImages 권한이 있는지 deploy/CD.md 4번): $out"
+            exit 1
           fi
 
       # Arm 러너를 쓰지 못해 BUILD_RUNNER 를 x86 러너로 바꾼 경우에만 에뮬레이션을 켠다 (느리다)
