@@ -29,7 +29,7 @@ AWS 계정 ID는 12자리 숫자, 리전은 `ap-northeast-2`(서울)다. 아래 
 
 ECR > 프라이빗 레지스트리 > 리포지토리 > **리포지토리 생성**. 이름은 `every-study-backend`, `every-study-frontend`(이름이 같아야 한다). 태그 변경 가능성은 "불변"으로 둔다(커밋 SHA 태그라 덮어쓸 일이 없다).
 
-디스크가 쌓이지 않게 각 리포지토리의 **수명 주기 정책**에 "이미지 개수가 10개 초과이면 오래된 것 만료"를 둔다.
+디스크가 쌓이지 않게 각 리포지토리의 **수명 주기 정책**에 "이미지 개수가 3개 초과이면 오래된 것 만료"를 둔다.
 
 ### 2. EC2 인스턴스 역할 (서버가 SSM·ECR을 쓰게)
 
@@ -89,7 +89,7 @@ IAM > 역할 > 역할 생성 > **웹 자격 증명** > 위 공급자 선택. 역
     {
       "Effect": "Allow",
       "Action": [
-        "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart",
+        "ecr:DescribeImages", "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart",
         "ecr:CompleteLayerUpload", "ecr:PutImage", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"
       ],
       "Resource": [
@@ -135,7 +135,8 @@ Actions > Deploy > **Run workflow** > 브랜치 `develop`(또는 `main`), target
 
 - 배포 뒤 `https://api.<도메인>/api/v1/meta/options`와 `https://<도메인>/`이 최대 약 3분 안에 응답하지 않으면 **이전 이미지로 자동으로 되돌리고** 실패로 끝난다. 서버 로그(컨테이너 상태, 백엔드 로그 마지막 40줄)가 Actions 로그에 남는다.
 - **Flyway 스키마 변경은 되돌리지 않는다.** 마이그레이션이 이미 적용된 뒤 새 코드가 실패하면, 이전 코드가 새 스키마와 맞는지 사람이 확인한다. 그래서 스키마는 "추가만 하고 나중에 지운다"는 순서로 바꾸는 게 안전하다.
-- 사람이 직접 되돌리려면 이전 커밋을 골라 **Run workflow**를 다시 돌린다(그 커밋의 이미지는 ECR에 남아 있다. 다시 빌드한다).
+- 사람이 직접 되돌리려면 이전 커밋을 골라 **Run workflow**를 다시 돌린다. 그 커밋의 이미지가 ECR에 이미 있으면(태그가 불변이라 덮어쓸 수 없다) 빌드를 건너뛰고 그대로 배포하고, 없으면(수명 주기 정책으로 3개를 넘겨 지워졌으면) 다시 빌드한다.
+- 같은 커밋을 다시 돌릴 때는 `NEXT_PUBLIC_*` 변수를 바꿔도 프론트 이미지가 새로 만들어지지 않는다(같은 태그가 있어 건너뜀). 값을 바꿔 다시 배포하려면 새 커밋을 올리거나, ECR에서 그 태그의 이미지를 지우고 다시 돌린다.
 - 헬스 체크용 전용 엔드포인트(`/actuator/health` 등)는 아직 없어서, 로그인 없이 열리는 `/api/v1/meta/options`로 대신한다. 전용 엔드포인트는 운영 마감(T-065)에서 정한다.
 
 ## 수동 배포(`deploy.sh`)와 함께 쓸 때
