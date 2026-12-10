@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.62"
+version: "0.63"
 based_on:
   - docs/PRD.md@0.22
   - docs/ARCHITECTURE.md@0.23
@@ -313,7 +313,7 @@ based_on:
 | H-5 | SMTP 계정과 발신 주소 | T-041 |
 | H-6 | 서버(또는 임시 호스트·터널), 도메인, DNS, TLS 인증서. **진행(2026-11-23)**: 도메인 `every-study.kr` 구매 완료. 남은 것: EC2 생성·탄력적 IP, 가비아 DNS A 레코드(`app`, `api`). TLS 는 Caddy 가 자동 발급 | T-013, T-065 |
 | H-7 | 배포 도메인을 카카오맵 허용 도메인과 OAuth 리다이렉트 URI에 등록 | T-013 |
-| H-8 | MVP 동안 쓰는 에이전트 훅(`guard-bash-mvp`, 에이전트가 CI 통과 PR 을 병합)을 운영용(`guard-bash`)으로 복귀: `! bash tools/hooks-ctl.sh install` 후 `.claude/` 변경 커밋. main 대상 PR 에 MVP 훅이 남아 있으면 CI 가 막는다 | T-068 |
+| H-8 | 에이전트의 develop 병합 허용(`guard-bash`, `gh pr merge` 는 develop 대상만)을 유지할지 판단: 함께 작업하는 사람이 생기거나 실제 사용자를 받기 전에, 허용을 조이려면 `tools/hooks-src/guard-bash.sh` 의 병합 규칙을 바꾸고 사람이 `! bash tools/hooks-ctl.sh install` 로 반영 | T-068 |
 
 ## 6. 위험
 
