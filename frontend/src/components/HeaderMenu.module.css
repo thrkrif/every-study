@@ -1,0 +1,32 @@
+.item {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  font-size: var(--text-body-size);
+  font-weight: 600;
+}
+
+.item:hover {
+  background: var(--color-primary-tint);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* 로그아웃은 덜 중요한 동작이라 보조 글자색으로 둔다 */
+.sub {
+  border: 0;
+  background: none;
+  color: var(--color-ink-sub);
+  font-weight: var(--text-label-weight);
+  cursor: pointer;
+}
+
+.sub:disabled {
+  cursor: default;
+}

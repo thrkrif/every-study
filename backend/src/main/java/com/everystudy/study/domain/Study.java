@@ -1,0 +1,292 @@
+package com.everystudy.study.domain;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/**
+ * 스터디 = 하루 한 번의 모임 (DATA-MODEL 4장, PRD 4.2). 일정과 장소를 이 행에 둔다.
+ * 입력 검증(범위·단위·시각)은 만들기 전에 끝낸다. 이 클래스는 받은 값을 그대로 담는다.
+ */
+@Entity
+@Table(name = "study")
+public class Study {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "host_id", nullable = false)
+    private Long hostId;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 10)
+    private StudyKind kind;
+
+    @Column(nullable = false, length = 60)
+    private String title;
+
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "topic_code", nullable = false, length = 30)
+    private String topicCode;
+
+    @Column(name = "district_code", nullable = false, length = 20)
+    private String districtCode;
+
+    @Column(name = "place_name", nullable = false, length = 100)
+    private String placeName;
+
+    @Column(name = "place_address", nullable = false, length = 200)
+    private String placeAddress;
+
+    @Column(nullable = false, precision = 9, scale = 6)
+    private BigDecimal latitude;
+
+    @Column(nullable = false, precision = 9, scale = 6)
+    private BigDecimal longitude;
+
+    @Column(name = "start_at", nullable = false)
+    private Instant startAt;
+
+    @JdbcTypeCode(SqlTypes.SMALLINT)
+    @Column(name = "duration_min", nullable = false)
+    private int durationMin;
+
+    @Column(name = "session_date", nullable = false)
+    private LocalDate sessionDate;
+
+    @JdbcTypeCode(SqlTypes.TINYINT)
+    @Column(nullable = false)
+    private int capacity;
+
+    @JdbcTypeCode(SqlTypes.TINYINT)
+    @Column(name = "min_attendance_rate")
+    private Integer minAttendanceRate;
+
+    @Column(name = "allow_newcomer", nullable = false)
+    private boolean allowNewcomer;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 10)
+    private StudyStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "cancel_reason", length = 20)
+    private CancelReason cancelReason;
+
+    /** 출석 판정을 끝낸 시각. 판정 작업의 멱등 표시다 (DATA-MODEL 4장). */
+    @Column(name = "judged_at")
+    private Instant judgedAt;
+
+    /** 주최자 미도착으로 세션을 무효 처리한 시각 (PRD 4.6). */
+    @Column(name = "voided_at")
+    private Instant voidedAt;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    /** 희망 직군(대분류). 참여 조건이다. 비어 있으면 직군 무관이다 (PRD 4.2·4.4). */
+    @ElementCollection
+    @CollectionTable(name = "study_target_job", joinColumns = @JoinColumn(name = "study_id"))
+    @Column(name = "job_code", nullable = false, length = 30)
+    private Set<String> targetJobCodes = new LinkedHashSet<>();
+
+    protected Study() {
+    }
+
+    /** 장소 (카카오맵에서 고른 값). 좌표는 체크인 거리 계산의 기준이다. */
+    public record Place(String name, String address, BigDecimal latitude, BigDecimal longitude) {
+    }
+
+    /** 입장 기준 (PRD 4.7). 최소 출석률이 {@code null} 이면 기준이 없다. */
+    public record EntryCriteria(Integer minAttendanceRate, boolean allowNewcomer) {
+    }
+
+    /**
+     * 새 스터디를 연다. 상태는 {@code ACTIVE} 이고, 주최자를 참여자로 넣는 것은 호출한 쪽이 한다.
+     *
+     * @param sessionDate {@code startAt} 의 KST 날짜
+     */
+    public static Study open(long hostId, String title, String description, String topicCode, String districtCode,
+            Set<String> targetJobCodes, Place place, Instant startAt, int durationMin, LocalDate sessionDate,
+            int capacity, EntryCriteria entryCriteria, Instant now) {
+        Study study = new Study();
+        study.hostId = hostId;
+        study.kind = StudyKind.OFFLINE;
+        study.title = title;
+        study.description = description;
+        study.topicCode = topicCode;
+        study.districtCode = districtCode;
+        study.targetJobCodes = new LinkedHashSet<>(targetJobCodes);
+        study.placeName = place.name();
+        study.placeAddress = place.address();
+        study.latitude = place.latitude();
+        study.longitude = place.longitude();
+        study.startAt = startAt;
+        study.durationMin = durationMin;
+        study.sessionDate = sessionDate;
+        study.capacity = capacity;
+        study.minAttendanceRate = entryCriteria.minAttendanceRate();
+        study.allowNewcomer = entryCriteria.allowNewcomer();
+        study.status = StudyStatus.ACTIVE;
+        study.createdAt = now;
+        study.updatedAt = now;
+        return study;
+    }
+
+    /**
+     * 주최자를 바꾼다 (승계). 일정·장소·입장 기준 등 설정은 그대로 둔다 (PRD 4.13A). 참여자 행과 이력은 호출한 쪽이
+     * 정리한다.
+     */
+    public void transferHostTo(long newHostId, Instant now) {
+        hostId = newHostId;
+        updatedAt = now;
+    }
+
+    /** 제목·소개를 고친다. 값의 형식 검사는 호출한 쪽이 끝냈다. */
+    public void editText(String title, String description, Instant now) {
+        this.title = title;
+        this.description = description;
+        this.updatedAt = now;
+    }
+
+    /** 일정·장소를 고친다 (PRD 4.2: 주최자 혼자일 때만). {@code sessionDate} 는 {@code startAt} 의 KST 날짜다. */
+    public void reschedule(Instant startAt, int durationMin, LocalDate sessionDate, Place place, Instant now) {
+        this.startAt = startAt;
+        this.durationMin = durationMin;
+        this.sessionDate = sessionDate;
+        this.placeName = place.name();
+        this.placeAddress = place.address();
+        this.latitude = place.latitude();
+        this.longitude = place.longitude();
+        this.updatedAt = now;
+    }
+
+    /** 정원을 바꾼다. 범위와 현재 참여자 수 검사는 호출한 쪽이 끝냈다. */
+    public void changeCapacity(int capacity, Instant now) {
+        this.capacity = capacity;
+        this.updatedAt = now;
+    }
+
+    /** 파투한다 (PRD 4.13A). 진행 중인 스터디만 파투할 수 있다. */
+    public void cancel(CancelReason reason, Instant now) {
+        if (status != StudyStatus.ACTIVE) {
+            throw new IllegalStateException("진행 중인 스터디만 파투할 수 있습니다");
+        }
+        status = StudyStatus.CANCELLED;
+        cancelReason = reason;
+        updatedAt = now;
+    }
+
+    /** 종료한다 (PRD 4.14, 세션 날짜 다음날 00:00 KST). 진행 중인 스터디만 종료할 수 있다. */
+    public void end(Instant now) {
+        if (status != StudyStatus.ACTIVE) {
+            throw new IllegalStateException("진행 중인 스터디만 종료할 수 있습니다");
+        }
+        status = StudyStatus.ENDED;
+        updatedAt = now;
+    }
+
+    /** 출석 판정을 끝냈다고 표시한다. {@code voided} 면 주최자 미도착 무효로도 표시한다. 한 번만 할 수 있다. */
+    public void markJudged(boolean voided, Instant now) {
+        if (judgedAt != null) {
+            throw new IllegalStateException("이미 판정한 스터디입니다");
+        }
+        judgedAt = now;
+        if (voided) {
+            voidedAt = now;
+        }
+        updatedAt = now;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getHostId() {
+        return hostId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public String getTopicCode() {
+        return topicCode;
+    }
+
+    public String getDistrictCode() {
+        return districtCode;
+    }
+
+    public Place getPlace() {
+        return new Place(placeName, placeAddress, latitude, longitude);
+    }
+
+    public Instant getStartAt() {
+        return startAt;
+    }
+
+    public int getDurationMin() {
+        return durationMin;
+    }
+
+    public LocalDate getSessionDate() {
+        return sessionDate;
+    }
+
+    public int getCapacity() {
+        return capacity;
+    }
+
+    public EntryCriteria getEntryCriteria() {
+        return new EntryCriteria(minAttendanceRate, allowNewcomer);
+    }
+
+    public Instant getJudgedAt() {
+        return judgedAt;
+    }
+
+    public Instant getVoidedAt() {
+        return voidedAt;
+    }
+
+    public CancelReason getCancelReason() {
+        return cancelReason;
+    }
+
+    public StudyStatus getStatus() {
+        return status;
+    }
+
+    public Set<String> getTargetJobCodes() {
+        return Set.copyOf(targetJobCodes);
+    }
+}

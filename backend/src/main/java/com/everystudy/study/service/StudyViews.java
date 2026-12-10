@@ -1,0 +1,99 @@
+package com.everystudy.study.service;
+
+import com.everystudy.study.domain.Study;
+import com.everystudy.trust.service.AttendanceMetrics;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+/** 스터디 조회 응답 (API 4장). 엔티티를 그대로 내보내지 않는다 (ARCHITECTURE 3장). */
+public final class StudyViews {
+
+    private StudyViews() {
+    }
+
+    /** 내 상태. 클라이언트는 이것과 {@code recruiting} 으로 버튼을 정한다 (API 4장). */
+    public enum MyState { NONE, MEMBER, WAITING, HOST }
+
+    /**
+     * 출석 지표 (API 3장 형식).
+     *
+     * @param attendanceRate 신규면 {@code null}
+     */
+    public record Trust(Integer attendanceRate, int windowCount, int noShow, int late, int lateCancel,
+            boolean isNewcomer) {
+
+        static Trust of(AttendanceMetrics metrics) {
+            return new Trust(metrics.attendanceRate(), metrics.windowCount(), metrics.noShow(), metrics.late(),
+                    metrics.lateCancel(), metrics.isNewcomer());
+        }
+    }
+
+    /**
+     * 주최 지표 (API 3장 형식, PRD 4.13D).
+     *
+     * @param hostedCount           주최한 횟수. 끝난 스터디와, 시작 직전에 나가 다른 사람에게 승계한 스터디를 센다
+     * @param leftWithinWindowCount 그중 시작 직전에 나간 횟수
+     * @param showCountOnly         주최 횟수가 적어 비율 없이 건수만 보여 준다
+     */
+    public record HostStats(int hostedCount, int leftWithinWindowCount, boolean showCountOnly) {
+    }
+
+    /** @param nickname 탈퇴한 회원이면 {@code null} (화면은 "탈퇴한 사용자") */
+    public record Host(long userId, String nickname, HostStats stats) {
+    }
+
+    public record Member(long userId, String nickname, Trust trust) {
+    }
+
+    /** 목록 카드 (PRD 4.3). */
+    public record Summary(
+            long id,
+            String title,
+            String topicCode,
+            String districtCode,
+            Instant startAt,
+            int durationMin,
+            int capacity,
+            int memberCount,
+            boolean recruiting,
+            List<String> targetJobCodes,
+            Study.EntryCriteria entryCriteria,
+            Host host) {
+    }
+
+    /** @param nextCursor 다음 페이지가 없으면 {@code null} */
+    public record Page(List<Summary> items, String nextCursor) {
+    }
+
+    /**
+     * 상세 (PRD 4.3, API 4장).
+     *
+     * @param waitingCount 주최자에게만 값이 있다. 체크인 오픈 이후의 대기 행은 세지 않는다 (PLAN X-16)
+     */
+    public record Detail(
+            long id,
+            String title,
+            String description,
+            String topicCode,
+            String districtCode,
+            Study.Place place,
+            Instant startAt,
+            int durationMin,
+            LocalDate sessionDate,
+            String status,
+            boolean recruiting,
+            int capacity,
+            int memberCount,
+            List<String> targetJobCodes,
+            Study.EntryCriteria entryCriteria,
+            Host host,
+            List<Member> members,
+            MyState myState,
+            boolean scheduleEditable,
+            Instant checkinOpensAt,
+            Instant checkinClosesAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer waitingCount) {
+    }
+}

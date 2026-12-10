@@ -1,0 +1,263 @@
+name: Deploy
+
+# 운영 서버(EC2 1대)에 자동 배포한다 (PLAN T-013, deploy/CD.md).
+#  - main 에 병합(push)되면: 바뀐 경로(backend/**, frontend/**, deploy/**)만 배포한다. 사람이 release PR 을 main 에 병합하는 것이 배포 승인이다.
+#  - 수동 실행(Actions 화면의 Run workflow)으로 develop 이나 main 을 골라 배포할 수 있다.
+# 이미지는 Arm 러너에서 빌드해 ECR 에 올리고, 서버에는 AWS SSM 으로 명령을 보낸다(22번 포트를 열지 않는다).
+# AWS 키는 두지 않는다. GitHub OIDC 로 배포 전용 IAM 역할을 잠깐 빌린다.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 배포 대상 (all 은 백엔드·프론트 둘 다, config 는 이미지 없이 compose·Caddyfile 만)
+        type: choice
+        options: [all, backend, frontend, config]
+        default: all
+
+permissions:
+  id-token: write   # OIDC 로 AWS 역할을 빌린다
+  contents: read
+
+# 배포는 한 번에 하나만. 도는 배포를 취소하지 않고 기다린다(서버 상태를 반쯤 바꾼 채 끊지 않는다)
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+
+jobs:
+  # ── 1. 무엇을 배포할지 정한다 ─────────────────────────────
+  plan:
+    name: plan (배포 대상 정하기)
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      target: ${{ steps.plan.outputs.target }}
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 설정값 확인
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+          DOMAIN: ${{ vars.APP_DOMAIN }}
+        run: |
+          missing=()
+          [ -n "$ROLE" ] || missing+=(AWS_DEPLOY_ROLE_ARN)
+          [ -n "$INSTANCE" ] || missing+=(EC2_INSTANCE_ID)
+          [ -n "$DOMAIN" ] || missing+=(APP_DOMAIN)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::저장소 변수(Settings > Secrets and variables > Actions > Variables)가 없습니다: ${missing[*]} (deploy/CD.md)"
+            exit 1
+          fi
+
+      - name: 대상 정하기
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TARGET: ${{ inputs.target }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          backend=false frontend=false config=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            case "$INPUT_TARGET" in
+              all) backend=true; frontend=true; config=true ;;
+              backend) backend=true; config=true ;;
+              frontend) frontend=true; config=true ;;
+              config) config=true ;;
+            esac
+          else
+            # push: 이전 main 과 비교한 바뀐 파일로 정한다. 비교할 수 없으면(첫 push 등) 전부 배포한다
+            if [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              backend=true; frontend=true; config=true
+            else
+              paths="$(git diff --name-only --no-renames "$BEFORE" "$SHA")"
+              grep -q '^backend/' <<<"$paths" && backend=true || true
+              grep -q '^frontend/' <<<"$paths" && frontend=true || true
+              grep -q '^deploy/' <<<"$paths" && config=true || true
+            fi
+          fi
+
+          run=false
+          if [ "$backend" = true ] || [ "$frontend" = true ] || [ "$config" = true ]; then run=true; fi
+
+          if [ "$backend" = true ] && [ "$frontend" = true ]; then target=all
+          elif [ "$backend" = true ]; then target=backend
+          elif [ "$frontend" = true ]; then target=frontend
+          else target=config
+          fi
+
+          targets='[]'
+          [ "$backend" = true ] && targets="$(jq -c '. + ["backend"]' <<<"$targets")"
+          [ "$frontend" = true ] && targets="$(jq -c '. + ["frontend"]' <<<"$targets")"
+
+          {
+            echo "run=$run"
+            echo "target=$target"
+            echo "targets=$targets"
+          } | tee -a "$GITHUB_OUTPUT"
+          [ "$run" = true ] || echo "배포할 변경이 없어 건너뜁니다 (backend/, frontend/, deploy/ 밖의 변경)"
+
+  # ── 2. 이미지를 빌드해 ECR 에 올린다 (Arm) ───────────────
+  build:
+    name: build (${{ matrix.target }} 이미지)
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.targets != '[]'
+    # 서버가 Arm(t4g)이라 Arm 러너에서 빌드한다. 쓸 수 없으면 저장소 변수 BUILD_RUNNER 로 바꾸고 QEMU 를 쓴다(deploy/CD.md)
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04-arm' }}
+    strategy:
+      fail-fast: true
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # 같은 커밋 SHA 태그가 ECR 에 이미 있으면 빌드·푸시를 건너뛴다. 태그가 불변이라 다시 올리면 거부되기 때문이다
+      # (같은 커밋을 다시 배포하거나 되돌릴 때). 단, 이 경우 NEXT_PUBLIC_* 변수를 바꿔도 새 이미지는 만들어지지 않는다(deploy/CD.md)
+      - name: 이미지가 이미 있는지 확인
+        id: exists
+        env:
+          TARGET: ${{ matrix.target }}
+          TAG: ${{ github.sha }}
+        run: |
+          # 없을 때(ImageNotFoundException)만 빌드하고, 권한 부족 같은 다른 오류는 숨기지 않고 여기서 실패시킨다
+          if out="$(aws ecr describe-images --repository-name "every-study-$TARGET" --image-ids "imageTag=$TAG" 2>&1)"; then
+            echo "같은 태그의 이미지가 이미 있어 빌드를 건너뜁니다: every-study-$TARGET:$TAG"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$out" == *ImageNotFoundException* ]]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::ECR 이미지 확인에 실패했습니다 (배포 역할에 ecr:DescribeImages 권한이 있는지 deploy/CD.md 4번): $out"
+            exit 1
+          fi
+
+      # Arm 러너를 쓰지 못해 BUILD_RUNNER 를 x86 러너로 바꾼 경우에만 에뮬레이션을 켠다 (느리다)
+      - uses: docker/setup-qemu-action@v3
+        if: steps.exists.outputs.found != 'true' && vars.BUILD_RUNNER != ''
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.exists.outputs.found != 'true'
+
+      # 프론트는 API 주소 등을 빌드할 때 굳힌다(NEXT_PUBLIC_*). 공개되는 값만 쓴다
+      - name: 빌드 인자
+        id: args
+        if: steps.exists.outputs.found != 'true'
+        env:
+          TARGET: ${{ matrix.target }}
+          DOMAIN: ${{ vars.APP_DOMAIN }}
+          MAP_KEY: ${{ vars.NEXT_PUBLIC_KAKAO_MAP_APP_KEY }}
+          SAMPLE: ${{ vars.NEXT_PUBLIC_SAMPLE_PLACES }}
+        run: |
+          {
+            echo 'build_args<<EOF'
+            if [ "$TARGET" = frontend ]; then
+              echo "NEXT_PUBLIC_API_BASE_URL=https://api.$DOMAIN"
+              echo "NEXT_PUBLIC_KAKAO_MAP_APP_KEY=$MAP_KEY"
+              echo "NEXT_PUBLIC_SAMPLE_PLACES=$SAMPLE"
+            fi
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        if: steps.exists.outputs.found != 'true'
+        with:
+          context: ${{ matrix.target }}
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/every-study-${{ matrix.target }}:${{ github.sha }}
+          build-args: ${{ steps.args.outputs.build_args }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,scope=${{ matrix.target }},mode=max
+
+  # ── 3. 서버에 배포한다 (SSM) ──────────────────────────────
+  deploy:
+    name: deploy (EC2)
+    needs: [plan, build]
+    # 이미지를 만들지 않는 배포(config)에서는 build 가 건너뛰어진다. 실패·취소면 배포하지 않는다
+    if: always() && needs.plan.outputs.run == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: SSM 으로 서버에 배포 명령 보내기
+        env:
+          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          TARGET: ${{ needs.plan.outputs.target }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+
+          # 서버로 보낼 설정과 스크립트. 주석 줄을 빼고 묶어서(약 4KB) 1.5KB 씩 잘라 보낸다 (명령 하나가 길어지지 않게)
+          stage="$RUNNER_TEMP/bundle"
+          mkdir -p "$stage"
+          for f in compose.yaml Caddyfile remote-deploy.sh; do
+            sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "deploy/$f" > "$stage/$f"
+          done
+          bundle="$(tar cf - -C "$stage" compose.yaml Caddyfile remote-deploy.sh | gzip -9 | base64 | tr -d '\n')"
+
+          backend_image="" frontend_image=""
+          if [ "$TARGET" = all ] || [ "$TARGET" = backend ]; then backend_image="$registry/every-study-backend:$SHA"; fi
+          if [ "$TARGET" = all ] || [ "$TARGET" = frontend ]; then frontend_image="$registry/every-study-frontend:$SHA"; fi
+
+          # 서버에서 ubuntu 사용자로 실행한다 (환경 파일·docker 권한이 그 사용자 것이다). 값은 모두 위에서 만든 안전한 문자열이다
+          b=/tmp/every-study-deploy.b64
+          {
+            echo "b=$b; : > \$b"
+            # fold 의 마지막 줄에는 줄바꿈이 없어 read 가 실패로 끝난다. 그래도 마지막 조각을 처리한다
+            printf '%s' "$bundle" | fold -w 1500 | while IFS= read -r chunk || [ -n "$chunk" ]; do
+              echo "printf '%s' '$chunk' >> \$b"
+            done
+            echo "chmod 644 \$b; rc=0"
+            echo "sudo -u ubuntu -H env TARGET=$TARGET REGISTRY=$registry AWS_REGION=$AWS_REGION BACKEND_IMAGE=$backend_image FRONTEND_IMAGE=$frontend_image bash -c 'set -euo pipefail; t=\$(mktemp -d); base64 -d < \"\$1\" | tar xzf - -C \"\$t\"; bash \"\$t/remote-deploy.sh\" \"\$t\"' _ \$b || rc=\$?"
+            echo "rm -f \$b; exit \$rc"
+          } > "$RUNNER_TEMP/ssm-commands.txt"
+
+          jq -R -n '{commands: [inputs], executionTimeout: ["900"]}' < "$RUNNER_TEMP/ssm-commands.txt" > "$RUNNER_TEMP/ssm-params.json"
+          command_id="$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy $TARGET ${SHA::7}" \
+            --parameters "file://$RUNNER_TEMP/ssm-params.json" \
+            --query Command.CommandId --output text)"
+          echo "SSM 명령: $command_id"
+
+          # 끝날 때까지 기다린다 (최대 약 16분)
+          status=Pending
+          for _ in $(seq 1 192); do
+            sleep 5
+            status="$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in Success | Failed | Cancelled | TimedOut | Cancelling) break ;; esac
+          done
+
+          echo "::group::서버 출력"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text || true
+          echo "::endgroup::"
+          echo "결과: $status"
+          [ "$status" = Success ]

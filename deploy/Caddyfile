@@ -1,0 +1,20 @@
+# 역프록시와 HTTPS (PLAN T-013). APP_DOMAIN·ACME_EMAIL 은 compose 가 환경변수로 넘긴다.
+# 프론트와 API 를 같은 등록 도메인 아래에 둬서 로그인 쿠키를 first-party 로 유지한다 (ADR-0002).
+{
+	email {$ACME_EMAIL}
+}
+
+# 프론트의 정식 주소는 루트 도메인(every-study.kr)이다. 예전 주소 app.<도메인> 으로 오면 루트로 보낸다(경로·쿼리 유지).
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frontend:3000
+}
+
+app.{$APP_DOMAIN} {
+	redir https://{$APP_DOMAIN}{uri}
+}
+
+api.{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy backend:8090
+}

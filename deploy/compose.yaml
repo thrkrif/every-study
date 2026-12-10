@@ -1,0 +1,81 @@
+# 운영(임시 HTTPS 포함) 배포 (PLAN T-013, ARCHITECTURE 9장: VM 1대 + Docker Compose).
+# 서버의 배포 디렉토리(기본 ~/every-study)에 이 파일·Caddyfile·환경 파일을 두고 실행한다. 방법은 deploy/README.md.
+# 이미지는 서버에서 빌드하지 않는다(작은 VM 메모리 보호). 두 가지로 들어온다:
+#  - 자동 배포(CD): GitHub Actions 가 ECR 에 올린 이미지를 deploy/remote-deploy.sh 가 받아 환경 파일의 BACKEND_IMAGE·FRONTEND_IMAGE 에 적는다 (deploy/CD.md)
+#  - 수동: deploy.sh 가 내 컴퓨터에서 빌드해 SSH 로 보낸다 (두 키가 환경 파일에 없을 때 쓰는 every-study-*:latest)
+name: every-study
+
+services:
+  mysql:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-every_study}
+      MYSQL_USER: ${MYSQL_USER:?환경 파일에 MYSQL_USER 를 적으세요}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?환경 파일에 MYSQL_PASSWORD 를 적으세요}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      TZ: UTC
+    volumes:
+      - mysql-data:/var/lib/mysql   # 백업·복구는 T-065
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    # 포트를 밖으로 열지 않는다. 백엔드만 Docker 네트워크로 접속한다
+
+  backend:
+    image: ${BACKEND_IMAGE:-every-study-backend:latest}   # 자동 배포(CD)가 환경 파일에 ECR 이미지 주소를 적는다. 없으면 deploy.sh 로 보낸 로컬 이미지
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-every_study}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?환경 파일에 JWT_SECRET 를 적으세요}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:?환경 파일에 KAKAO_CLIENT_ID 를 적으세요}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:?환경 파일에 KAKAO_CLIENT_SECRET 를 적으세요}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?환경 파일에 GOOGLE_CLIENT_ID 를 적으세요}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?환경 파일에 GOOGLE_CLIENT_SECRET 를 적으세요}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      FRONTEND_URL: https://${APP_DOMAIN:?환경 파일에 APP_DOMAIN 을 적으세요}
+      AUTH_COOKIE_SECURE: "true"
+      AUTH_COOKIE_DOMAIN: ${APP_DOMAIN}
+      # 힙 상한. 2GB VM 에서 MySQL·프론트와 나눠 쓰도록 묶는다(지정하면 이미지의 MaxRAMPercentage 보다 우선)
+      JAVA_TOOL_OPTIONS: -Xmx${BACKEND_HEAP:-512m}
+    restart: unless-stopped
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-every-study-frontend:latest}
+    restart: unless-stopped
+
+  # HTTPS 를 끝내고 <도메인> → 프론트(app.<도메인> 은 루트로 이동), api.<도메인> → 백엔드로 보낸다. 인증서는 Caddy 가 자동으로 받고 갱신한다
+  caddy:
+    image: caddy:2
+    depends_on:
+      - backend
+      - frontend
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?환경 파일에 ACME_EMAIL(인증서 만료 알림을 받을 주소)을 적으세요}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data       # 인증서. 지우면 다시 발급받는다
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  caddy-data:
+  caddy-config:
