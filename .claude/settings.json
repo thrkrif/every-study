@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/run-guard.sh\" guard-bash-mvp",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/run-guard.sh\" guard-bash",
             "timeout": 10,
             "onFailure": "block"
           }
