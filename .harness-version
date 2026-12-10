@@ -1,30 +1,28 @@
 # agent-harness 가 적용된 버전과 스택. install·upgrade 가 쓴다. 직접 고치지 않는다.
 # 예외: 아래에 upgrade=off 줄을 넣으면 upgrade.sh 가 이 프로젝트를 갱신하지 않는다(하네스에서 갈라져 나온 프로젝트).
-version=0.2.0
+version=0.3.0
 stack=spring-next
 source=https://github.com/thrkrif/agent-harness
 # 파일 기록 (file: 하네스가 마지막으로 넣은 내용, keep: 프로젝트 것을 유지하기로 한 파일)
 file bd7166c5d9f248f3042962c29a64872855bc4a553e8d7fad6fb8ead4ae3b4612 tools/hooks-src/_lib.sh
-file 78eea247245e53f89e249816ba628a7e0f9567cf163b4dbe9b599271d76d8db0 tools/hooks-src/guard-bash.sh
-file 62c6656318eed4bfd9bbf203d58c91c9f014b1f2cfd6cdc88332d35665b020c0 tools/hooks-src/guard-bash-mvp.sh
+file ff7a1493f901f47ae72d3c66aacb17806c112e3d71289d2eb864f0f6270f3db8 tools/hooks-src/guard-bash.sh
 file 49029cb5c9d443cc8d52690fa9f75eff44e505cb4b9d25e4ec3d5c9d4c0abe62 tools/hooks-src/guard-files.sh
-file 424cb23fa913a5068eb928f49198d031dc7e676c453e1d033af5b0356de7dbf0 tools/hooks-src/run-guard.sh
+file f6ee90c0f270bdc68d270d9c8759746499024087b01708c6235556677533f890 tools/hooks-src/run-guard.sh
 file df3e69e5bf1401b5a2ae3739a8d77404873c6c7aebb4c48d64ad976dae899409 tools/hooks-src/settings.template.json
-file ac84660e87ba8a77793b4efe435d51fbfe390918051932bfc91f84985c5d4fab tools/hooks-src/settings.mvp.template.json
-file 167a3c33d3697246c6a8fa78e550752db3775463835c3b1de88fd35b4b526047 tools/hooks-src/tests/run.sh
-file 7b041af09514e7b5ccc5d1d77cc7ae9ea729bf5af7dec8e3ffcae222e83a5253 tools/hooks-ctl.sh
-file 37dd04665eba0df2a8242edccea89f1b4e0d59e579f97ba7392992a1773a8964 tools/git-policy.sh
+file e796be2d1754ce90e7b9ad7ad7e2066cf32eed0b86161f9e87ff104c1e3cf05a tools/hooks-src/tests/run.sh
+file 4f3efcc588141c39c5262a1c47e67c0f46eb250d3918f3030f17d24dfcfa3f33 tools/hooks-ctl.sh
+file 5514b34ec30137f3522317585a97e35d9ce6df992480609c1ffe71ca5fb35144 tools/git-policy.sh
 file eb34ae92ba07f63ae9dac1767d2839ce10c013f474231212d51bad21f9576187 tools/setup-git-hooks.sh
-file e786f1d2aca6915555f771ac9c94712328f0b5ed389aeddf36ba169775cd452b tools/tests/git-policy.sh
+file bb77e00c36a44bb1fd6b1106d00eb18b0b37fd6aa3648dcd4b09df4c687aa9a8 tools/tests/git-policy.sh
 file 185c3cac31f163c3fea7d2bbe749f5f8f9bea4204d0ed902b45d8ef545d97736 .githooks/commit-msg
 file 6fa86bc39650c99e782e1946da1bcea5495c0e9636bd0357bfd01b0bbd21ba2c .githooks/pre-commit
 file 319200b885f5173e73e74bba0136db70a4e672cb3d17fc7b11d723281ee1a2fb .githooks/pre-push
 file 05673bac6435be43982b6f79123514be61f89d49af979de975f18e632b823ffa tools/docs-check.sh
 file 3d35c1efe0d8fc2d6d57f9471abeae107e2945321debbba4262da9aba1f32ac1 tools/tests/docs-check.sh
 file 0a25bacff4469a9c8e6f0ef439d6cfd4aa64a2f61c46a959601befba4aa00bec .github/pull_request_template.md
-file aa8b9edcfd5d4dc409bb56eedb1275f66a125e6d10561ec84622882b00d64279 .github/workflows/ci.yml
-file ca92f0de088b148cb3b32cfe349fda88331b8f037bc9c98a04ce3e6ca35ee9d5 AGENTS.md
-file d3c7a47f27730fef71ff45894b5bd90bbecec46e318cdc4f7651af6be637322d docs/guides/agent-hooks.md
+file 7710fba683cb03bdde46aef39494648a308c6aa9be02ad1fea028b56de293193 .github/workflows/ci.yml
+file 31bcb4ebe4c3d57c17dc4c4b4493329914ae264defb2d01c575f251c639b9d39 AGENTS.md
+keep daf681ac694775358500785d7e57fad52bf3f4116aa1da247e47b49bec1e6e4d docs/guides/agent-hooks.md
 file 907389bd546cfdbeae28fdc6bcbd5d737eeb25133671a74e9f11b52de7972e5c docs/README.md
 file 5e3b33ddb61a13463db053641cf07b85a035b81c46bb00d16706c64b410f33f4 docs/PLAN.md
 file 01603d407ae90d2b394b367ebd7638a1cd8b29203cc603954474a22925b3524e .gitignore
