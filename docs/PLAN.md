@@ -5,7 +5,7 @@ based_on:
   - docs/PRD.md@0.23
   - docs/ARCHITECTURE.md@0.24
   - docs/DATA-MODEL.md@0.36
-  - docs/API.md@0.45
+  - docs/API.md@0.46
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획

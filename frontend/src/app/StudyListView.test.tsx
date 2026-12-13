@@ -162,6 +162,25 @@ describe("StudyListView", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("날짜 띠는 전체로 시작하고, 날짜를 고르면 그날(KST)만 요청한다", async () => {
+    const user = userEvent.setup();
+    renderList();
+    await screen.findByRole("link", { name: /면접 스터디/ });
+
+    const strip = screen.getByRole("radiogroup", { name: "날짜" });
+    expect(within(strip).getByRole("radio", { name: "전체" })).toBeChecked();
+    expect(within(strip).getAllByRole("radio")).toHaveLength(1 + 15);
+    expect(listQueries.at(-1)!.has("date")).toBe(false);
+
+    await user.click(
+      within(strip).getByRole("radio", { name: "11월 20일 금요일" }),
+    );
+
+    await waitFor(() =>
+      expect(listQueries.at(-1)!.get("date")).toBe("2026-11-20"),
+    );
+  });
+
   it("정렬 옆 마감 가리기는 처음에 켜져 있고, 끄면 마감도 요청한다", async () => {
     const user = userEvent.setup();
     renderList();

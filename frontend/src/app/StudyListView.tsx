@@ -7,6 +7,7 @@ import buttonStyles from "@/components/Button.module.css";
 import { Button } from "@/components/Button";
 import { CheckChips } from "@/components/CheckChips";
 import { ChoiceChips } from "@/components/ChoiceChips";
+import { DateStrip } from "@/components/DateStrip";
 import { StudyCard } from "@/components/StudyCard";
 import { districtsOf } from "@/lib/api/meta";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
 import { codeNames, regionChoices } from "@/lib/studyFormat";
+import { dateOptions } from "./studies/new/rules";
 import styles from "./StudyListView.module.css";
 
 const ALL = "";
@@ -53,6 +55,8 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
   const [sort, setSort] = useState<StudySort>("latest");
   // 정렬 옆 "마감 가리기". 기본은 켜짐(모집 중만, PRD 4.3). 끄면 마감도 함께 본다
   const [hideClosed, setHideClosed] = useState(true);
+  // 날짜 띠. 빈 문자열이 전체다
+  const [date, setDate] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // "내 지역"은 회원의 활동 지역(시·도) 그대로다 (PRD 4.3)
@@ -65,10 +69,11 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
     // 내 직군 필터는 온보딩을 마친 회원만 쓸 수 있다 (API 4장)
     myJob: me !== undefined && toggles.includes(MY_JOB),
     includeClosed: !hideClosed,
+    date: date || undefined,
     sort,
   };
   const activeCount =
-    [region, topic, job].filter(Boolean).length + (filters.myJob ? 1 : 0);
+    [region, topic, job, date].filter(Boolean).length + (filters.myJob ? 1 : 0);
 
   const studies = useInfiniteQuery({
     queryKey: ["studies", filters],
@@ -121,6 +126,7 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
     setTopic(ALL);
     setJob(ALL);
     setToggles([]);
+    setDate("");
   };
 
   const items = studies.data?.pages.flatMap((page) => page.items) ?? [];
@@ -209,6 +215,13 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
           <h2 id="study-results" className="visually-hidden">
             스터디 목록
           </h2>
+          {meta.data && (
+            <DateStrip
+              options={dateOptions(now(), meta.data.study.openableDays)}
+              value={date}
+              onChange={setDate}
+            />
+          )}
           <div className={styles.viewBar}>
             <ChoiceChips
               legend="정렬"
