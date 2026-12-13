@@ -19,6 +19,6 @@
 
 .image {
   object-fit: cover;
-  /* 창과 테이블이 함께 보이게 가운데 아래쪽을 남긴다 */
+  /* 좌석(소파·의자)이 보이게 가운데 아래쪽을 남긴다 */
   object-position: center 60%;
 }
