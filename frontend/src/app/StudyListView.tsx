@@ -21,7 +21,7 @@ import styles from "./StudyListView.module.css";
 const ALL = "";
 const MY_REGION = "MY_REGION";
 const MY_JOB = "myJob";
-const INCLUDE_CLOSED = "includeClosed";
+const HIDE_CLOSED = "hideClosed";
 
 const SORTS = [
   { value: "latest", label: "최신순" },
@@ -51,6 +51,8 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
   const [job, setJob] = useState(ALL);
   const [toggles, setToggles] = useState<string[]>([]);
   const [sort, setSort] = useState<StudySort>("latest");
+  // 정렬 옆 "마감 가리기". 기본은 켜짐(모집 중만, PRD 4.3). 끄면 마감도 함께 본다
+  const [hideClosed, setHideClosed] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // "내 지역"은 회원의 활동 지역(시·도) 그대로다 (PRD 4.3)
@@ -62,13 +64,11 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
     jobCode: job || undefined,
     // 내 직군 필터는 온보딩을 마친 회원만 쓸 수 있다 (API 4장)
     myJob: me !== undefined && toggles.includes(MY_JOB),
-    includeClosed: toggles.includes(INCLUDE_CLOSED),
+    includeClosed: !hideClosed,
     sort,
   };
   const activeCount =
-    [region, topic, job].filter(Boolean).length +
-    (filters.myJob ? 1 : 0) +
-    (filters.includeClosed ? 1 : 0);
+    [region, topic, job].filter(Boolean).length + (filters.myJob ? 1 : 0);
 
   const studies = useInfiniteQuery({
     queryKey: ["studies", filters],
@@ -186,17 +186,16 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
                 value={job}
                 onChange={setJob}
               />
-              <CheckChips
-                legend="더 보기"
-                choices={[
-                  ...(me
-                    ? [{ value: MY_JOB, label: "내가 신청할 수 있는 스터디" }]
-                    : []),
-                  { value: INCLUDE_CLOSED, label: "마감 포함" },
-                ]}
-                values={toggles}
-                onChange={setToggles}
-              />
+              {me && (
+                <CheckChips
+                  legend="더 보기"
+                  choices={[
+                    { value: MY_JOB, label: "내가 신청할 수 있는 스터디" },
+                  ]}
+                  values={toggles}
+                  onChange={setToggles}
+                />
+              )}
               {activeCount > 0 && (
                 <Button variant="text" onClick={clearFilters}>
                   조건 지우기
@@ -210,13 +209,22 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
           <h2 id="study-results" className="visually-hidden">
             스터디 목록
           </h2>
-          <ChoiceChips
-            legend="정렬"
-            hideLegend
-            choices={SORTS}
-            value={sort}
-            onChange={(value) => setSort(value as StudySort)}
-          />
+          <div className={styles.viewBar}>
+            <ChoiceChips
+              legend="정렬"
+              hideLegend
+              choices={SORTS}
+              value={sort}
+              onChange={(value) => setSort(value as StudySort)}
+            />
+            <CheckChips
+              legend="보기"
+              hideLegend
+              choices={[{ value: HIDE_CLOSED, label: "마감 가리기" }]}
+              values={hideClosed ? [HIDE_CLOSED] : []}
+              onChange={(values) => setHideClosed(values.includes(HIDE_CLOSED))}
+            />
+          </div>
 
           {studies.isPending && <p className={styles.note}>불러오는 중…</p>}
 
@@ -231,8 +239,8 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
             <div className={styles.empty}>
               <p>
                 {activeCount > 0
-                  ? "조건에 맞는 모집 중인 스터디가 없어요."
-                  : "아직 모집 중인 스터디가 없어요."}
+                  ? `조건에 맞는 ${hideClosed ? "모집 중인 " : ""}스터디가 없어요.`
+                  : `아직 ${hideClosed ? "모집 중인 " : ""}스터디가 없어요.`}
               </p>
               {activeCount > 0 ? (
                 <Button onClick={clearFilters}>조건 지우기</Button>
