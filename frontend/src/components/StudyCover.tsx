@@ -5,7 +5,7 @@ import styles from "./StudyCover.module.css";
  * 스터디 대표 사진 (DESIGN 2장 원칙 1, 6장 목록 카드·상세).
  * 지금은 모든 스터디가 같은 사진을 쓴다. 스터디마다 다른 정보를 주지 않으므로
  * 화면 낭독기가 읽지 않게 alt 를 비운다.
- * 사진 출처: Faustina Okeke, Unsplash (Unsplash License) — frontend/public/images/README.md
+ * 사진 출처와 라이선스: frontend/public/images/README.md
  */
 export function StudyCover({
   variant,
