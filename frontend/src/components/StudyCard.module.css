@@ -52,8 +52,7 @@
   font-weight: var(--text-heading-weight);
 }
 
-.meta,
-.host {
+.meta {
   color: var(--color-ink-sub);
   font-size: var(--text-label-size);
   line-height: var(--text-label-line);

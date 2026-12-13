@@ -8,7 +8,7 @@ import styles from "./LoginView.module.css";
 
 export const LOGIN_ERROR_MESSAGES: Record<string, string> = {
   social_login_failed:
-    "로그인을 마치지 못했어요. 동의 화면에서 취소했다면 다시 시도해 주세요.",
+    "로그인을 마치지 못했어요.\n동의 화면에서 취소했다면 다시 시도해 주세요.",
 };
 
 /**
@@ -59,7 +59,7 @@ export function LoginView({ error }: { error?: string }) {
           {session.status === "anonymous" && <SocialLoginButtons />}
           {session.status === "error" && (
             <p className={styles.error} role="alert">
-              서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.
+              서버에 연결하지 못했어요.{"\n"}잠시 뒤 새로고침해 주세요.
             </p>
           )}
         </div>

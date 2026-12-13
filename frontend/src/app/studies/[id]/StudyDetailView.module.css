@@ -147,7 +147,7 @@
   line-height: var(--text-label-line);
 }
 
-/* 휴대폰: 참여 영역은 하단 고정. 일시·좌석 줄은 본문 위에 이미 있어 숨긴다 */
+/* 휴대폰: 참여 영역은 하단 고정. 일시·인원 막대는 본문 위에 이미 있어 숨긴다 */
 .panel {
   position: fixed;
   left: 0;

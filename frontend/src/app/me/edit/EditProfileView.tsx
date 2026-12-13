@@ -101,7 +101,7 @@ function EditProfileForm({ me }: { me: Me }) {
     onError: (error) => {
       if (isApiError(error, "NICKNAME_TAKEN")) {
         setNicknameError(
-          "이미 쓰는 닉네임이에요. 다른 닉네임을 입력해 주세요.",
+          "이미 쓰는 닉네임이에요.\n다른 닉네임을 입력해 주세요.",
         );
         return;
       }
@@ -109,7 +109,7 @@ function EditProfileForm({ me }: { me: Me }) {
         const errors: typeof fieldErrors = {};
         for (const fieldError of error.fieldErrors) {
           if (fieldError.field === "nickname")
-            setNicknameError("이 닉네임은 쓸 수 없어요. 다시 확인해 주세요.");
+            setNicknameError("이 닉네임은 쓸 수 없어요.\n다시 확인해 주세요.");
           if (fieldError.field === "jobCode")
             errors.job = "직군을 다시 골라 주세요.";
           if (fieldError.field === "districtCode")
@@ -164,7 +164,7 @@ function EditProfileForm({ me }: { me: Me }) {
         {meta.isPending && <p className={styles.note}>불러오는 중…</p>}
         {meta.isError && (
           <p className={styles.failure} role="alert">
-            목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
+            목록을 불러오지 못했어요.{"\n"}잠시 뒤 새로고침해 주세요.
           </p>
         )}
         {meta.data && (
@@ -225,7 +225,7 @@ function EditProfileForm({ me }: { me: Me }) {
 
         {saveFailed && (
           <p className={styles.failure} role="alert">
-            저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.
+            저장하지 못했어요.{"\n"}잠시 뒤 다시 시도해 주세요.
           </p>
         )}
 

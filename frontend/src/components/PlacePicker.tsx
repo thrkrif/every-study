@@ -45,7 +45,7 @@ export function PlacePicker({
         cause instanceof KakaoMapUnavailableError &&
           cause.message.includes("NEXT_PUBLIC_KAKAO_MAP_APP_KEY")
           ? "지도 키가 설정되지 않아 장소를 찾을 수 없어요."
-          : "장소를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+          : "장소를 찾지 못했어요.\n잠시 뒤 다시 시도해 주세요.",
       );
       setState("failed");
     }
@@ -102,7 +102,7 @@ export function PlacePicker({
 
       {results && results.length === 0 && (
         <p className={styles.address}>
-          찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.
+          찾는 장소가 없어요.{"\n"}다른 이름이나 주소로 찾아보세요.
         </p>
       )}
       {results?.some((place) => place.sample) && (

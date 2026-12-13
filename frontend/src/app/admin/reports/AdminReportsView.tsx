@@ -42,7 +42,7 @@ const KIND_LABEL = {
 /** 운영자 조치 실패를 안내 문구로 바꾼다. 서버 문구는 쓰지 않고 코드로 정한다 */
 function actionErrorText(error: unknown): string {
   if (isApiError(error, "REPORT_ALREADY_HANDLED")) {
-    return "이미 처리된 신고예요. 목록을 새로 불러옵니다.";
+    return "이미 처리된 신고예요.\n목록을 다시 불러올게요.";
   }
   if (isApiError(error, "STUDY_CLOSED")) {
     return "이미 종료됐거나 주최자가 포기한 스터디예요.";
@@ -52,7 +52,7 @@ function actionErrorText(error: unknown): string {
   if (isApiError(error, "VALIDATION_FAILED")) {
     return "입력한 내용을 확인해 주세요.";
   }
-  return "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  return "처리하지 못했어요.\n잠시 뒤 다시 시도해 주세요.";
 }
 
 /**

@@ -1,55 +1,62 @@
 .row {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 320px;
 }
 
-.seats {
+.labels {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.seat {
-  position: relative;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-seat);
-  border: 1.5px solid var(--color-primary);
-  background: transparent;
-  transition: background-color var(--motion-base) ease-out;
-}
-
-.seat[data-state="member"] {
-  background: var(--color-primary);
-}
-
-.seat[data-state="host"] {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-}
-
-/* 내 칸: 가운데 흰 점 */
-.seat[data-mine]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--color-surface);
-}
-
-/* 마감은 오류가 아니다. 모든 칸을 중립색으로 채운다 */
-.row[data-full] .seat {
-  background: var(--color-disabled);
-  border-color: var(--color-disabled);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 .count {
   font-size: var(--text-label-size);
   line-height: var(--text-label-line);
-  font-weight: var(--text-label-weight);
+  font-weight: 700;
   color: var(--color-ink);
+}
+
+.left {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  color: var(--color-primary);
+  font-weight: var(--text-label-weight);
+}
+
+.track {
+  position: relative;
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-chip);
+  background: var(--color-neutral-bg);
+}
+
+/* 너비 대신 transform 으로 채워 레이아웃을 다시 계산하지 않는다 */
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transform-origin: left center;
+  transition: transform var(--motion-base) ease-out;
+}
+
+/* 마감은 오류가 아니다. 막대와 글을 중립색으로 둔다 */
+.row[data-full] .fill {
+  background: var(--color-disabled);
+}
+
+.row[data-full] .left {
+  color: var(--color-ink-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
 }

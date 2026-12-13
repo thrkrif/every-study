@@ -62,7 +62,7 @@ export function CreateStudyFlow(props: Props) {
     return (
       <main className={styles.page}>
         <p className={styles.notice} role="alert">
-          서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.
+          서버에 연결하지 못했어요.{"\n"}잠시 뒤 새로고침해 주세요.
         </p>
       </main>
     );
@@ -172,7 +172,7 @@ function CreateStudyForm({
         if (!place) return { place: "장소를 골라 주세요." };
         if (!district)
           return {
-            place: "주소에서 지역을 찾지 못했어요. 다른 장소를 골라 주세요.",
+            place: "주소에서 지역을 찾지 못했어요.\n다른 장소를 골라 주세요.",
           };
         return {};
       default:
@@ -537,8 +537,8 @@ function CreateStudyForm({
               />
             </dl>
             <p className={styles.band}>
-              참여자가 생기면 일정과 장소는 바꿀 수 없어요. 제목·소개·정원은
-              언제든 바꿀 수 있어요.
+              참여자가 생기면 일정과 장소는 바꿀 수 없어요.{"\n"}
+              제목·소개·정원은 언제든 바꿀 수 있어요.
             </p>
           </section>
         )}
@@ -546,7 +546,7 @@ function CreateStudyForm({
         <BottomBar
           note={
             saveFailed
-              ? "만들지 못했어요. 잠시 뒤 다시 시도해 주세요."
+              ? "만들지 못했어요.\n잠시 뒤 다시 시도해 주세요."
               : step !== "about" && touched
                 ? blocker
                 : undefined

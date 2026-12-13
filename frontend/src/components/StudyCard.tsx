@@ -1,12 +1,6 @@
 import Link from "next/link";
 import type { StudySummary } from "@/lib/api/studies";
-import {
-  entryCriteriaTexts,
-  formatWhen,
-  hostFact,
-  nicknameOf,
-  phaseOf,
-} from "@/lib/studyFormat";
+import { entryCriteriaTexts, formatWhen, phaseOf } from "@/lib/studyFormat";
 import { formatDuration } from "@/app/studies/new/rules";
 import { SeatRow } from "./SeatRow";
 import { StatusChip } from "./StatusChip";
@@ -61,9 +55,6 @@ export function StudyCard({
           ))
         )}
       </ul>
-      <p className={styles.host}>
-        주최 {nicknameOf(study.host.nickname)} · {hostFact(study.host.stats)}
-      </p>
     </Link>
   );
 }

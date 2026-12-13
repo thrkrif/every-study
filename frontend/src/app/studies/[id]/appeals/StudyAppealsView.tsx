@@ -82,8 +82,8 @@ export function StudyAppealsView({ id }: { id: string }) {
       </Link>
       <h1 className={styles.title}>들어온 이의</h1>
       <p className={styles.note}>
-        참여자가 노쇼·지각 판정에 이의를 내면 여기에 보여요. 의견은 운영자가
-        결정할 때 참고돼요.
+        참여자가 노쇼·지각 판정에 이의를 내면 여기에 보여요.{"\n"}의견은
+        운영자가 결정할 때 참고돼요.
       </p>
       {appeals.data.length === 0 ? (
         <p className={styles.note}>들어온 이의가 없어요.</p>
@@ -168,7 +168,7 @@ function AppealCard({
               setResult(null);
             }}
             error={problem}
-            hint={`운영자가 결정하기 전까지 고칠 수 있어요. 의견 기한 ${formatDay(appeal.dueAt)} ${formatClockOf(appeal.dueAt)}`}
+            hint={`운영자가 결정하기 전까지 고칠 수 있어요.\n의견 기한 ${formatDay(appeal.dueAt)} ${formatClockOf(appeal.dueAt)}`}
           />
           {result && (
             <p
