@@ -110,7 +110,7 @@ describe("StudyListView", () => {
     fetchMock.mockReset();
   });
 
-  it("비회원도 카드를 보고, 카드에 시각·정원·입장 기준·희망 직군·주최 지표가 있다", async () => {
+  it("비회원도 카드를 보고, 카드에 시각·정원·입장 기준·희망 직군이 있고 주최자 줄은 없다", async () => {
     renderList();
 
     const card = await screen.findByRole("link", { name: /면접 스터디/ });
@@ -121,7 +121,7 @@ describe("StudyListView", () => {
     expect(
       within(card).getByRole("img", { name: /정원 4명 중 1명/ }),
     ).toBeInTheDocument();
-    expect(within(card).getByText("주최 주최자 · 첫 주최")).toBeInTheDocument();
+    expect(within(card).queryByText(/첫 주최/)).not.toBeInTheDocument();
     // 내 직군 필터는 로그인한 회원에게만 보인다
     expect(
       screen.queryByRole("checkbox", { name: "내가 신청할 수 있는 스터디" }),

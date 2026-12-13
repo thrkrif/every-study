@@ -101,7 +101,7 @@ export default function DesignPreviewPage() {
           </p>
           <p className={styles.meta}>경기 · 카페 2층 창가 자리</p>
           <div className={styles.detailSeats}>
-            <SeatRow capacity={6} memberCount={4} mySeatIndex={3} />
+            <SeatRow capacity={6} memberCount={4} />
             <span className={`${styles.meta} num`}>신청 마감 오전 9:50</span>
           </div>
         </div>
