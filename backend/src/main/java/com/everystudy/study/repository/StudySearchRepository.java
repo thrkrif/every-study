@@ -60,6 +60,11 @@ public class StudySearchRepository {
                     .append(" OR EXISTS (SELECT 1 FROM study_target_job t WHERE t.study_id = s.id AND t.job_code = :myJob))");
             params.addValue("myJob", condition.eligibleJobCategory());
         }
+        if (condition.startRange() != null) {
+            sql.append(" AND s.start_at >= :startFrom AND s.start_at < :startBefore");
+            params.addValue("startFrom", utc(condition.startRange().from()))
+                    .addValue("startBefore", utc(condition.startRange().before()));
+        }
         if (!condition.includeClosed()) {
             sql.append(" AND s.start_at > :recruitingDeadline AND ").append(ACTIVE_MEMBERS).append(" < s.capacity");
             params.addValue("recruitingDeadline", utc(condition.recruitingDeadline()));

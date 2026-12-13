@@ -26,4 +26,12 @@ describe("SeatRow", () => {
     const fill = container.querySelector("[data-fill]") as HTMLElement;
     expect(fill.style.transform).toBe("scaleX(1)");
   });
+
+  it("compact 면 숫자·막대·남은 자리를 한 줄에 둔다", () => {
+    render(<SeatRow capacity={5} memberCount={2} compact />);
+    const row = screen.getByRole("img", { name: "정원 5명 중 2명 참여" });
+    expect(row).toHaveAttribute("data-compact");
+    expect(screen.getByText("2/5명")).toBeInTheDocument();
+    expect(screen.getByText("3자리 남음")).toBeInTheDocument();
+  });
 });

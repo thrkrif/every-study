@@ -17,7 +17,9 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -56,6 +58,7 @@ class StudyController {
 
     /**
      * 공개 목록. 기본은 모집 중인 스터디만이고, {@code includeClosed=true} 면 시작 전인 마감 스터디도 보여 준다.
+     * {@code date} 를 주면 그날(한국 시간) 시작하는 스터디만 보여 준다.
      * 이미 시작했거나 끝난 스터디는 보여 주지 않는다.
      */
     @GetMapping
@@ -66,12 +69,13 @@ class StudyController {
             @RequestParam(required = false) @JobCategoryCode String jobCode,
             @RequestParam(defaultValue = "false") boolean myJob,
             @RequestParam(defaultValue = "false") boolean includeClosed,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(defaultValue = "latest") @Pattern(regexp = "latest|deadline",
                     message = "latest 또는 deadline 이어야 합니다") String sort,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return queries.search(new StudyQueryService.SearchQuery(regionCode, topicCode, jobCode, myJob, includeClosed,
-                sort, cursor, size), viewerId(user));
+                date, sort, cursor, size), viewerId(user));
     }
 
     /** 상세. 비회원도 볼 수 있다. */

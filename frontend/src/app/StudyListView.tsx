@@ -7,6 +7,7 @@ import buttonStyles from "@/components/Button.module.css";
 import { Button } from "@/components/Button";
 import { CheckChips } from "@/components/CheckChips";
 import { ChoiceChips } from "@/components/ChoiceChips";
+import { DateStrip } from "@/components/DateStrip";
 import { StudyCard } from "@/components/StudyCard";
 import { districtsOf } from "@/lib/api/meta";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
 import { codeNames, regionChoices } from "@/lib/studyFormat";
+import { dateOptions } from "./studies/new/rules";
 import styles from "./StudyListView.module.css";
 
 const ALL = "";
@@ -23,10 +25,8 @@ const MY_REGION = "MY_REGION";
 const MY_JOB = "myJob";
 const HIDE_CLOSED = "hideClosed";
 
-const SORTS = [
-  { value: "latest", label: "최신순" },
-  { value: "deadline", label: "마감임박순" },
-] as const;
+/** 목록 순서는 시작이 빠른 순 하나로 둔다. 날짜 띠로 고르는 화면이라 정렬 칩을 두지 않는다 (DESIGN 6장) */
+const SORT: StudySort = "deadline";
 
 type ListViewProps = {
   /** 지금 시각. 테스트에서 바꿔 끼운다 */
@@ -50,9 +50,10 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
   const [topic, setTopic] = useState(ALL);
   const [job, setJob] = useState(ALL);
   const [toggles, setToggles] = useState<string[]>([]);
-  const [sort, setSort] = useState<StudySort>("latest");
   // 정렬 옆 "마감 가리기". 기본은 켜짐(모집 중만, PRD 4.3). 끄면 마감도 함께 본다
   const [hideClosed, setHideClosed] = useState(true);
+  // 날짜 띠. 빈 문자열이 전체다
+  const [date, setDate] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // "내 지역"은 회원의 활동 지역(시·도) 그대로다 (PRD 4.3)
@@ -65,10 +66,11 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
     // 내 직군 필터는 온보딩을 마친 회원만 쓸 수 있다 (API 4장)
     myJob: me !== undefined && toggles.includes(MY_JOB),
     includeClosed: !hideClosed,
-    sort,
+    date: date || undefined,
+    sort: SORT,
   };
   const activeCount =
-    [region, topic, job].filter(Boolean).length + (filters.myJob ? 1 : 0);
+    [region, topic, job, date].filter(Boolean).length + (filters.myJob ? 1 : 0);
 
   const studies = useInfiniteQuery({
     queryKey: ["studies", filters],
@@ -121,6 +123,7 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
     setTopic(ALL);
     setJob(ALL);
     setToggles([]);
+    setDate("");
   };
 
   const items = studies.data?.pages.flatMap((page) => page.items) ?? [];
@@ -210,13 +213,13 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
             스터디 목록
           </h2>
           <div className={styles.viewBar}>
-            <ChoiceChips
-              legend="정렬"
-              hideLegend
-              choices={SORTS}
-              value={sort}
-              onChange={(value) => setSort(value as StudySort)}
-            />
+            {meta.data && (
+              <DateStrip
+                options={dateOptions(now(), meta.data.study.openableDays)}
+                value={date}
+                onChange={setDate}
+              />
+            )}
             <CheckChips
               legend="보기"
               hideLegend

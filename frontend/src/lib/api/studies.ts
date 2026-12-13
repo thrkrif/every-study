@@ -77,6 +77,8 @@ export type StudyFilters = {
   jobCode?: string;
   myJob?: boolean;
   includeClosed?: boolean;
+  /** 이 날짜(KST, YYYY-MM-DD)에 시작하는 스터디만 */
+  date?: string;
   sort: StudySort;
 };
 
@@ -93,6 +95,7 @@ export function fetchStudies(
   if (filters.jobCode) params.set("jobCode", filters.jobCode);
   if (filters.myJob) params.set("myJob", "true");
   if (filters.includeClosed) params.set("includeClosed", "true");
+  if (filters.date) params.set("date", filters.date);
   params.set("sort", filters.sort);
   params.set("size", String(STUDY_PAGE_SIZE));
   if (cursor) params.set("cursor", cursor);

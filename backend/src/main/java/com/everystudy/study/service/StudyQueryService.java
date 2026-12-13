@@ -19,6 +19,7 @@ import com.everystudy.user.service.PublicUser;
 import com.everystudy.user.service.UserDirectory;
 import com.everystudy.user.service.UserErrorCode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,10 +60,11 @@ public class StudyQueryService {
      * @param jobCode       희망 직군에 이 대분류가 명시된 스터디만
      * @param myJob         내 직군이 신청할 수 있는 스터디만 (로그인 필요)
      * @param includeClosed 시작 전인 마감 스터디도 보여 준다
+     * @param date          이 날짜(한국 시간)에 시작하는 스터디만. {@code null} 이면 전체
      * @param sort          {@code latest}(최신순) 또는 {@code deadline}(마감임박순 = 시작이 빠른 순)
      */
     public record SearchQuery(String regionCode, String topicCode, String jobCode, boolean myJob,
-            boolean includeClosed, String sort, String cursor, int size) {
+            boolean includeClosed, LocalDate date, String sort, String cursor, int size) {
 
         Sort sortOrder() {
             return "deadline".equals(sort) ? Sort.DEADLINE : Sort.LATEST;
@@ -86,6 +88,7 @@ public class StudyQueryService {
                 query.includeClosed(),
                 now,
                 now.plusSeconds(properties.checkinOpensBeforeMinutes() * 60L),
+                startRangeOf(query.date()),
                 query.sortOrder(),
                 StudyCursor.decode(query.cursor(), query.sortOrder()),
                 query.size());
@@ -104,6 +107,16 @@ public class StudyQueryService {
             nextCursor = StudyCursor.encode(query.sortOrder(), last.id(), last.startAt());
         }
         return new StudyViews.Page(items, nextCursor);
+    }
+
+    /** 한국 시간 그날 0시부터 다음 날 0시 전까지 */
+    private static StudySearchCondition.StartRange startRangeOf(LocalDate date) {
+        if (date == null) {
+            return null;
+        }
+        return new StudySearchCondition.StartRange(
+                date.atStartOfDay(TimeProvider.KOREA).toInstant(),
+                date.plusDays(1).atStartOfDay(TimeProvider.KOREA).toInstant());
     }
 
     /**

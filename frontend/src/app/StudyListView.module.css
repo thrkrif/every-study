@@ -84,10 +84,6 @@
 }
 
 @media (min-width: 768px) {
-  .list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   /* 태블릿부터는 칩 묶음을 펼쳐 둘 자리가 있어 "필터" 버튼을 두지 않는다 */
   .filterToggle {
     display: none;
@@ -120,11 +116,25 @@
   }
 }
 
-/* 정렬과 마감 가리기를 한 줄에 둔다. 좁으면 다음 줄로 넘긴다 */
+/* 날짜 띠와 마감 가리기를 한 줄에 두고, 스크롤해도 헤더 아래에 붙여 둔다 */
 .viewBar {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-1));
+  padding: var(--space-2) var(--space-1);
+  background: var(--color-paper);
+}
+
+/* 날짜 띠가 남는 폭을 쓰고 넘치면 옆으로 넘긴다 */
+.viewBar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.viewBar > fieldset {
+  flex: none;
 }

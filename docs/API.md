@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.45"
+version: "0.46"
 based_on:
-  - docs/PRD.md@0.23
+  - docs/PRD.md@0.24
   - docs/ARCHITECTURE.md@0.24
   - docs/DATA-MODEL.md@0.36
 covers:
@@ -271,6 +271,7 @@ covers:
 | `jobCode` | 직군 **대분류**. 그 직군이 희망 직군에 명시된 스터디만(직군 무관 스터디는 빠진다) |
 | `myJob=true` | 내 직군이 신청할 수 있는 스터디만: 희망 직군이 없거나 내 대분류가 있음. 로그인 필요(아니면 `401`), 직군이 없으면 `403 ONBOARDING_REQUIRED` |
 | `includeClosed=true` | 시작 전인 마감 스터디(정원 참, 체크인 오픈 후)도 함께. 기본은 모집 중만 |
+| `date` | `YYYY-MM-DD`. 그날(한국 시간) 0시부터 다음 날 0시 전에 시작하는 스터디만. 생략하면 전체. 목록 위 날짜 띠가 쓴다 |
 | `sort` | `latest`(기본, 개설 순의 역순) 또는 `deadline`(마감임박순 = 시작이 빠른 순, 같으면 `id` 순) |
 | `cursor`, `size` | 커서는 직전 응답의 `nextCursor`. 다른 `sort`의 커서는 `400`. `size`는 1~50, 기본 20 |
 

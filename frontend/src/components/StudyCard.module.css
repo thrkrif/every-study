@@ -1,14 +1,19 @@
+/* 목록 행: 한 줄에 하나 (DESIGN 6장 목록). 휴대폰은 사진 | 본문, 아래에 인원 막대 */
 .card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "thumb main"
+    "thumb seats";
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-surface);
   color: inherit;
   text-decoration: none;
-  overflow: hidden;
 }
 
 .card:hover {
@@ -20,58 +25,75 @@
   outline-offset: 2px;
 }
 
-.top {
+.card > :first-child {
+  grid-area: thumb;
+}
+
+.main {
+  grid-area: main;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.criteria {
-  color: var(--color-ink-sub);
-  font-size: var(--text-label-size);
-  line-height: var(--text-label-line);
-  font-weight: var(--text-label-weight);
-  text-align: right;
+.seats {
+  grid-area: seats;
+  min-width: 0;
 }
 
-/* 카드에서 가장 크게 읽히는 것은 시각이다 (DESIGN 6장 목록 카드) */
+/* 행에서 가장 크게 읽히는 것은 시각이다 (DESIGN 6장 목록) */
 .when {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: 17px;
+  line-height: 24px;
   font-weight: 700;
 }
 
 .title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: var(--text-heading-size);
-  line-height: var(--text-heading-line);
-  font-weight: var(--text-heading-weight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  font-weight: 600;
 }
 
 .meta {
   color: var(--color-ink-sub);
-  font-size: var(--text-label-size);
-  line-height: var(--text-label-line);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  margin-top: 2px;
   padding: 0;
   list-style: none;
 }
 
 /* 조건 칩: 선택할 수 없는 정보라 윤곽선 없이 neutral-bg (DESIGN 5장) */
 .tag {
-  padding: 2px var(--space-2);
+  padding: 1px var(--space-2);
   border-radius: var(--radius-chip);
   background: var(--color-neutral-bg);
   color: var(--color-ink-sub);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+}
+
+/* 태블릿부터: 사진 | 본문 | 인원 막대 한 줄 */
+@media (min-width: 768px) {
+  .card {
+    grid-template-columns: auto minmax(0, 1fr) 240px;
+    grid-template-areas: "thumb main seats";
+    column-gap: var(--space-4);
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .when {
+    font-size: 18px;
+  }
 }
