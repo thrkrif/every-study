@@ -84,10 +84,6 @@
 }
 
 @media (min-width: 768px) {
-  .list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   /* 태블릿부터는 칩 묶음을 펼쳐 둘 자리가 있어 "필터" 버튼을 두지 않는다 */
   .filterToggle {
     display: none;

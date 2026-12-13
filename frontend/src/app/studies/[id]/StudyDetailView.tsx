@@ -107,7 +107,7 @@ export function StudyDetailView({
       <div className={styles.layout}>
         <article className={styles.body}>
           <header className={styles.top}>
-            <StudyCover variant="detail" priority />
+            <StudyCover topicCode={data.topicCode} variant="detail" priority />
             <div className={styles.chips}>
               <StatusChip phase={phase} />
               <span className={styles.sub}>

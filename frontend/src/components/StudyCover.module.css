@@ -1,24 +1,37 @@
-/* 사진은 낮은 띠로 둔다. 카드에서 가장 크게 읽히는 것은 여전히 시각이다 (DESIGN 2장 원칙 1). */
+/* 사진은 정보를 밀어내지 않게 작게 둔다. 가장 크게 읽히는 것은 시각이다 (DESIGN 2장 원칙 1) */
 .cover {
   position: relative;
   overflow: hidden;
   background: var(--color-neutral-bg);
 }
 
-.card {
-  /* 카드 안쪽 여백을 넘어 위·옆 테두리에 붙인다 */
-  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
-  aspect-ratio: 16 / 7;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
+/* 목록 행의 왼쪽 사진. 휴대폰 96, 태블릿부터 136 */
+.thumb {
+  flex: none;
+  width: 96px;
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
 }
 
 .detail {
-  aspect-ratio: 16 / 6;
+  aspect-ratio: 3 / 1;
+  max-height: 220px;
   border-radius: var(--radius-card);
 }
 
 .image {
   object-fit: cover;
-  /* 좌석(소파·의자)이 보이게 가운데 아래쪽을 남긴다 */
-  object-position: center 60%;
+}
+
+.overlay {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+}
+
+@media (min-width: 768px) {
+  .thumb {
+    width: 136px;
+    aspect-ratio: 4 / 3;
+  }
 }

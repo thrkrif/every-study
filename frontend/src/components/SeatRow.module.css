@@ -55,6 +55,34 @@
   color: var(--color-ink-sub);
 }
 
+/* 한 줄 모양: [1/4명] [막대] [3자리 남음]. 막대가 남는 폭을 채운다 */
+.row[data-compact] {
+  display: grid;
+  grid-template-columns: auto minmax(48px, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.row[data-compact] .labels {
+  display: contents;
+}
+
+.row[data-compact] .count {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.row[data-compact] .track {
+  grid-column: 2;
+  grid-row: 1;
+  height: 6px;
+}
+
+.row[data-compact] .left {
+  grid-column: 3;
+  grid-row: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fill {
     transition: none;
