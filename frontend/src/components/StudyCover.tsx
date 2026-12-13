@@ -17,7 +17,7 @@ export function StudyCover({
   return (
     <div className={`${styles.cover} ${styles[variant]}`}>
       <Image
-        src="/images/study-cover.jpg"
+        src="/images/cafe-interior.jpg"
         alt=""
         fill
         sizes={
