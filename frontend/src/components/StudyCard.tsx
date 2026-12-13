@@ -10,6 +10,7 @@ import {
 import { formatDuration } from "@/app/studies/new/rules";
 import { SeatRow } from "./SeatRow";
 import { StatusChip } from "./StatusChip";
+import { StudyCover } from "./StudyCover";
 import styles from "./StudyCard.module.css";
 
 type StudyCardProps = {
@@ -34,6 +35,7 @@ export function StudyCard({
   const jobs = study.targetJobCodes.map((code) => names.get(code) ?? code);
   return (
     <Link href={`/studies/${study.id}`} className={styles.card}>
+      <StudyCover variant="card" />
       <div className={styles.top}>
         <StatusChip phase={phaseOf(study, now)} />
         <span className={styles.criteria}>
