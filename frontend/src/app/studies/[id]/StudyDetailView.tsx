@@ -9,6 +9,7 @@ import { Button } from "@/components/Button";
 import { ReportForm } from "@/components/ReportForm";
 import { SeatRow } from "@/components/SeatRow";
 import { StatusChip } from "@/components/StatusChip";
+import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
 import { fetchStudy } from "@/lib/api/studies";
@@ -100,6 +101,7 @@ export function StudyDetailView({
       <div className={styles.layout}>
         <article className={styles.body}>
           <header className={styles.top}>
+            <StudyCover variant="detail" priority />
             <div className={styles.chips}>
               <StatusChip phase={phase} />
               <span className={styles.sub}>

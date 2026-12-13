@@ -8,6 +8,7 @@
   background: var(--color-surface);
   color: inherit;
   text-decoration: none;
+  overflow: hidden;
 }
 
 .card:hover {

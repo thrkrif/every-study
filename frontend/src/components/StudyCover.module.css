@@ -1,0 +1,24 @@
+/* 사진은 낮은 띠로 둔다. 카드에서 가장 크게 읽히는 것은 여전히 시각이다 (DESIGN 2장 원칙 1). */
+.cover {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-neutral-bg);
+}
+
+.card {
+  /* 카드 안쪽 여백을 넘어 위·옆 테두리에 붙인다 */
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+  aspect-ratio: 16 / 7;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.detail {
+  aspect-ratio: 16 / 6;
+  border-radius: var(--radius-card);
+}
+
+.image {
+  object-fit: cover;
+  /* 사람이 있는 가운데 아래쪽을 남긴다 */
+  object-position: center 60%;
+}
