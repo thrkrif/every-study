@@ -181,7 +181,7 @@ describe("StudyListView", () => {
     );
   });
 
-  it("정렬 옆 마감 가리기는 처음에 켜져 있고, 끄면 마감도 요청한다", async () => {
+  it("정렬 칩 없이 시작이 빠른 순으로 부르고, 마감 가리기는 처음에 켜져 있다가 끄면 마감도 요청한다", async () => {
     const user = userEvent.setup();
     renderList();
     await screen.findByRole("link", { name: /면접 스터디/ });
@@ -193,7 +193,11 @@ describe("StudyListView", () => {
       screen.queryByRole("checkbox", { name: "마감 포함" }),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("radio", { name: "마감임박순" }));
+    expect(
+      screen.queryByRole("radio", { name: "최신순" }),
+    ).not.toBeInTheDocument();
+    expect(listQueries.at(-1)!.get("sort")).toBe("deadline");
+
     await user.click(hideClosed);
 
     await waitFor(() => {

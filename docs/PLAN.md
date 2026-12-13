@@ -2,7 +2,7 @@
 status: draft
 version: "0.64"
 based_on:
-  - docs/PRD.md@0.23
+  - docs/PRD.md@0.24
   - docs/ARCHITECTURE.md@0.24
   - docs/DATA-MODEL.md@0.36
   - docs/API.md@0.46
