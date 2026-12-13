@@ -62,7 +62,7 @@ export function NotificationSettingsView() {
     },
     onError: (_error, _change, context) => {
       queryClient.setQueryData(QUERY_KEY, context?.previous);
-      setError("설정을 저장하지 못했어요. 이전 설정으로 되돌렸어요.");
+      setError("설정을 저장하지 못했어요.\n이전 설정으로 되돌렸어요.");
     },
     onSuccess: (saved) => queryClient.setQueryData(QUERY_KEY, saved),
   });

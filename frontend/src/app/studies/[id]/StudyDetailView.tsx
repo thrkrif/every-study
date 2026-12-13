@@ -37,7 +37,7 @@ type DetailViewProps = {
 
 /**
  * 스터디 상세 (PRD 4.3, DESIGN 6장 상세). 비회원도 본다.
- * 휴대폰은 한 열에 하단 고정 안내, PC 는 왼쪽 본문 + 오른쪽 따라다니는 카드(일시·좌석 줄·안내).
+ * 휴대폰은 한 열에 하단 고정 안내, PC 는 왼쪽 본문 + 오른쪽 따라다니는 카드(일시·인원 막대·안내).
  * 참여·대기·나가기는 `StudyActions` 가 맡는다 (PLAN T-024).
  */
 export function StudyDetailView({
@@ -75,12 +75,18 @@ export function StudyDetailView({
 
   if (studyId === undefined || isApiError(study.error, "NOT_FOUND")) {
     return (
-      <Message text="스터디를 찾을 수 없어요. 주소를 확인하거나 목록에서 다시 골라 주세요." />
+      <Message
+        text={
+          "스터디를 찾을 수 없어요.\n주소를 확인하거나 목록에서 다시 골라 주세요."
+        }
+      />
     );
   }
   if (study.isError) {
     return (
-      <Message text="스터디를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요." />
+      <Message
+        text={"스터디를 불러오지 못했어요.\n잠시 뒤 새로고침해 주세요."}
+      />
     );
   }
   if (!study.data) {

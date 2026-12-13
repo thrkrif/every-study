@@ -68,7 +68,7 @@ export function StudyActions({ study, now, names }: Props) {
   });
   const wait = useMutation({
     mutationFn: () => registerWaiting(study.id),
-    onSuccess: () => succeed("대기를 등록했어요. 자리가 나면 알려 드려요."),
+    onSuccess: () => succeed("대기를 등록했어요.\n자리가 나면 알려 드려요."),
     onError: fail,
   });
   const unwait = useMutation({

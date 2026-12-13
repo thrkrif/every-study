@@ -56,7 +56,9 @@ export function AppealForm({
           setFailure(null);
         }}
         error={problem}
-        hint="어떤 사정이 있었는지 적어 주세요. 주최자 의견을 거쳐 운영자가 결정해요."
+        hint={
+          "어떤 사정이 있었는지 적어 주세요.\n주최자 의견을 거쳐 운영자가 결정해요."
+        }
       />
       {failure && (
         <p role="alert" className={styles.failure}>

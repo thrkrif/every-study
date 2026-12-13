@@ -74,7 +74,9 @@ export function ManageStudyView({ id, searchPlaces, now }: Props) {
   }
   if (study.isError || session.status === "error") {
     return (
-      <Message text="스터디를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요." />
+      <Message
+        text={"스터디를 불러오지 못했어요.\n잠시 뒤 새로고침해 주세요."}
+      />
     );
   }
   if (!study.data || !meta.data) {
@@ -343,7 +345,7 @@ function ScheduleSection({
         </p>
         <p className={styles.sub}>{study.place.name}</p>
         <p className={styles.band} role="note">
-          참여자가 있거나 이미 시작해서 일정·장소는 바꿀 수 없어요. 일정을
+          참여자가 있거나 이미 시작해서 일정·장소는 바꿀 수 없어요.{"\n"}일정을
           바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.
         </p>
         <Link
@@ -498,7 +500,8 @@ function CapacitySection({
         }}
       />
       <p className={styles.sub}>
-        지금 참여자는 {study.memberCount}명이에요. 그보다 적게 줄일 수 없어요.
+        지금 참여자는 {study.memberCount}명이에요.{"\n"}그보다 적게 줄일 수
+        없어요.
       </p>
       <ResultLine saved={saved} />
       <Button

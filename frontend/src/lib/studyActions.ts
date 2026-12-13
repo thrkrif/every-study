@@ -76,7 +76,7 @@ export function actionOf(context: ActionContext): StudyAction {
       kind: "leave",
       host: true,
       text: started
-        ? "지금 진행 중이에요. 나가도 모임은 계속돼요."
+        ? "지금 진행 중이에요.\n나가도 모임은 계속돼요."
         : "내가 주최하는 스터디예요.",
     };
   }
@@ -92,7 +92,7 @@ export function actionOf(context: ActionContext): StudyAction {
     return applicationOpen
       ? {
           kind: "cancel-wait",
-          note: "대기 중이에요. 자리가 나면 알려 드려요.",
+          note: "대기 중이에요.\n자리가 나면 알려 드려요.",
         }
       : { kind: "none", text: "신청이 마감됐어요." };
   }
@@ -101,7 +101,7 @@ export function actionOf(context: ActionContext): StudyAction {
   const full = study.memberCount >= study.capacity;
   if (!applicationOpen) return { kind: "none", text: "신청이 마감됐어요." };
   if (full) {
-    return { kind: "wait", note: "정원이 찼어요. 자리가 나면 알려 드려요." };
+    return { kind: "wait", note: "정원이 찼어요.\n자리가 나면 알려 드려요." };
   }
   if (context.session === "error") {
     return { kind: "none", text: "로그인 상태를 확인하지 못했어요." };
@@ -127,9 +127,9 @@ export function actionErrorText(error: unknown): string {
   if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
   switch (error.code) {
     case "STUDY_FULL":
-      return "방금 정원이 찼어요. 대기하기로 자리가 나면 알려 드려요.";
+      return "방금 정원이 찼어요.\n대기하기를 누르면 자리가 날 때 알려 드려요.";
     case "STUDY_NOT_FULL":
-      return "자리가 생겼어요. 참여하기를 눌러 주세요.";
+      return "자리가 생겼어요.\n참여하기를 눌러 주세요.";
     case "STUDY_NOT_RECRUITING":
       return "신청이 마감됐어요.";
     case "ALREADY_JOINED":
@@ -151,9 +151,9 @@ export function actionErrorText(error: unknown): string {
     case "STUDY_CLOSED":
       return "끝났거나 열리지 않은 스터디예요.";
     case "LOCK_TIMEOUT":
-      return "요청이 몰렸어요. 한 번 더 눌러 주세요.";
+      return "요청이 몰렸어요.\n한 번 더 눌러 주세요.";
     case "NETWORK_ERROR":
-      return "연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.";
+      return "연결이 불안정해요.\n잠시 뒤 다시 시도해 주세요.";
     default:
       return "잠시 뒤 다시 시도해 주세요.";
   }
@@ -233,7 +233,7 @@ function hostLeaveText(outcome: HostOutcome, penaltyApplies: boolean) {
     };
   }
   const lines = [
-    "남은 참여자 중 한 명이 무작위로 새 주최자가 돼요. 일정과 장소는 그대로예요.",
+    "남은 참여자 중 한 명이 무작위로 새 주최자가 돼요.\n일정과 장소는 그대로예요.",
   ];
   if (penaltyApplies) {
     lines.push("시작 3시간 안이라 주최자 지표에 -1점이 기록돼요.");
@@ -252,11 +252,11 @@ export function leftNotice(result: {
 }): string {
   switch (result.outcome) {
     case "TRANSFERRED":
-      return "나갔어요. 새 주최자가 정해졌어요.";
+      return "나갔어요.\n새 주최자가 정해졌어요.";
     case "CANCELLED":
       return "스터디를 취소했어요.";
     case "LEFT_AFTER_START":
-      return "나갔어요. 모임은 그대로 진행돼요.";
+      return "나갔어요.\n모임은 그대로 진행돼요.";
     default:
       return "참여를 취소했어요.";
   }
@@ -270,7 +270,7 @@ export function manageErrorText(error: unknown, memberCount: number): string {
   if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
   switch (error.code) {
     case "SCHEDULE_LOCKED":
-      return "참여자가 있거나 이미 시작해서 일정·장소는 바꿀 수 없어요. 새 스터디를 만들어 주세요.";
+      return "참여자가 있거나 이미 시작해서 일정·장소는 바꿀 수 없어요.\n새 스터디를 만들어 주세요.";
     case "CAPACITY_BELOW_MEMBERS":
       return `지금 참여자가 ${memberCount}명이라 그보다 적게 줄일 수 없어요.`;
     case "STUDY_CLOSED":
@@ -282,9 +282,9 @@ export function manageErrorText(error: unknown, memberCount: number): string {
         ? error.fieldErrors.map((field) => field.message).join(" ")
         : "입력한 값을 확인해 주세요.";
     case "LOCK_TIMEOUT":
-      return "요청이 몰렸어요. 한 번 더 눌러 주세요.";
+      return "요청이 몰렸어요.\n한 번 더 눌러 주세요.";
     case "NETWORK_ERROR":
-      return "연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.";
+      return "연결이 불안정해요.\n잠시 뒤 다시 시도해 주세요.";
     default:
       return "잠시 뒤 다시 시도해 주세요.";
   }

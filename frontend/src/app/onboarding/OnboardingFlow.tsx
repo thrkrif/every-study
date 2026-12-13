@@ -24,7 +24,7 @@ import styles from "./OnboardingFlow.module.css";
 const NO_DETAIL = "";
 
 const SERVER_FIELD_MESSAGES: Record<OnboardingStep, string> = {
-  nickname: "이 닉네임은 쓸 수 없어요. 다시 확인해 주세요.",
+  nickname: "이 닉네임은 쓸 수 없어요.\n다시 확인해 주세요.",
   job: "직군을 다시 골라 주세요.",
   region: "지역을 다시 골라 주세요.",
 };
@@ -47,7 +47,7 @@ export function OnboardingFlow() {
     return (
       <main className={styles.page}>
         <p className={styles.notice} role="alert">
-          서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.
+          서버에 연결하지 못했어요.{"\n"}잠시 뒤 새로고침해 주세요.
         </p>
       </main>
     );
@@ -93,7 +93,7 @@ function OnboardingForm() {
     onError: (error) => {
       if (isApiError(error, "NICKNAME_TAKEN")) {
         setServerErrors({
-          nickname: "이미 쓰는 닉네임이에요. 다른 닉네임을 입력해 주세요.",
+          nickname: "이미 쓰는 닉네임이에요.\n다른 닉네임을 입력해 주세요.",
         });
         setStep("nickname");
         return;
@@ -191,8 +191,8 @@ function OnboardingForm() {
               어떤 직군을 준비하고 있나요?
             </h1>
             <p className={styles.help}>
-              스터디마다 신청할 수 있는 직군이 정해져 있어요. 나중에 바꿀 수
-              있어요.
+              스터디마다 신청할 수 있는 직군이 정해져 있어요.{"\n"}나중에 바꿀
+              수 있어요.
             </p>
             {meta.isPending && <p className={styles.help}>불러오는 중</p>}
             {meta.data && (
@@ -266,14 +266,14 @@ function OnboardingForm() {
 
         {meta.isError && step !== "nickname" && (
           <p className={styles.fieldError} role="alert">
-            목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
+            목록을 불러오지 못했어요.{"\n"}잠시 뒤 새로고침해 주세요.
           </p>
         )}
 
         <BottomBar
           note={
             saveFailed
-              ? "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+              ? "저장하지 못했어요.\n잠시 뒤 다시 시도해 주세요."
               : step !== "nickname"
                 ? blocker
                 : undefined
