@@ -12,6 +12,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -160,6 +161,21 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             jdbc.update("UPDATE study SET topic_code = 'LANGUAGE' WHERE id = ?", language);
 
             assertThat(ids(mvc.get().uri(STUDIES).param("topicCode", "LANGUAGE").exchange())).containsExactly(language);
+        }
+
+        @Test
+        @DisplayName("날짜는 한국 시간 그날 0시부터 다음 날 0시 전에 시작하는 스터디만 보여 준다")
+        void dateFilter() {
+            LocalDate day = LocalDate.ofInstant(now, TimeProvider.KOREA).plusDays(3);
+            Instant dayStart = day.atStartOfDay(TimeProvider.KOREA).toInstant();
+            long first = study("그날 0시", "SEOUL", dayStart, 4, List.of());
+            long last = study("그날 23시 50분", "SEOUL", dayStart.plus(Duration.ofMinutes(23 * 60 + 50)), 4, List.of());
+            study("다음 날 0시", "SEOUL", dayStart.plus(Duration.ofDays(1)), 4, List.of());
+            study("전날 23시 50분", "SEOUL", dayStart.minus(Duration.ofMinutes(10)), 4, List.of());
+
+            assertThat(ids(mvc.get().uri(STUDIES).param("date", day.toString()).param("sort", "deadline").exchange()))
+                    .containsExactly(first, last);
+            assertValidationFailed(mvc.get().uri(STUDIES).param("date", "2026-13-01").exchange(), "date");
         }
 
         @Test

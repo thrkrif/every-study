@@ -13,6 +13,7 @@ import java.util.Set;
  * @param includeClosed       {@code false} 면 모집 중만, {@code true} 면 시작 전인 마감 스터디도
  * @param now                 현재 시각. 이미 시작한 스터디는 늘 뺀다
  * @param recruitingDeadline  이 시각 뒤에 시작해야 아직 신청을 받는다 (= 현재 + 체크인 오픈 전 분)
+ * @param startRange          이 구간에 시작하는 스터디만 (날짜 필터). {@code null} 이면 전체
  */
 public record StudySearchCondition(
         Set<String> districtCodes,
@@ -22,11 +23,16 @@ public record StudySearchCondition(
         boolean includeClosed,
         Instant now,
         Instant recruitingDeadline,
+        StartRange startRange,
         Sort sort,
         Cursor cursor,
         int size) {
 
     public enum Sort { LATEST, DEADLINE }
+
+    /** 시작 시각 구간. {@code from} 이상, {@code before} 미만 */
+    public record StartRange(Instant from, Instant before) {
+    }
 
     /** 직전 페이지 마지막 항목. 최신순은 {@code id} 만, 마감임박순은 {@code startAt} 과 {@code id} 를 쓴다. */
     public record Cursor(long id, Instant startAt) {
