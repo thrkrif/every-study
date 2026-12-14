@@ -53,11 +53,10 @@ public class Appeal {
     @Column(name = "decided_at")
     private Instant decidedAt;
 
-    protected Appeal() {
-    }
+    protected Appeal() {}
 
-    public static Appeal open(long attendanceEventId, long studyId, long userId, String reason, Instant dueAt,
-            Instant now) {
+    public static Appeal open(
+            long attendanceEventId, long studyId, long userId, String reason, Instant dueAt, Instant now) {
         Appeal appeal = new Appeal();
         appeal.attendanceEventId = attendanceEventId;
         appeal.studyId = studyId;

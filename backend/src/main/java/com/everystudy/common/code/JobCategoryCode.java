@@ -27,7 +27,8 @@ public @interface JobCategoryCode {
     class Validator implements ConstraintValidator<JobCategoryCode, String> {
         @Override
         public boolean isValid(String value, ConstraintValidatorContext context) {
-            return value == null || JobCode.find(value).filter(JobCode::isCategory).isPresent();
+            return value == null
+                    || JobCode.find(value).filter(JobCode::isCategory).isPresent();
         }
     }
 }

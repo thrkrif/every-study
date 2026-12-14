@@ -20,8 +20,7 @@ import org.springframework.stereotype.Controller;
 class ChatSocketController {
 
     /** 본인 대상 이벤트({@code /user/queue/events}). */
-    record PersonalEvent(String type, String code) {
-    }
+    record PersonalEvent(String type, String code) {}
 
     private final ChatMessageService chat;
 
@@ -37,7 +36,8 @@ class ChatSocketController {
     @MessageExceptionHandler({InvalidInputException.class, BusinessException.class})
     @SendToUser(destinations = "/queue/events", broadcast = false)
     PersonalEvent rejected(RuntimeException e) {
-        String code = e instanceof BusinessException business ? business.errorCode().name() : "VALIDATION_FAILED";
+        String code =
+                e instanceof BusinessException business ? business.errorCode().name() : "VALIDATION_FAILED";
         return new PersonalEvent("SEND_REJECTED", code);
     }
 }

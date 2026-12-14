@@ -46,8 +46,14 @@ public class StudyUpdateService {
     private final StudyLockProperties lock;
     private final TimeProvider time;
 
-    StudyUpdateService(StudyRepository studies, StudyMemberRepository members, WaitingNotifier waitingNotifier,
-            StudyScheduleNotifier scheduleNotifier, StudyProperties properties, StudyLockProperties lock, TimeProvider time) {
+    StudyUpdateService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            WaitingNotifier waitingNotifier,
+            StudyScheduleNotifier scheduleNotifier,
+            StudyProperties properties,
+            StudyLockProperties lock,
+            TimeProvider time) {
         this.studies = studies;
         this.members = members;
         this.waitingNotifier = waitingNotifier;
@@ -74,7 +80,8 @@ public class StudyUpdateService {
 
         if (changes.touchesSchedule()) {
             long others = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE) - 1;
-            if (!StudyTimeline.isScheduleEditable(study.getStatus(), study.getStartAt(), Math.toIntExact(others), now)) {
+            if (!StudyTimeline.isScheduleEditable(
+                    study.getStatus(), study.getStartAt(), Math.toIntExact(others), now)) {
                 throw new BusinessException(StudyErrorCode.SCHEDULE_LOCKED);
             }
             Instant startAt = changes.startAt() != null ? changes.startAt() : study.getStartAt();
@@ -83,13 +90,19 @@ public class StudyUpdateService {
             if (!violations.isEmpty()) {
                 throw new InvalidInputException(violations);
             }
-            study.reschedule(startAt, durationMin, StudyCreationRules.sessionDate(startAt),
-                    changes.place() != null ? changes.place() : study.getPlace(), now);
+            study.reschedule(
+                    startAt,
+                    durationMin,
+                    StudyCreationRules.sessionDate(startAt),
+                    changes.place() != null ? changes.place() : study.getPlace(),
+                    now);
             scheduleNotifier.reschedule(study, userId);
         }
         if (changes.title() != null || changes.description() != null) {
-            study.editText(changes.title() != null ? changes.title() : study.getTitle(),
-                    changes.description() != null ? changes.description() : study.getDescription(), now);
+            study.editText(
+                    changes.title() != null ? changes.title() : study.getTitle(),
+                    changes.description() != null ? changes.description() : study.getDescription(),
+                    now);
         }
     }
 
@@ -107,8 +120,8 @@ public class StudyUpdateService {
     public void changeCapacity(long studyId, long userId, int capacity) {
         Study study = lockedHostStudy(studyId, userId);
         if (!StudyCreationRules.capacityInRange(capacity, properties)) {
-            throw new InvalidInputException(List.of(new FieldViolation("capacity",
-                    "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다")));
+            throw new InvalidInputException(List.of(new FieldViolation(
+                    "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다")));
         }
         long active = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE);
         if (capacity < active) {
@@ -127,7 +140,9 @@ public class StudyUpdateService {
         Study study = studies.findByIdForUpdate(studyId, lock.timeout())
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         boolean activeHost = study.getHostId().equals(userId)
-                && members.findByStudyIdAndUserId(studyId, userId).filter(StudyMember::isActive).isPresent();
+                && members.findByStudyIdAndUserId(studyId, userId)
+                        .filter(StudyMember::isActive)
+                        .isPresent();
         if (!activeHost) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }

@@ -52,12 +52,14 @@ public class StudySearchRepository {
             params.addValue("topic", condition.topicCode());
         }
         if (condition.targetJobCategory() != null) {
-            sql.append(" AND EXISTS (SELECT 1 FROM study_target_job t WHERE t.study_id = s.id AND t.job_code = :targetJob)");
+            sql.append(
+                    " AND EXISTS (SELECT 1 FROM study_target_job t WHERE t.study_id = s.id AND t.job_code = :targetJob)");
             params.addValue("targetJob", condition.targetJobCategory());
         }
         if (condition.eligibleJobCategory() != null) {
             sql.append(" AND (NOT EXISTS (SELECT 1 FROM study_target_job t WHERE t.study_id = s.id)")
-                    .append(" OR EXISTS (SELECT 1 FROM study_target_job t WHERE t.study_id = s.id AND t.job_code = :myJob))");
+                    .append(
+                            " OR EXISTS (SELECT 1 FROM study_target_job t WHERE t.study_id = s.id AND t.job_code = :myJob))");
             params.addValue("myJob", condition.eligibleJobCategory());
         }
         if (condition.startRange() != null) {
@@ -66,7 +68,9 @@ public class StudySearchRepository {
                     .addValue("startBefore", utc(condition.startRange().before()));
         }
         if (!condition.includeClosed()) {
-            sql.append(" AND s.start_at > :recruitingDeadline AND ").append(ACTIVE_MEMBERS).append(" < s.capacity");
+            sql.append(" AND s.start_at > :recruitingDeadline AND ")
+                    .append(ACTIVE_MEMBERS)
+                    .append(" < s.capacity");
             params.addValue("recruitingDeadline", utc(condition.recruitingDeadline()));
         }
 
@@ -95,14 +99,26 @@ public class StudySearchRepository {
             return rows;
         }
         Map<Long, List<String>> jobs = new HashMap<>();
-        jdbc.query("SELECT study_id, job_code FROM study_target_job WHERE study_id IN (:ids) ORDER BY job_code",
-                new MapSqlParameterSource("ids", rows.stream().map(StudySummaryRow::id).toList()),
+        jdbc.query(
+                "SELECT study_id, job_code FROM study_target_job WHERE study_id IN (:ids) ORDER BY job_code",
+                new MapSqlParameterSource(
+                        "ids", rows.stream().map(StudySummaryRow::id).toList()),
                 rs -> {
-                    jobs.computeIfAbsent(rs.getLong("study_id"), id -> new ArrayList<>()).add(rs.getString("job_code"));
+                    jobs.computeIfAbsent(rs.getLong("study_id"), id -> new ArrayList<>())
+                            .add(rs.getString("job_code"));
                 });
         return rows.stream()
-                .map(r -> new StudySummaryRow(r.id(), r.hostId(), r.title(), r.topicCode(), r.districtCode(),
-                        r.startAt(), r.durationMin(), r.capacity(), r.memberCount(), r.minAttendanceRate(),
+                .map(r -> new StudySummaryRow(
+                        r.id(),
+                        r.hostId(),
+                        r.title(),
+                        r.topicCode(),
+                        r.districtCode(),
+                        r.startAt(),
+                        r.durationMin(),
+                        r.capacity(),
+                        r.memberCount(),
+                        r.minAttendanceRate(),
                         jobs.getOrDefault(r.id(), List.of())))
                 .toList();
     }

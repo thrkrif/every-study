@@ -15,5 +15,4 @@ public record StudySummaryRow(
         int capacity,
         int memberCount,
         Integer minAttendanceRate,
-        List<String> targetJobCodes) {
-}
+        List<String> targetJobCodes) {}

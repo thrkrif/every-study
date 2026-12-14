@@ -30,7 +30,12 @@ public class AttendanceLedger {
     public record Verdict(long id, long studyId, long userId, String type, Instant occurredAt, boolean appealable) {
 
         static Verdict of(AttendanceEvent e) {
-            return new Verdict(e.getId(), e.getStudyId(), e.getUserId(), e.getType().name(), e.getOccurredAt(),
+            return new Verdict(
+                    e.getId(),
+                    e.getStudyId(),
+                    e.getUserId(),
+                    e.getType().name(),
+                    e.getOccurredAt(),
                     APPEALABLE.contains(e.getType()));
         }
     }

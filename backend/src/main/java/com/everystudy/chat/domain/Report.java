@@ -57,11 +57,15 @@ public class Report {
     @Column(name = "handled_at")
     private Instant handledAt;
 
-    protected Report() {
-    }
+    protected Report() {}
 
-    public static Report open(long reporterId, ReportTargetType targetType, long targetId, ReportReason reason,
-            String detail, Instant now) {
+    public static Report open(
+            long reporterId,
+            ReportTargetType targetType,
+            long targetId,
+            ReportReason reason,
+            String detail,
+            Instant now) {
         Report report = new Report();
         report.reporterId = reporterId;
         report.targetType = targetType;

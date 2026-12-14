@@ -20,27 +20,26 @@ import java.util.List;
  */
 final class StudyCreationRules {
 
-    private StudyCreationRules() {
-    }
+    private StudyCreationRules() {}
 
     static List<FieldViolation> check(CreateStudyCommand command, Instant now, StudyProperties properties) {
         List<FieldViolation> violations = checkSchedule(command.startAt(), command.durationMin(), now, properties);
 
         if (!capacityInRange(command.capacity(), properties)) {
-            violations.add(new FieldViolation("capacity",
-                    "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다"));
+            violations.add(new FieldViolation(
+                    "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다"));
         }
         Integer rate = command.entryCriteria().minAttendanceRate();
         if (rate != null && !properties.minAttendanceRateOptions().contains(rate)) {
-            violations.add(new FieldViolation("minAttendanceRate",
-                    "최소 출석률은 " + properties.minAttendanceRateOptions() + " 중 하나여야 합니다"));
+            violations.add(new FieldViolation(
+                    "minAttendanceRate", "최소 출석률은 " + properties.minAttendanceRateOptions() + " 중 하나여야 합니다"));
         }
         return violations;
     }
 
     /** 일정(시작 시각·진행 시간) 규칙만 검사한다. 개설과 일정 수정이 같은 규칙을 쓴다. */
-    static List<FieldViolation> checkSchedule(Instant startAt, int durationMin, Instant now,
-            StudyProperties properties) {
+    static List<FieldViolation> checkSchedule(
+            Instant startAt, int durationMin, Instant now, StudyProperties properties) {
         List<FieldViolation> violations = new ArrayList<>();
         checkStart(startAt, now, properties, violations);
         checkDuration(startAt, durationMin, properties, violations);
@@ -57,12 +56,11 @@ final class StudyCreationRules {
         return LocalDate.ofInstant(startAt, TimeProvider.KOREA);
     }
 
-    private static void checkStart(Instant startAt, Instant now, StudyProperties properties,
-            List<FieldViolation> violations) {
+    private static void checkStart(
+            Instant startAt, Instant now, StudyProperties properties, List<FieldViolation> violations) {
         ZonedDateTime start = startAt.atZone(TimeProvider.KOREA);
         if (start.getSecond() != 0 || start.getNano() != 0 || start.getMinute() % properties.startMinuteUnit() != 0) {
-            violations.add(new FieldViolation("startAt",
-                    "시작 시각은 " + properties.startMinuteUnit() + "분 단위여야 합니다"));
+            violations.add(new FieldViolation("startAt", "시작 시각은 " + properties.startMinuteUnit() + "분 단위여야 합니다"));
         }
         if (!startAt.isAfter(now)) {
             violations.add(new FieldViolation("startAt", "시작 시각은 현재 이후여야 합니다"));
@@ -70,20 +68,23 @@ final class StudyCreationRules {
         }
         LocalDate lastOpenableDay = LocalDate.ofInstant(now, TimeProvider.KOREA).plusDays(properties.openableDays());
         if (sessionDate(startAt).isAfter(lastOpenableDay)) {
-            violations.add(new FieldViolation("startAt",
-                    "오늘부터 " + properties.openableDays() + "일 뒤까지만 만들 수 있습니다"));
+            violations.add(new FieldViolation("startAt", "오늘부터 " + properties.openableDays() + "일 뒤까지만 만들 수 있습니다"));
         }
     }
 
-    private static void checkDuration(Instant startAt, int durationMin, StudyProperties properties,
-            List<FieldViolation> violations) {
+    private static void checkDuration(
+            Instant startAt, int durationMin, StudyProperties properties, List<FieldViolation> violations) {
         if (durationMin < properties.durationMinMinutes() || durationMin % properties.durationMinuteUnit() != 0) {
-            violations.add(new FieldViolation("durationMin",
-                    "진행 시간은 " + properties.durationMinMinutes() + "분 이상, "
-                            + properties.durationMinuteUnit() + "분 단위여야 합니다"));
+            violations.add(new FieldViolation(
+                    "durationMin",
+                    "진행 시간은 " + properties.durationMinMinutes() + "분 이상, " + properties.durationMinuteUnit()
+                            + "분 단위여야 합니다"));
             return;
         }
-        Instant nextMidnight = sessionDate(startAt).plusDays(1).atStartOfDay(TimeProvider.KOREA).toInstant();
+        Instant nextMidnight = sessionDate(startAt)
+                .plusDays(1)
+                .atStartOfDay(TimeProvider.KOREA)
+                .toInstant();
         if (startAt.plusSeconds(durationMin * 60L).isAfter(nextMidnight)) {
             violations.add(new FieldViolation("durationMin", "시작한 날 안에 끝나야 합니다"));
         }

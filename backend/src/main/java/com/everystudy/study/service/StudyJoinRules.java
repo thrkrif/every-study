@@ -15,8 +15,7 @@ import java.util.Set;
  */
 final class StudyJoinRules {
 
-    private StudyJoinRules() {
-    }
+    private StudyJoinRules() {}
 
     /**
      * 검사에 쓰는 사실. 모두 {@code study} 행 락을 잡은 뒤에 읽은 값이다 (ADR-0004 결정 2).
@@ -26,10 +25,17 @@ final class StudyJoinRules {
      * @param myJobCategory   신청자 직군의 대분류 코드
      * @param alreadyMember   신청자가 이미 {@code ACTIVE} 참여자다
      */
-    record JoinFacts(StudyStatus status, Instant startAt, int capacity, int memberCount, Instant restrictedUntil,
-            AttendanceStanding standing, Study.EntryCriteria entryCriteria, Set<String> targetJobCodes,
-            String myJobCategory, boolean alreadyMember) {
-    }
+    record JoinFacts(
+            StudyStatus status,
+            Instant startAt,
+            int capacity,
+            int memberCount,
+            Instant restrictedUntil,
+            AttendanceStanding standing,
+            Study.EntryCriteria entryCriteria,
+            Set<String> targetJobCodes,
+            String myJobCategory,
+            boolean alreadyMember) {}
 
     /** @throws BusinessException 처음 어긋난 조건의 오류. {@code USER_RESTRICTED} 는 {@code until} 을 함께 담는다 */
     static void check(JoinFacts facts, Instant now, StudyProperties properties) {
@@ -40,7 +46,11 @@ final class StudyJoinRules {
         if (facts.memberCount() >= facts.capacity()) {
             throw new BusinessException(StudyErrorCode.STUDY_FULL);
         }
-        checkApplicant(facts.restrictedUntil(), facts.standing(), facts.entryCriteria(), facts.targetJobCodes(),
+        checkApplicant(
+                facts.restrictedUntil(),
+                facts.standing(),
+                facts.entryCriteria(),
+                facts.targetJobCodes(),
                 facts.myJobCategory());
         if (facts.alreadyMember()) {
             throw new BusinessException(StudyErrorCode.ALREADY_JOINED);
@@ -52,8 +62,12 @@ final class StudyJoinRules {
      *
      * @throws BusinessException 처음 어긋난 조건의 오류. {@code USER_RESTRICTED} 는 {@code until} 을 함께 담는다
      */
-    static void checkApplicant(Instant restrictedUntil, AttendanceStanding standing, Study.EntryCriteria criteria,
-            Set<String> targetJobCodes, String myJobCategory) {
+    static void checkApplicant(
+            Instant restrictedUntil,
+            AttendanceStanding standing,
+            Study.EntryCriteria criteria,
+            Set<String> targetJobCodes,
+            String myJobCategory) {
         if (restrictedUntil != null) {
             throw new BusinessException(StudyErrorCode.USER_RESTRICTED, null, Map.of("until", restrictedUntil));
         }

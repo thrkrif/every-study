@@ -51,8 +51,7 @@ public class User {
     @Column(name = "withdrawn_at")
     private Instant withdrawnAt;
 
-    protected User() {
-    }
+    protected User() {}
 
     private User(String email, Instant createdAt) {
         this.email = email;

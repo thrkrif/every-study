@@ -17,8 +17,16 @@ import java.util.Set;
  * @param expiresAt   이 시각이 지나면 보내지 않는다 (ARCHITECTURE 4.6). {@code scheduledAt} 이후여야 한다
  * @param channels    보낼 채널. 수신 설정은 발송 시점에 확인한다 (ADR-0005)
  */
-public record NotificationRequest(long userId, NotificationType type, Long studyId, String title, String body,
-        String dedupeKey, Instant scheduledAt, Instant expiresAt, Set<NotificationChannel> channels) {
+public record NotificationRequest(
+        long userId,
+        NotificationType type,
+        Long studyId,
+        String title,
+        String body,
+        String dedupeKey,
+        Instant scheduledAt,
+        Instant expiresAt,
+        Set<NotificationChannel> channels) {
 
     public static final int TITLE_MAX = 100;
     public static final int BODY_MAX = 300;
@@ -42,9 +50,24 @@ public record NotificationRequest(long userId, NotificationType type, Long study
     }
 
     /** 모든 채널로 보내는 요청. */
-    public static NotificationRequest allChannels(long userId, NotificationType type, Long studyId, String title,
-            String body, String dedupeKey, Instant scheduledAt, Instant expiresAt) {
-        return new NotificationRequest(userId, type, studyId, title, body, dedupeKey, scheduledAt, expiresAt,
+    public static NotificationRequest allChannels(
+            long userId,
+            NotificationType type,
+            Long studyId,
+            String title,
+            String body,
+            String dedupeKey,
+            Instant scheduledAt,
+            Instant expiresAt) {
+        return new NotificationRequest(
+                userId,
+                type,
+                studyId,
+                title,
+                body,
+                dedupeKey,
+                scheduledAt,
+                expiresAt,
                 Set.of(NotificationChannel.values()));
     }
 

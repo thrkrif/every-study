@@ -78,6 +78,7 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
 
     /** 로그인한 브라우저가 들고 있는 쿠키. */
     private Cookie access;
+
     private Cookie refresh;
     private Cookie csrf;
 
@@ -117,7 +118,8 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("만료된 액세스 토큰은 401 UNAUTHENTICATED 다")
         void expiredTokenIs401() throws Exception {
-            Cookie expired = new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
+            Cookie expired =
+                    new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
 
             assertUnauthenticated(mvc.get().uri(PROBE).cookie(expired).exchange());
         }
@@ -125,7 +127,8 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("다른 키로 서명한 토큰은 401 이다")
         void forgedTokenIs401() throws Exception {
-            Cookie forged = new Cookie("access_token",
+            Cookie forged = new Cookie(
+                    "access_token",
                     jwt("another-signing-key-0123456789abcdefgh", Instant.now().plusSeconds(600)));
 
             assertUnauthenticated(mvc.get().uri(PROBE).cookie(forged).exchange());
@@ -134,7 +137,8 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("Authorization 헤더의 토큰은 받지 않는다")
         void authorizationHeaderIsIgnored() {
-            assertUnauthenticated(mvc.get().uri(PROBE)
+            assertUnauthenticated(mvc.get()
+                    .uri(PROBE)
                     .header("Authorization", "Bearer " + access.getValue())
                     .exchange());
         }
@@ -142,7 +146,8 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("API 문서는 로그인 없이, 만료된 쿠키가 있어도 열린다")
         void apiDocsStayOpen() throws Exception {
-            Cookie expired = new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
+            Cookie expired =
+                    new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
 
             assertThat(mvc.get().uri("/v3/api-docs")).hasStatusOk();
             assertThat(mvc.get().uri("/v3/api-docs").cookie(expired)).hasStatusOk();
@@ -170,9 +175,11 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
                 assertThat(cookie.getSameSite()).isEqualTo("Lax");
             });
             assertThat(newAccess.getPath()).isEqualTo("/");
-            assertThat(newAccess.getMaxAge()).isEqualTo((int) Duration.ofMinutes(15).toSeconds());
+            assertThat(newAccess.getMaxAge())
+                    .isEqualTo((int) Duration.ofMinutes(15).toSeconds());
             assertThat(newRefresh.getPath()).isEqualTo("/api/v1/auth");
-            assertThat(newRefresh.getMaxAge()).isEqualTo((int) Duration.ofDays(14).toSeconds());
+            assertThat(newRefresh.getMaxAge())
+                    .isEqualTo((int) Duration.ofDays(14).toSeconds());
 
             // 계열 하나에 쓴 토큰 1장과 새 토큰 1장.
             assertThat(count("refresh_token")).isEqualTo(2);
@@ -181,10 +188,12 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
                     .isEqualTo(1);
             // 새 토큰의 수명은 회전한 시각부터 다시 14일이다.
             Instant expiresAt = jdbc.queryForObject(
-                    "SELECT expires_at FROM refresh_token WHERE used_at IS NULL", LocalDateTime.class)
+                            "SELECT expires_at FROM refresh_token WHERE used_at IS NULL", LocalDateTime.class)
                     .toInstant(ZoneOffset.UTC);
-            assertThat(expiresAt).isBetween(
-                    before.plus(Duration.ofDays(14)).minusSeconds(5), Instant.now().plus(Duration.ofDays(14)));
+            assertThat(expiresAt)
+                    .isBetween(
+                            before.plus(Duration.ofDays(14)).minusSeconds(5),
+                            Instant.now().plus(Duration.ofDays(14)));
 
             assertThat(mvc.get().uri(PROBE).cookie(newAccess)).hasStatusOk();
             assertThat(refresh(newRefresh)).hasStatus(204);
@@ -193,7 +202,8 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("액세스 토큰이 만료된 상태에서도 갱신된다")
         void worksWithExpiredAccessToken() throws Exception {
-            Cookie expired = new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
+            Cookie expired =
+                    new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
 
             assertThat(mvc.post().uri(REFRESH).cookie(expired, refresh, csrf).header("X-XSRF-TOKEN", csrf.getValue()))
                     .hasStatus(204);
@@ -239,8 +249,11 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("리프레시 쿠키가 없거나 모르는 값이면 401 이다")
         void missingOrUnknownTokenIs401() {
-            assertUnauthenticated(mvc.post().uri(REFRESH)
-                    .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange());
+            assertUnauthenticated(mvc.post()
+                    .uri(REFRESH)
+                    .cookie(csrf)
+                    .header("X-XSRF-TOKEN", csrf.getValue())
+                    .exchange());
             assertUnauthenticated(refresh(new Cookie("refresh_token", "unknown-token-value")));
         }
 
@@ -261,7 +274,9 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
             Cookie newAccess = refresh(refresh).getResponse().getCookie("access_token");
 
             assertThat(mvc.get().uri(PROBE).cookie(newAccess))
-                    .bodyJson().extractingPath("$.role").isEqualTo("ADMIN");
+                    .bodyJson()
+                    .extractingPath("$.role")
+                    .isEqualTo("ADMIN");
         }
     }
 
@@ -308,7 +323,8 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("액세스 토큰이 만료됐어도 로그아웃된다")
         void worksWithExpiredAccessToken() throws Exception {
-            Cookie expired = new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
+            Cookie expired =
+                    new Cookie("access_token", jwt(signingKey, Instant.now().minusSeconds(1)));
 
             assertThat(logout(expired, refresh)).hasStatus(204);
             assertThat(count("refresh_token WHERE revoked_at IS NULL")).isZero();
@@ -342,8 +358,14 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @DisplayName("CSRF 쿠키가 없는 요청이면 응답에 쿠키를 내려주고, 이미 있으면 다시 내려주지 않는다")
         void cookieIsIssuedWhenMissing() {
             // 로그인하지 않은 첫 방문(401 응답)에서도 받는다.
-            assertThat(mvc.get().uri(PROBE).exchange().getResponse().getCookie("XSRF-TOKEN")).isNotNull();
-            assertThat(mvc.get().uri(PROBE).cookie(access, csrf).exchange().getResponse().getCookie("XSRF-TOKEN"))
+            assertThat(mvc.get().uri(PROBE).exchange().getResponse().getCookie("XSRF-TOKEN"))
+                    .isNotNull();
+            assertThat(mvc.get()
+                            .uri(PROBE)
+                            .cookie(access, csrf)
+                            .exchange()
+                            .getResponse()
+                            .getCookie("XSRF-TOKEN"))
                     .isNull();
         }
 
@@ -378,15 +400,21 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("헤더가 쿠키와 다르면 403 CSRF_INVALID 다")
         void mismatchedHeaderIs403() {
-            assertCsrfInvalid(mvc.post().uri(PROBE).cookie(access, csrf)
-                    .header("X-XSRF-TOKEN", "another-value").exchange());
+            assertCsrfInvalid(mvc.post()
+                    .uri(PROBE)
+                    .cookie(access, csrf)
+                    .header("X-XSRF-TOKEN", "another-value")
+                    .exchange());
         }
 
         @Test
         @DisplayName("쿠키 없이 헤더만 보내면 403 CSRF_INVALID 다")
         void headerWithoutCookieIs403() {
-            assertCsrfInvalid(mvc.post().uri(PROBE).cookie(access)
-                    .header("X-XSRF-TOKEN", csrf.getValue()).exchange());
+            assertCsrfInvalid(mvc.post()
+                    .uri(PROBE)
+                    .cookie(access)
+                    .header("X-XSRF-TOKEN", csrf.getValue())
+                    .exchange());
         }
 
         @Test
@@ -395,7 +423,8 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
             assertCsrfInvalid(mvc.post().uri(REFRESH).cookie(refresh, csrf).exchange());
             assertCsrfInvalid(mvc.post().uri(LOGOUT).cookie(refresh, csrf).exchange());
 
-            assertThat(count("refresh_token WHERE used_at IS NULL AND revoked_at IS NULL")).isEqualTo(1);
+            assertThat(count("refresh_token WHERE used_at IS NULL AND revoked_at IS NULL"))
+                    .isEqualTo(1);
         }
 
         @Test
@@ -407,13 +436,16 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("로그인하면 이전 CSRF 토큰은 버려진다 (지워지거나 새 값으로 바뀐다)")
         void loginDiscardsPreviousCsrfToken() {
-            MvcTestResult start = mvc.get().uri("/oauth2/authorization/kakao").cookie(csrf).exchange();
-            MockHttpServletResponse login = mvc.get().uri("/login/oauth2/code/kakao")
+            MvcTestResult start =
+                    mvc.get().uri("/oauth2/authorization/kakao").cookie(csrf).exchange();
+            MockHttpServletResponse login = mvc.get()
+                    .uri("/login/oauth2/code/kakao")
                     .param("code", "fake-authorization-code")
                     .param("state", FakeSocialProvider.stateOf(start))
                     .session((MockHttpSession) start.getRequest().getSession(false))
                     .cookie(csrf)
-                    .exchange().getResponse();
+                    .exchange()
+                    .getResponse();
 
             List<Cookie> csrfCookies = List.of(login.getCookies()).stream()
                     .filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
@@ -430,53 +462,68 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("프론트 오리진의 요청은 통과하고, 쿠키를 포함한 응답을 그 오리진에만 허용한다")
         void frontendOriginIsAllowed() {
-            MvcTestResult result = mvc.post().uri(PROBE)
+            MvcTestResult result = mvc.post()
+                    .uri(PROBE)
                     .header("Origin", FRONTEND)
-                    .cookie(access, csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                    .cookie(access, csrf)
+                    .header("X-XSRF-TOKEN", csrf.getValue())
                     .exchange();
 
             assertThat(result).hasStatusOk();
-            assertThat(result.getResponse().getHeader("Access-Control-Allow-Origin")).isEqualTo(FRONTEND);
-            assertThat(result.getResponse().getHeader("Access-Control-Allow-Credentials")).isEqualTo("true");
+            assertThat(result.getResponse().getHeader("Access-Control-Allow-Origin"))
+                    .isEqualTo(FRONTEND);
+            assertThat(result.getResponse().getHeader("Access-Control-Allow-Credentials"))
+                    .isEqualTo("true");
         }
 
         @Test
         @DisplayName("허용하지 않은 오리진의 요청은 쿠키와 CSRF 토큰이 맞아도 403 이고 처리되지 않는다")
         void otherOriginIsRejected() {
-            MvcTestResult result = mvc.post().uri(REFRESH)
+            MvcTestResult result = mvc.post()
+                    .uri(REFRESH)
                     .header("Origin", "https://evil.example.com")
-                    .cookie(refresh, csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                    .cookie(refresh, csrf)
+                    .header("X-XSRF-TOKEN", csrf.getValue())
                     .exchange();
 
             assertThat(result).hasStatus(403);
-            assertThat(result.getResponse().getHeader("Access-Control-Allow-Origin")).isNull();
+            assertThat(result.getResponse().getHeader("Access-Control-Allow-Origin"))
+                    .isNull();
             assertThat(count("refresh_token WHERE used_at IS NOT NULL")).isZero();
         }
 
         @Test
         @DisplayName("조회(GET)도 허용하지 않은 오리진이면 403 이다")
         void otherOriginIsRejectedForGet() {
-            assertThat(mvc.get().uri(PROBE).header("Origin", "https://evil.example.com").cookie(access))
+            assertThat(mvc.get()
+                            .uri(PROBE)
+                            .header("Origin", "https://evil.example.com")
+                            .cookie(access))
                     .hasStatus(403);
         }
 
         @Test
         @DisplayName("사전 요청(preflight)은 프론트 오리진에만, CSRF 헤더를 허용한다고 답한다")
         void preflight() {
-            MvcTestResult allowed = mvc.options().uri(PROBE)
+            MvcTestResult allowed = mvc.options()
+                    .uri(PROBE)
                     .header("Origin", FRONTEND)
                     .header("Access-Control-Request-Method", "POST")
                     .header("Access-Control-Request-Headers", "x-xsrf-token, content-type")
                     .exchange();
-            MvcTestResult denied = mvc.options().uri(PROBE)
+            MvcTestResult denied = mvc.options()
+                    .uri(PROBE)
                     .header("Origin", "https://evil.example.com")
                     .header("Access-Control-Request-Method", "POST")
                     .exchange();
 
             assertThat(allowed).hasStatusOk();
-            assertThat(allowed.getResponse().getHeader("Access-Control-Allow-Origin")).isEqualTo(FRONTEND);
-            assertThat(allowed.getResponse().getHeader("Access-Control-Allow-Credentials")).isEqualTo("true");
-            assertThat(allowed.getResponse().getHeader("Access-Control-Allow-Headers")).containsIgnoringCase("x-xsrf-token");
+            assertThat(allowed.getResponse().getHeader("Access-Control-Allow-Origin"))
+                    .isEqualTo(FRONTEND);
+            assertThat(allowed.getResponse().getHeader("Access-Control-Allow-Credentials"))
+                    .isEqualTo("true");
+            assertThat(allowed.getResponse().getHeader("Access-Control-Allow-Headers"))
+                    .containsIgnoringCase("x-xsrf-token");
             assertThat(denied).hasStatus(403);
         }
     }
@@ -487,8 +534,10 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
     }
 
     private MvcTestResult refresh(Cookie refreshToken) {
-        return mvc.post().uri(REFRESH)
-                .cookie(refreshToken, csrf).header("X-XSRF-TOKEN", csrf.getValue())
+        return mvc.post()
+                .uri(REFRESH)
+                .cookie(refreshToken, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
                 .exchange();
     }
 
@@ -496,7 +545,11 @@ class AuthTokenIntegrationTest extends IntegrationTestSupport {
         Cookie[] all = new Cookie[cookies.length + 1];
         System.arraycopy(cookies, 0, all, 0, cookies.length);
         all[cookies.length] = csrf;
-        return mvc.post().uri(LOGOUT).cookie(all).header("X-XSRF-TOKEN", csrf.getValue()).exchange();
+        return mvc.post()
+                .uri(LOGOUT)
+                .cookie(all)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private static void assertUnauthenticated(MvcTestResult result) {

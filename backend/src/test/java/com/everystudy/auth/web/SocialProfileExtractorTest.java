@@ -16,8 +16,10 @@ class SocialProfileExtractorTest {
     @DisplayName("카카오는 id 와 확인된 이메일을 뽑는다")
     void extractsKakaoIdAndVerifiedEmail() {
         Map<String, Object> attributes = Map.of(
-                "id", 1234567890L,
-                "kakao_account", Map.of("email", EMAIL, "is_email_valid", true, "is_email_verified", true));
+                "id",
+                1234567890L,
+                "kakao_account",
+                Map.of("email", EMAIL, "is_email_valid", true, "is_email_verified", true));
 
         SocialProfile profile = SocialProfileExtractor.extract("kakao", attributes);
 
@@ -29,21 +31,25 @@ class SocialProfileExtractorTest {
     @Test
     @DisplayName("카카오에서 이메일 제공에 동의하지 않으면 이메일은 없다")
     void kakaoWithoutEmailConsentHasNoEmail() {
-        assertThat(SocialProfileExtractor.extract("kakao", Map.of("id", 1L)).verifiedEmail()).isNull();
+        assertThat(SocialProfileExtractor.extract("kakao", Map.of("id", 1L)).verifiedEmail())
+                .isNull();
         assertThat(SocialProfileExtractor.extract("kakao", Map.of("id", 1L, "kakao_account", Map.of()))
-                .verifiedEmail()).isNull();
+                        .verifiedEmail())
+                .isNull();
     }
 
     @Test
     @DisplayName("카카오 이메일이 유효하지 않거나 인증되지 않았으면 저장하지 않는다")
     void kakaoUnverifiedEmailIsDropped() {
-        Map<String, Object> invalid = Map.of("id", 1L,
-                "kakao_account", Map.of("email", EMAIL, "is_email_valid", false, "is_email_verified", true));
-        Map<String, Object> unverified = Map.of("id", 1L,
-                "kakao_account", Map.of("email", EMAIL, "is_email_valid", true, "is_email_verified", false));
+        Map<String, Object> invalid = Map.of(
+                "id", 1L, "kakao_account", Map.of("email", EMAIL, "is_email_valid", false, "is_email_verified", true));
+        Map<String, Object> unverified = Map.of(
+                "id", 1L, "kakao_account", Map.of("email", EMAIL, "is_email_valid", true, "is_email_verified", false));
 
-        assertThat(SocialProfileExtractor.extract("kakao", invalid).verifiedEmail()).isNull();
-        assertThat(SocialProfileExtractor.extract("kakao", unverified).verifiedEmail()).isNull();
+        assertThat(SocialProfileExtractor.extract("kakao", invalid).verifiedEmail())
+                .isNull();
+        assertThat(SocialProfileExtractor.extract("kakao", unverified).verifiedEmail())
+                .isNull();
     }
 
     @Test
@@ -60,9 +66,12 @@ class SocialProfileExtractorTest {
     @DisplayName("구글 이메일이 인증되지 않았으면 저장하지 않는다")
     void googleUnverifiedEmailIsDropped() {
         assertThat(SocialProfileExtractor.extract(
-                "google", Map.of("sub", "g-100", "email", EMAIL, "email_verified", false)).verifiedEmail()).isNull();
-        assertThat(SocialProfileExtractor.extract(
-                "google", Map.of("sub", "g-100", "email", EMAIL)).verifiedEmail()).isNull();
+                                "google", Map.of("sub", "g-100", "email", EMAIL, "email_verified", false))
+                        .verifiedEmail())
+                .isNull();
+        assertThat(SocialProfileExtractor.extract("google", Map.of("sub", "g-100", "email", EMAIL))
+                        .verifiedEmail())
+                .isNull();
     }
 
     @Test

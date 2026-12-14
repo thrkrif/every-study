@@ -39,7 +39,8 @@ class ModuleBoundaryRulesTest {
 
         assertThat(violations).hasSize(2);
         assertThat(violations).anySatisfy(v -> assertThat(v).contains("ChatReader", "study.domain.Study"));
-        assertThat(violations).anySatisfy(v -> assertThat(v).contains("ChatReader", "study.repository.StudyRepository"));
+        assertThat(violations)
+                .anySatisfy(v -> assertThat(v).contains("ChatReader", "study.repository.StudyRepository"));
     }
 
     @Test

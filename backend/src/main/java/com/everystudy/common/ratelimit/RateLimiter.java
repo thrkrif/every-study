@@ -17,8 +17,7 @@ public class RateLimiter {
     /** 맵이 이 크기를 넘으면 지난 창의 항목을 지운다. */
     private static final int SWEEP_ABOVE = 10_000;
 
-    private record Window(long number, int count) {
-    }
+    private record Window(long number, int count) {}
 
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
     private final TimeProvider time;
@@ -41,7 +40,9 @@ public class RateLimiter {
         if (windows.size() > SWEEP_ABOVE) {
             windows.values().removeIf(w -> w.number() < number);
         }
-        Window current = windows.merge(bucket + ":" + key, new Window(number, 1),
+        Window current = windows.merge(
+                bucket + ":" + key,
+                new Window(number, 1),
                 (old, fresh) -> old.number() == number ? new Window(number, old.count() + 1) : fresh);
         if (current.count() > limit) {
             long retryAfter = Math.max(1, (((number + 1) * windowMillis) - nowMillis + 999) / 1000);

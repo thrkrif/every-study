@@ -40,8 +40,14 @@ public class StudyQueryService {
     private final StudyProperties properties;
     private final TimeProvider time;
 
-    StudyQueryService(StudyRepository studies, StudyMemberRepository members, StudyWaitingRepository waiting,
-            StudySearchRepository search, UserDirectory users, PersonMetrics metrics, StudyProperties properties,
+    StudyQueryService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            StudyWaitingRepository waiting,
+            StudySearchRepository search,
+            UserDirectory users,
+            PersonMetrics metrics,
+            StudyProperties properties,
             TimeProvider time) {
         this.studies = studies;
         this.members = members;
@@ -63,8 +69,16 @@ public class StudyQueryService {
      * @param date          이 날짜(한국 시간)에 시작하는 스터디만. {@code null} 이면 전체
      * @param sort          {@code latest}(최신순) 또는 {@code deadline}(마감임박순 = 시작이 빠른 순)
      */
-    public record SearchQuery(String regionCode, String topicCode, String jobCode, boolean myJob,
-            boolean includeClosed, LocalDate date, String sort, String cursor, int size) {
+    public record SearchQuery(
+            String regionCode,
+            String topicCode,
+            String jobCode,
+            boolean myJob,
+            boolean includeClosed,
+            LocalDate date,
+            String sort,
+            String cursor,
+            int size) {
 
         Sort sortOrder() {
             return "deadline".equals(sort) ? Sort.DEADLINE : Sort.LATEST;
@@ -100,7 +114,8 @@ public class StudyQueryService {
         List<Long> hostIds = page.stream().map(StudySummaryRow::hostId).toList();
         Map<Long, PublicUser> hosts = users.findPublic(hostIds);
         Map<Long, StudyViews.HostStats> hostStats = metrics.hostStatsOf(hostIds);
-        List<StudyViews.Summary> items = page.stream().map(row -> summary(row, hosts, hostStats, now)).toList();
+        List<StudyViews.Summary> items =
+                page.stream().map(row -> summary(row, hosts, hostStats, now)).toList();
         String nextCursor = null;
         if (hasNext) {
             StudySummaryRow last = page.getLast();
@@ -138,7 +153,9 @@ public class StudyQueryService {
                 && now.isBefore(StudyTimeline.checkinOpensAt(study.getStartAt(), properties));
         StudyViews.MyState myState = myState(study, active, viewerId, waitingValid);
         boolean isHost = myState == StudyViews.MyState.HOST;
-        int others = (int) active.stream().filter(member -> !member.getUserId().equals(study.getHostId())).count();
+        int others = (int) active.stream()
+                .filter(member -> !member.getUserId().equals(study.getHostId()))
+                .count();
 
         return new StudyViews.Detail(
                 study.getId(),
@@ -151,8 +168,8 @@ public class StudyQueryService {
                 study.getDurationMin(),
                 study.getSessionDate(),
                 study.getStatus().name(),
-                StudyTimeline.isRecruiting(study.getStatus(), study.getStartAt(), active.size(), study.getCapacity(),
-                        now, properties),
+                StudyTimeline.isRecruiting(
+                        study.getStatus(), study.getStartAt(), active.size(), study.getCapacity(), now, properties),
                 study.getCapacity(),
                 active.size(),
                 study.getTargetJobCodes().stream().sorted().toList(),
@@ -195,12 +212,19 @@ public class StudyQueryService {
                 .orElseThrow(() -> new BusinessException(UserErrorCode.ONBOARDING_REQUIRED));
     }
 
-    private StudyViews.Summary summary(StudySummaryRow row, Map<Long, PublicUser> hosts,
-            Map<Long, StudyViews.HostStats> hostStats, Instant now) {
-        return new StudyViews.Summary(row.id(), row.title(), row.topicCode(), row.districtCode(), row.startAt(),
-                row.durationMin(), row.capacity(), row.memberCount(),
-                StudyTimeline.isRecruiting(StudyStatus.ACTIVE, row.startAt(),
-                        row.memberCount(), row.capacity(), now, properties),
+    private StudyViews.Summary summary(
+            StudySummaryRow row, Map<Long, PublicUser> hosts, Map<Long, StudyViews.HostStats> hostStats, Instant now) {
+        return new StudyViews.Summary(
+                row.id(),
+                row.title(),
+                row.topicCode(),
+                row.districtCode(),
+                row.startAt(),
+                row.durationMin(),
+                row.capacity(),
+                row.memberCount(),
+                StudyTimeline.isRecruiting(
+                        StudyStatus.ACTIVE, row.startAt(), row.memberCount(), row.capacity(), now, properties),
                 row.targetJobCodes(),
                 new Study.EntryCriteria(row.minAttendanceRate()),
                 host(row.hostId(), hosts, hostStats));
@@ -213,19 +237,19 @@ public class StudyQueryService {
         return users.findPublic(ids);
     }
 
-    private static StudyViews.Host host(long hostId, Map<Long, PublicUser> people,
-            Map<Long, StudyViews.HostStats> hostStats) {
+    private static StudyViews.Host host(
+            long hostId, Map<Long, PublicUser> people, Map<Long, StudyViews.HostStats> hostStats) {
         PublicUser host = people.get(hostId);
         return new StudyViews.Host(hostId, host == null ? null : host.nickname(), hostStats.get(hostId));
     }
 
-    private static List<StudyViews.Member> memberViews(List<StudyMember> active, Map<Long, PublicUser> people,
-            Map<Long, StudyViews.Trust> trusts) {
+    private static List<StudyViews.Member> memberViews(
+            List<StudyMember> active, Map<Long, PublicUser> people, Map<Long, StudyViews.Trust> trusts) {
         return active.stream()
                 .map(member -> {
                     PublicUser user = people.get(member.getUserId());
-                    return new StudyViews.Member(member.getUserId(), user == null ? null : user.nickname(),
-                            trusts.get(member.getUserId()));
+                    return new StudyViews.Member(
+                            member.getUserId(), user == null ? null : user.nickname(), trusts.get(member.getUserId()));
                 })
                 .toList();
     }

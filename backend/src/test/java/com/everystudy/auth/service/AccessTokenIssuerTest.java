@@ -49,7 +49,8 @@ class AccessTokenIssuerTest {
         SignedJWT jwt = SignedJWT.parse(issuer.issue(42L, "USER"));
 
         assertThat(jwt.getHeader().getAlgorithm()).isEqualTo(JWSAlgorithm.HS256);
-        assertThat(jwt.verify(new MACVerifier(KEY.getBytes(StandardCharsets.UTF_8)))).isTrue();
+        assertThat(jwt.verify(new MACVerifier(KEY.getBytes(StandardCharsets.UTF_8))))
+                .isTrue();
         assertThat(jwt.verify(new MACVerifier("another-signing-key-0123456789abcdef".getBytes(StandardCharsets.UTF_8))))
                 .isFalse();
     }

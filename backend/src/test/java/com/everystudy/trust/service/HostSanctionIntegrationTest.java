@@ -61,7 +61,8 @@ class HostSanctionIntegrationTest extends IntegrationTestSupport {
         assertThat(notifications("SANCTION_APPLIED")).isEqualTo(1);
         assertThat(audit("SANCTION_GRANT")).isEqualTo(1);
         assertThat(sanctionService.hostRestrictedUntil(hostId, NOW)).contains(NOW.plus(Duration.ofDays(7)));
-        assertThat(sanctionService.hostRestrictedUntil(hostId, NOW.plus(Duration.ofDays(7)))).isEmpty();
+        assertThat(sanctionService.hostRestrictedUntil(hostId, NOW.plus(Duration.ofDays(7))))
+                .isEmpty();
         // 개설 제한은 참여 신청을 막지 않는다
         assertThat(sanctionService.joinRestrictedUntil(hostId, NOW)).isEmpty();
     }
@@ -106,12 +107,17 @@ class HostSanctionIntegrationTest extends IntegrationTestSupport {
             // 의도한 롤백
         }
         assertThat(sanctionRows()).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_penalty_event", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_penalty_event", Integer.class))
+                .isEqualTo(2);
     }
 
     private void oldPenalty(Instant at) {
-        jdbc.update("INSERT INTO host_penalty_event (host_id, study_id, points, reason, occurred_at) "
-                + "VALUES (?, ?, 1, 'ABSENT', ?)", hostId, study(), java.sql.Timestamp.from(at));
+        jdbc.update(
+                "INSERT INTO host_penalty_event (host_id, study_id, points, reason, occurred_at) "
+                        + "VALUES (?, ?, 1, 'ABSENT', ?)",
+                hostId,
+                study(),
+                java.sql.Timestamp.from(at));
     }
 
     private void penalize(Instant at) {

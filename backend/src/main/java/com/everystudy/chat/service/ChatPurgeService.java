@@ -33,8 +33,14 @@ public class ChatPurgeService {
     private final TimeProvider time;
     private final TransactionTemplate tx;
 
-    ChatPurgeService(ChatRoomRepository rooms, ChatMessageRepository messages, ChatNoticeRepository notices,
-            ChatReadRepository reads, SchedulerProperties scheduler, TimeProvider time, TransactionTemplate tx) {
+    ChatPurgeService(
+            ChatRoomRepository rooms,
+            ChatMessageRepository messages,
+            ChatNoticeRepository notices,
+            ChatReadRepository reads,
+            SchedulerProperties scheduler,
+            TimeProvider time,
+            TransactionTemplate tx) {
         this.rooms = rooms;
         this.messages = messages;
         this.notices = notices;

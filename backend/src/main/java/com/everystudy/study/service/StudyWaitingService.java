@@ -29,8 +29,15 @@ public class StudyWaitingService {
     private final StudyLockProperties lock;
     private final TimeProvider time;
 
-    StudyWaitingService(StudyRepository studies, StudyMemberRepository members, StudyWaitingRepository waiting,
-            UserAccountService accounts, ApplicantEligibility eligibility, StudyProperties properties, StudyLockProperties lock, TimeProvider time) {
+    StudyWaitingService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            StudyWaitingRepository waiting,
+            UserAccountService accounts,
+            ApplicantEligibility eligibility,
+            StudyProperties properties,
+            StudyLockProperties lock,
+            TimeProvider time) {
         this.studies = studies;
         this.members = members;
         this.waiting = waiting;
@@ -65,7 +72,9 @@ public class StudyWaitingService {
                 || !now.isBefore(StudyTimeline.checkinOpensAt(study.getStartAt(), properties))) {
             throw new BusinessException(StudyErrorCode.STUDY_NOT_RECRUITING);
         }
-        if (members.findByStudyIdAndUserId(studyId, userId).filter(member -> member.isActive()).isPresent()) {
+        if (members.findByStudyIdAndUserId(studyId, userId)
+                .filter(member -> member.isActive())
+                .isPresent()) {
             throw new BusinessException(StudyErrorCode.ALREADY_JOINED);
         }
         if (members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE) < study.getCapacity()) {

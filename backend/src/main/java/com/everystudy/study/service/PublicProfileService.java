@@ -32,19 +32,29 @@ public class PublicProfileService {
      * @param jobCode      탈퇴한 회원이면 {@code null}
      * @param districtCode 탈퇴한 회원이면 {@code null}
      */
-    public record View(long id, String nickname, String jobCode, String districtCode, Instant joinedAt,
-            StudyViews.Trust attendance, StudyViews.HostStats hostStats) {
-    }
+    public record View(
+            long id,
+            String nickname,
+            String jobCode,
+            String districtCode,
+            Instant joinedAt,
+            StudyViews.Trust attendance,
+            StudyViews.HostStats hostStats) {}
 
     /**
      * @throws BusinessException 없는 회원이거나 온보딩을 마치지 않은 회원이면 {@code NOT_FOUND}
      */
     @Transactional(readOnly = true)
     public View find(long userId) {
-        PublicProfile profile = users.findProfile(userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
-        return new View(profile.userId(), profile.nickname(), profile.jobCode(), profile.districtCode(),
-                profile.joinedAt(), metrics.trustOf(List.of(userId)).get(userId),
+        PublicProfile profile =
+                users.findProfile(userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        return new View(
+                profile.userId(),
+                profile.nickname(),
+                profile.jobCode(),
+                profile.districtCode(),
+                profile.joinedAt(),
+                metrics.trustOf(List.of(userId)).get(userId),
                 metrics.hostStatsOf(List.of(userId)).get(userId));
     }
 }

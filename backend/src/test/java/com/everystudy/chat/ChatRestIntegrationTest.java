@@ -61,7 +61,12 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
         onboard(memberId, "참여자");
         onboard(otherId, "다른참여자");
         onboard(outsiderId, "외부인");
-        csrf = mvc.get().uri("/api/v1/me").cookie(member).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(member)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
         studyId = study();
         member(studyId, hostId, "ACTIVE");
         member(studyId, memberId, "ACTIVE");
@@ -74,11 +79,14 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
         long a = message(hostId, "TEXT", "첫째");
         message(hostId, "TEXT", "둘째");
 
-        assertThat(get("/api/v1/studies/" + studyId + "/chat", member)).hasStatusOk().bodyJson().satisfies(json -> {
-            assertThat(json).extractingPath("$.status").isEqualTo("OPEN");
-            assertThat(json).extractingPath("$.notice").isNull();
-            assertThat(json).extractingPath("$.unreadCount").isEqualTo(2);
-        });
+        assertThat(get("/api/v1/studies/" + studyId + "/chat", member))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    assertThat(json).extractingPath("$.status").isEqualTo("OPEN");
+                    assertThat(json).extractingPath("$.notice").isNull();
+                    assertThat(json).extractingPath("$.unreadCount").isEqualTo(2);
+                });
         assertThat(a).isPositive();
     }
 
@@ -110,12 +118,19 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
         assertCode(send("PUT", url, host, "{\"content\":\"   \"}"), 400, "VALIDATION_FAILED");
         assertCode(send("PUT", url, host, "{\"content\":\"" + "가".repeat(501) + "\"}"), 400, "VALIDATION_FAILED");
 
-        assertThat(send("PUT", url, host, "{\"content\":\"  첫 공지  \"}")).hasStatusOk().bodyJson()
-                .extractingPath("$.content").isEqualTo("첫 공지");
+        assertThat(send("PUT", url, host, "{\"content\":\"  첫 공지  \"}"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.content")
+                .isEqualTo("첫 공지");
         assertThat(send("PUT", url, host, "{\"content\":\"고친 공지\"}")).hasStatusOk();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_notice", Integer.class)).isEqualTo(1);
-        assertThat(get("/api/v1/studies/" + studyId + "/chat", member)).hasStatusOk().bodyJson()
-                .extractingPath("$.notice.content").isEqualTo("고친 공지");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_notice", Integer.class))
+                .isEqualTo(1);
+        assertThat(get("/api/v1/studies/" + studyId + "/chat", member))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.notice.content")
+                .isEqualTo("고친 공지");
 
         // 주최자가 시작 후 나가면 host_id 는 남지만 참여자가 아니다 (PLAN X-13)
         jdbc.update("UPDATE study_member SET status = 'LEFT' WHERE study_id = ? AND user_id = ?", studyId, hostId);
@@ -137,7 +152,8 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
         send("PUT", "/api/v1/blocks/" + otherId, member, null);
         assertThat(unread(chat, member)).isEqualTo(2);
 
-        assertThat(send("PUT", chat + "/read", member, "{\"lastReadMessageId\":" + first + "}")).hasStatus(204);
+        assertThat(send("PUT", chat + "/read", member, "{\"lastReadMessageId\":" + first + "}"))
+                .hasStatus(204);
         assertThat(unread(chat, member)).isEqualTo(1);
 
         send("PUT", chat + "/read", member, "{\"lastReadMessageId\":1}");
@@ -146,8 +162,9 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
         // 마지막 메시지 번호보다 큰 값은 마지막으로 맞춘다
         send("PUT", chat + "/read", member, "{\"lastReadMessageId\":999999}");
         assertThat(unread(chat, member)).isZero();
-        assertThat(jdbc.queryForObject("SELECT last_read_message_id FROM chat_read_state WHERE user_id = ?",
-                Long.class, memberId)).isEqualTo(deleted);
+        assertThat(jdbc.queryForObject(
+                        "SELECT last_read_message_id FROM chat_read_state WHERE user_id = ?", Long.class, memberId))
+                .isEqualTo(deleted);
         assertCode(send("PUT", chat + "/read", member, "{\"lastReadMessageId\":-1}"), 400, "VALIDATION_FAILED");
     }
 
@@ -173,19 +190,25 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
             assertThat(json).extractingPath("$.items[1].content").isNull();
             assertThat(json).extractingPath("$.nextCursor").isEqualTo(String.valueOf(d));
         });
-        assertThat(get(url + "?size=3&before=" + d, member)).hasStatusOk().bodyJson().satisfies(json -> {
-            assertThat(json).extractingPath("$.items.length()").isEqualTo(3);
-            assertThat(json).extractingPath("$.items[0].kind").isEqualTo("SYSTEM");
-            assertThat(json).extractingPath("$.items[0].senderId").isNull();
-            assertThat(json).extractingPath("$.items[1].id").isEqualTo((int) b);
-            assertThat(json).extractingPath("$.items[1].hidden").isEqualTo(true);
-            assertThat(json).extractingPath("$.items[1].content").isNull();
-            assertThat(json).extractingPath("$.items[2].content").isEqualTo("A");
-            assertThat(json).extractingPath("$.nextCursor").isNull();
-        });
+        assertThat(get(url + "?size=3&before=" + d, member))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    assertThat(json).extractingPath("$.items.length()").isEqualTo(3);
+                    assertThat(json).extractingPath("$.items[0].kind").isEqualTo("SYSTEM");
+                    assertThat(json).extractingPath("$.items[0].senderId").isNull();
+                    assertThat(json).extractingPath("$.items[1].id").isEqualTo((int) b);
+                    assertThat(json).extractingPath("$.items[1].hidden").isEqualTo(true);
+                    assertThat(json).extractingPath("$.items[1].content").isNull();
+                    assertThat(json).extractingPath("$.items[2].content").isEqualTo("A");
+                    assertThat(json).extractingPath("$.nextCursor").isNull();
+                });
         // 차단하지 않은 사람에게는 같은 메시지가 그대로 보인다
-        assertThat(get(url + "?before=" + c, host)).hasStatusOk().bodyJson().satisfies(json ->
-                assertThat(json).extractingPath("$.items[0].content").isEqualTo("B(차단됨)"));
+        assertThat(get(url + "?before=" + c, host))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json ->
+                        assertThat(json).extractingPath("$.items[0].content").isEqualTo("B(차단됨)"));
         assertThat(a).isPositive();
         assertCode(get(url + "?size=0", member), 400, "VALIDATION_FAILED");
         assertCode(get(url + "?before=0", member), 400, "VALIDATION_FAILED");
@@ -198,7 +221,11 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
         jdbc.update("UPDATE chat_room SET status = 'CLOSED', closed_at = ? WHERE id = ?", utc(now), roomId);
         String chat = "/api/v1/studies/" + studyId + "/chat";
 
-        assertThat(get(chat, member)).hasStatusOk().bodyJson().extractingPath("$.status").isEqualTo("CLOSED");
+        assertThat(get(chat, member))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.status")
+                .isEqualTo("CLOSED");
         assertCode(get(chat + "/messages", member), 409, "CHAT_CLOSED");
         assertCode(send("PUT", chat + "/notice", host, "{\"content\":\"공지\"}"), 409, "CHAT_CLOSED");
         assertCode(send("PUT", chat + "/read", member, "{\"lastReadMessageId\":1}"), 409, "CHAT_CLOSED");
@@ -216,15 +243,15 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
 
         assertThat(send("DELETE", url, member, null)).hasStatus(204);
         assertThat(send("DELETE", url, member, null)).hasStatus(204);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM block", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM block", Integer.class))
+                .isZero();
 
         assertCode(send("PUT", "/api/v1/blocks/" + memberId, member, null), 400, "VALIDATION_FAILED");
         assertCode(send("PUT", "/api/v1/blocks/999999", member, null), 404, "NOT_FOUND");
     }
 
     private long unread(String chat, Cookie user) {
-        return ((Number) com.jayway.jsonpath.JsonPath.read(
-                bodyOf(get(chat, user)), "$.unreadCount")).longValue();
+        return ((Number) com.jayway.jsonpath.JsonPath.read(bodyOf(get(chat, user)), "$.unreadCount")).longValue();
     }
 
     private static String bodyOf(MvcTestResult result) {
@@ -265,24 +292,31 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private long study() {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, 6, NULL, 'ACTIVE', ?, ?)
-                """, hostId, utc(now.plus(Duration.ofDays(1))),
-                now.plus(Duration.ofDays(1)).atZone(TimeProvider.KOREA).toLocalDate(), utc(now), utc(now));
+                """,
+                hostId,
+                utc(now.plus(Duration.ofDays(1))),
+                now.plus(Duration.ofDays(1)).atZone(TimeProvider.KOREA).toLocalDate(),
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         jdbc.update("INSERT INTO chat_room (study_id, status, created_at) VALUES (?, 'OPEN', ?)", id, utc(now));
         roomId = jdbc.queryForObject("SELECT MAX(id) FROM chat_room", Long.class);
@@ -290,13 +324,22 @@ class ChatRestIntegrationTest extends IntegrationTestSupport {
     }
 
     private void member(long studyId, long userId, String status) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, ?, ?)", studyId,
-                userId, status, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, ?, ?)",
+                studyId,
+                userId,
+                status,
+                utc(now));
     }
 
     private long message(Long senderId, String kind, String content) {
-        jdbc.update("INSERT INTO chat_message (room_id, sender_id, kind, content, created_at) VALUES (?, ?, ?, ?, ?)",
-                roomId, senderId, kind, content, utc(now));
+        jdbc.update(
+                "INSERT INTO chat_message (room_id, sender_id, kind, content, created_at) VALUES (?, ?, ?, ?, ?)",
+                roomId,
+                senderId,
+                kind,
+                content,
+                utc(now));
         return jdbc.queryForObject("SELECT MAX(id) FROM chat_message", Long.class);
     }
 }

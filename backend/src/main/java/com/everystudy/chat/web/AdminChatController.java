@@ -19,8 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 class AdminChatController {
 
     /** 삭제 사유. 필수다. */
-    record DeleteRequest(@NotBlank @Size(max = 200) String note) {
-    }
+    record DeleteRequest(@NotBlank @Size(max = 200) String note) {}
 
     private final ChatModerationService moderation;
 
@@ -29,8 +28,8 @@ class AdminChatController {
     }
 
     @DeleteMapping("/{id}")
-    ResponseEntity<Void> delete(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
-            @Valid @RequestBody DeleteRequest request) {
+    ResponseEntity<Void> delete(
+            @AuthenticationPrincipal LoginUser user, @PathVariable long id, @Valid @RequestBody DeleteRequest request) {
         moderation.delete(user.userId(), id, request.note().strip());
         return ResponseEntity.noContent().build();
     }

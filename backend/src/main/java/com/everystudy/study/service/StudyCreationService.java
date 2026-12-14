@@ -30,8 +30,14 @@ public class StudyCreationService {
     private final TimeProvider time;
     private final ApplicationEventPublisher events;
 
-    StudyCreationService(StudyRepository studies, StudyMemberRepository members, UserAccountService users,
-            SanctionService sanctions, StudyProperties properties, TimeProvider time, ApplicationEventPublisher events) {
+    StudyCreationService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            UserAccountService users,
+            SanctionService sanctions,
+            StudyProperties properties,
+            TimeProvider time,
+            ApplicationEventPublisher events) {
         this.studies = studies;
         this.members = members;
         this.users = users;
@@ -62,10 +68,20 @@ public class StudyCreationService {
             throw new InvalidInputException(violations);
         }
 
-        Study study = studies.save(Study.open(hostId, command.title(), command.description(), command.topicCode(),
-                command.districtCode(), command.targetJobCodes(), command.place(), command.startAt(),
-                command.durationMin(), StudyCreationRules.sessionDate(command.startAt()), command.capacity(),
-                command.entryCriteria(), now));
+        Study study = studies.save(Study.open(
+                hostId,
+                command.title(),
+                command.description(),
+                command.topicCode(),
+                command.districtCode(),
+                command.targetJobCodes(),
+                command.place(),
+                command.startAt(),
+                command.durationMin(),
+                StudyCreationRules.sessionDate(command.startAt()),
+                command.capacity(),
+                command.entryCriteria(),
+                now));
         members.save(StudyMember.join(study.getId(), hostId, now));
         events.publishEvent(new StudyCreated(study.getId(), hostId));
         return study.getId();

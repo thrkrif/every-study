@@ -8,8 +8,7 @@ import java.time.Instant;
  */
 final class StudyTimeline {
 
-    private StudyTimeline() {
-    }
+    private StudyTimeline() {}
 
     /** 체크인 오픈. 신청과 대기도 이때 닫힌다. */
     static Instant checkinOpensAt(Instant startAt, StudyProperties properties) {
@@ -21,7 +20,12 @@ final class StudyTimeline {
     }
 
     /** 모집 중 = 진행 중이고, 체크인 오픈 전이고, 정원에 여유가 있다. 체크인 오픈 순간부터는 마감이다. */
-    static boolean isRecruiting(StudyStatus status, Instant startAt, int memberCount, int capacity, Instant now,
+    static boolean isRecruiting(
+            StudyStatus status,
+            Instant startAt,
+            int memberCount,
+            int capacity,
+            Instant now,
             StudyProperties properties) {
         return status == StudyStatus.ACTIVE
                 && now.isBefore(checkinOpensAt(startAt, properties))

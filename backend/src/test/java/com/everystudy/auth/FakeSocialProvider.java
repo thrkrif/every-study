@@ -47,45 +47,58 @@ public class FakeSocialProvider {
         return request -> new DefaultOAuth2User(
                 AuthorityUtils.createAuthorityList("OAUTH2_USER"),
                 NEXT_USER_INFO.get(),
-                request.getClientRegistration().getProviderDetails().getUserInfoEndpoint()
+                request.getClientRegistration()
+                        .getProviderDetails()
+                        .getUserInfoEndpoint()
                         .getUserNameAttributeName());
     }
 
     /** 인가 요청부터 콜백까지 한 번의 로그인을 수행하고 콜백 응답(토큰 쿠키 포함)을 돌려준다. */
-    public static MockHttpServletResponse login(MockMvcTester mvc, String registrationId, Map<String, Object> userInfo) {
-        MvcTestResult start = mvc.get().uri("/oauth2/authorization/" + registrationId).exchange();
-        return callback(mvc, registrationId, (MockHttpSession) start.getRequest().getSession(false),
-                stateOf(start), userInfo);
+    public static MockHttpServletResponse login(
+            MockMvcTester mvc, String registrationId, Map<String, Object> userInfo) {
+        MvcTestResult start =
+                mvc.get().uri("/oauth2/authorization/" + registrationId).exchange();
+        return callback(
+                mvc, registrationId, (MockHttpSession) start.getRequest().getSession(false), stateOf(start), userInfo);
     }
 
     /** 공급자가 돌려보낸 콜백 한 건. */
-    public static MockHttpServletResponse callback(MockMvcTester mvc, String registrationId, MockHttpSession session,
-            String state, Map<String, Object> userInfo) {
+    public static MockHttpServletResponse callback(
+            MockMvcTester mvc,
+            String registrationId,
+            MockHttpSession session,
+            String state,
+            Map<String, Object> userInfo) {
         NEXT_USER_INFO.set(userInfo);
-        return mvc.get().uri("/login/oauth2/code/" + registrationId)
+        return mvc.get()
+                .uri("/login/oauth2/code/" + registrationId)
                 .param("code", "fake-authorization-code")
                 .param("state", state)
                 .session(session)
-                .exchange().getResponse();
+                .exchange()
+                .getResponse();
     }
 
     public static String stateOf(MvcTestResult start) {
         // 주소에 들어간 state 는 URL 인코딩돼 있다 (끝의 '=' 가 %3D).
         String encoded = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl())
-                .build().getQueryParams().getFirst("state");
+                .build()
+                .getQueryParams()
+                .getFirst("state");
         return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
     }
 
     public static Map<String, Object> kakaoUser(long id, String email) {
         return email == null
                 ? Map.of("id", id)
-                : Map.of("id", id, "kakao_account",
+                : Map.of(
+                        "id",
+                        id,
+                        "kakao_account",
                         Map.of("email", email, "is_email_valid", true, "is_email_verified", true));
     }
 
     public static Map<String, Object> googleUser(String sub, String email) {
-        return email == null
-                ? Map.of("sub", sub)
-                : Map.of("sub", sub, "email", email, "email_verified", true);
+        return email == null ? Map.of("sub", sub) : Map.of("sub", sub, "email", email, "email_verified", true);
     }
 }

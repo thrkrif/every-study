@@ -14,7 +14,6 @@ import java.util.Optional;
  * <p>선언 순서가 화면에 보일 순서다.
  */
 public enum RegionCode {
-
     SEOUL("서울"),
     GYEONGGI("경기"),
     INCHEON("인천"),
@@ -39,7 +38,9 @@ public enum RegionCode {
     }
 
     public static Optional<RegionCode> find(String code) {
-        return Arrays.stream(values()).filter(region -> region.name().equals(code)).findFirst();
+        return Arrays.stream(values())
+                .filter(region -> region.name().equals(code))
+                .findFirst();
     }
 
     public String label() {

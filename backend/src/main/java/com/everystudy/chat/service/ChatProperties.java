@@ -18,5 +18,4 @@ import org.springframework.validation.annotation.Validated;
 public record ChatProperties(
         @NotNull @DefaultValue("7d") Duration retention,
         @NotNull @DefaultValue("5m") Duration notifyWindow,
-        @NotNull @DefaultValue("1h") Duration notifyValid) {
-}
+        @NotNull @DefaultValue("1h") Duration notifyValid) {}

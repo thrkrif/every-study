@@ -15,8 +15,8 @@ class NotificationRequestTest {
     @Test
     @DisplayName("모든 채널 요청은 PUSH 와 EMAIL 을 담는다")
     void allChannels() {
-        NotificationRequest request = NotificationRequest.allChannels(1L, NotificationType.CHECKIN_OPEN, 3L, "제목",
-                "본문", "K", AT, AT);
+        NotificationRequest request =
+                NotificationRequest.allChannels(1L, NotificationType.CHECKIN_OPEN, 3L, "제목", "본문", "K", AT, AT);
 
         assertThat(request.channels()).containsExactlyInAnyOrder(NotificationChannel.PUSH, NotificationChannel.EMAIL);
     }
@@ -51,9 +51,9 @@ class NotificationRequestTest {
         assertThatThrownBy(() -> request("K", "제목", AT, AT, Set.of())).isInstanceOf(IllegalArgumentException.class);
     }
 
-    private static NotificationRequest request(String key, String title, Instant scheduled, Instant expires,
-            Set<NotificationChannel> channels) {
-        return new NotificationRequest(1L, NotificationType.CHECKIN_OPEN, null, title, "본문", key, scheduled, expires,
-                channels);
+    private static NotificationRequest request(
+            String key, String title, Instant scheduled, Instant expires, Set<NotificationChannel> channels) {
+        return new NotificationRequest(
+                1L, NotificationType.CHECKIN_OPEN, null, title, "본문", key, scheduled, expires, channels);
     }
 }

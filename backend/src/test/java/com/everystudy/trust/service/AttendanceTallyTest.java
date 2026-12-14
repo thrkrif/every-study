@@ -66,8 +66,8 @@ class AttendanceTallyTest {
     @Test
     @DisplayName("노쇼 후보, 정정으로 취소된 판정, 사전 취소, 세션 무효는 세지 않는다")
     void excludedVerdicts() {
-        AttendanceTally tally = tally(ATTENDED, ATTENDED, ATTENDED, NO_SHOW_CANDIDATE, NO_SHOW_CLEARED,
-                EARLY_CANCEL, VOIDED);
+        AttendanceTally tally =
+                tally(ATTENDED, ATTENDED, ATTENDED, NO_SHOW_CANDIDATE, NO_SHOW_CLEARED, EARLY_CANCEL, VOIDED);
 
         assertThat(tally.counted()).isEqualTo(3);
         assertThat(tally.rate()).isEqualByComparingTo("100.00");

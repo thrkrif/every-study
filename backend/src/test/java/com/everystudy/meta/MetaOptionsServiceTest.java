@@ -24,7 +24,8 @@ class MetaOptionsServiceTest {
     void numbersComeFromSettings() {
         MetaOptions defaults = options(DEFAULT_STUDY, new AttendanceProperties(150, 10, 5, 48, 7, 3, 90, 30));
         MetaOptions changed = options(
-                new StudyProperties(3, 8, 7, 30, 15, 60, List.of(80, 90), 10, 30, 180), new AttendanceProperties(200, 10, 5, 48, 7, 3, 90, 30));
+                new StudyProperties(3, 8, 7, 30, 15, 60, List.of(80, 90), 10, 30, 180),
+                new AttendanceProperties(200, 10, 5, 48, 7, 3, 90, 30));
 
         assertThat(defaults.study())
                 .isEqualTo(new MetaOptions.Study(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100)));
@@ -45,8 +46,10 @@ class MetaOptionsServiceTest {
 
         assertThat(options.regions()).hasSize(16);
         assertThat(options.regions().getFirst()).isEqualTo(new MetaOptions.Option("SEOUL", "서울", List.of()));
-        assertThat(options.regions()).allSatisfy(region -> assertThat(region.children()).isEmpty());
-        assertThat(options.topics()).extracting(MetaOptions.Option::code)
+        assertThat(options.regions())
+                .allSatisfy(region -> assertThat(region.children()).isEmpty());
+        assertThat(options.topics())
+                .extracting(MetaOptions.Option::code)
                 .containsExactly("JOB_PREP", "CERTIFICATE", "LANGUAGE", "CIVIL_SERVICE", "DEVELOPMENT", "ETC");
     }
 }

@@ -35,9 +35,13 @@ class ChatMessageNotifier {
     private final ChatProperties properties;
     private final TimeProvider time;
 
-    ChatMessageNotifier(StudySessions sessions, ChatReadRepository reads,
+    ChatMessageNotifier(
+            StudySessions sessions,
+            ChatReadRepository reads,
             @Lazy ChatSubscriptions subscriptions,
-            NotificationRecorder notifications, ChatProperties properties, TimeProvider time) {
+            NotificationRecorder notifications,
+            ChatProperties properties,
+            TimeProvider time) {
         this.sessions = sessions;
         this.reads = reads;
         this.subscriptions = subscriptions;
@@ -60,9 +64,15 @@ class ChatMessageNotifier {
         String title = sessions.titles(List.of(studyId)).getOrDefault(studyId, "스터디");
         String shortTitle = title.length() <= 40 ? title : title.substring(0, 39) + "…";
         for (long userId : recipients) {
-            notifications.record(new NotificationRequest(userId, NotificationType.CHAT_MESSAGE, studyId,
-                    "새 메시지가 도착했어요", "'" + shortTitle + "' 채팅방에 새 메시지가 있어요.",
-                    "CHAT_MESSAGE:" + studyId + ":" + userId + ":" + window, now, now.plus(properties.notifyValid()),
+            notifications.record(new NotificationRequest(
+                    userId,
+                    NotificationType.CHAT_MESSAGE,
+                    studyId,
+                    "새 메시지가 도착했어요",
+                    "'" + shortTitle + "' 채팅방에 새 메시지가 있어요.",
+                    "CHAT_MESSAGE:" + studyId + ":" + userId + ":" + window,
+                    now,
+                    now.plus(properties.notifyValid()),
                     Set.of(NotificationChannel.PUSH)));
         }
     }

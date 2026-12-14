@@ -18,8 +18,7 @@ final class StudyCursor {
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
 
-    private StudyCursor() {
-    }
+    private StudyCursor() {}
 
     static String encode(Sort sort, long id, Instant startAt) {
         String raw = sort == Sort.LATEST ? "L|" + id : "D|" + startAt + "|" + id;

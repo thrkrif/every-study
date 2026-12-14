@@ -22,7 +22,13 @@ public interface UserTrustSummaryRepository extends JpaRepository<UserTrustSumma
             ON DUPLICATE KEY UPDATE counted = :counted, attended = :attended, late = :late, no_show = :noShow,
                 late_cancel = :lateCancel, rate = :rate, recalculated_at = :recalculatedAt
             """, nativeQuery = true)
-    void upsert(@Param("userId") long userId, @Param("counted") int counted, @Param("attended") int attended,
-            @Param("late") int late, @Param("noShow") int noShow, @Param("lateCancel") int lateCancel,
-            @Param("rate") BigDecimal rate, @Param("recalculatedAt") Instant recalculatedAt);
+    void upsert(
+            @Param("userId") long userId,
+            @Param("counted") int counted,
+            @Param("attended") int attended,
+            @Param("late") int late,
+            @Param("noShow") int noShow,
+            @Param("lateCancel") int lateCancel,
+            @Param("rate") BigDecimal rate,
+            @Param("recalculatedAt") Instant recalculatedAt);
 }

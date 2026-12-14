@@ -12,7 +12,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,9 +48,15 @@ class ForceEndIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void setUp() {
         cleanDatabase(jdbc);
-        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(8001L, "admin@example.com")).getCookie("access_token");
+        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(8001L, "admin@example.com"))
+                .getCookie("access_token");
         normal = FakeSocialProvider.login(mvc, "kakao", kakaoUser(8002L, null)).getCookie("access_token");
-        csrf = mvc.get().uri("/api/v1/me").cookie(admin).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(admin)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
         host = user("주최자");
         member = user("참여자");
         waiter = user("대기자");
@@ -68,15 +73,22 @@ class ForceEndIntegrationTest extends IntegrationTestSupport {
         assertThat(forceEnd(id, "부적절한 모집")).hasStatus(204);
 
         assertThat(jdbc.queryForMap("SELECT status, cancel_reason FROM study WHERE id = ?", id))
-                .containsEntry("status", "CANCELLED").containsEntry("cancel_reason", "OPERATOR");
+                .containsEntry("status", "CANCELLED")
+                .containsEntry("cancel_reason", "OPERATOR");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_waiting WHERE study_id = ?", Integer.class, id))
                 .isZero();
-        assertThat(jdbc.queryForList("SELECT user_id FROM notification WHERE type = 'STUDY_CANCELLED' "
-                + "AND study_id = ?", Long.class, id)).containsExactlyInAnyOrder(host, member, waiter);
+        assertThat(jdbc.queryForList(
+                        "SELECT user_id FROM notification WHERE type = 'STUDY_CANCELLED' " + "AND study_id = ?",
+                        Long.class,
+                        id))
+                .containsExactlyInAnyOrder(host, member, waiter);
         assertThat(jdbc.queryForObject("SELECT status FROM chat_room WHERE study_id = ?", String.class, id))
                 .isEqualTo("CLOSED");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'STUDY_FORCE_END' "
-                + "AND target_id = ?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'STUDY_FORCE_END' " + "AND target_id = ?",
+                        Integer.class,
+                        id))
+                .isEqualTo(1);
     }
 
     @Test
@@ -89,10 +101,12 @@ class ForceEndIntegrationTest extends IntegrationTestSupport {
         assertThat(forceEnd(id, "첫 호출")).hasStatus(204);
         assertThat(forceEnd(id, "두 번째")).hasStatus(204);
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = 'STUDY_CANCELLED'",
-                Integer.class)).isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'STUDY_FORCE_END'",
-                Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notification WHERE type = 'STUDY_CANCELLED'", Integer.class))
+                .isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'STUDY_FORCE_END'", Integer.class))
+                .isEqualTo(1);
     }
 
     @Test
@@ -103,19 +117,26 @@ class ForceEndIntegrationTest extends IntegrationTestSupport {
         member(id, member);
         long done = study("ENDED", now.minus(Duration.ofDays(3)));
         jdbc.update("UPDATE study SET judged_at = NOW(6) WHERE id = ?", done);
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, 'ATTENDED', ?)",
-                done, member, utc(now.minus(Duration.ofDays(3))));
-        jdbc.update("INSERT INTO user_trust_summary (user_id, counted, attended, late, no_show, late_cancel, rate, "
-                + "recalculated_at) VALUES (?, 1, 1, 0, 0, 0, NULL, NOW(6))", member);
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, 'ATTENDED', ?)",
+                done,
+                member,
+                utc(now.minus(Duration.ofDays(3))));
+        jdbc.update(
+                "INSERT INTO user_trust_summary (user_id, counted, attended, late, no_show, late_cancel, rate, "
+                        + "recalculated_at) VALUES (?, 1, 1, 0, 0, 0, NULL, NOW(6))",
+                member);
 
         assertThat(forceEnd(id, "운영 정책 위반")).hasStatus(204);
         assertThat(judgement.judgeDueSessions()).isEqualTo(1);
         assertThat(judgement.judgeDueSessions()).isZero();
 
-        assertThat(jdbc.queryForList("SELECT user_id FROM attendance_event WHERE study_id = ? AND type = 'VOIDED'",
-                Long.class, id)).containsExactlyInAnyOrder(host, member);
+        assertThat(jdbc.queryForList(
+                        "SELECT user_id FROM attendance_event WHERE study_id = ? AND type = 'VOIDED'", Long.class, id))
+                .containsExactlyInAnyOrder(host, member);
         assertThat(jdbc.queryForMap("SELECT attended, no_show FROM user_trust_summary WHERE user_id = ?", member))
-                .containsEntry("attended", 1).containsEntry("no_show", 0);
+                .containsEntry("attended", 1)
+                .containsEntry("no_show", 0);
     }
 
     @Test
@@ -126,16 +147,26 @@ class ForceEndIntegrationTest extends IntegrationTestSupport {
         assertThat(forceEnd(999999L, "없음")).hasStatus(404);
         long id = study("ACTIVE", now.plus(Duration.ofDays(2)));
         assertThat(forceEnd(id, " ")).hasStatus(400);
-        assertThat(mvc.post().uri("/api/v1/admin/studies/" + id + "/force-end").cookie(normal, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType("application/json")
-                .content("{\"note\":\"x\"}").exchange()).hasStatus(403);
-        assertThat(jdbc.queryForObject("SELECT status FROM study WHERE id = ?", String.class, id)).isEqualTo("ACTIVE");
+        assertThat(mvc.post()
+                        .uri("/api/v1/admin/studies/" + id + "/force-end")
+                        .cookie(normal, csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType("application/json")
+                        .content("{\"note\":\"x\"}")
+                        .exchange())
+                .hasStatus(403);
+        assertThat(jdbc.queryForObject("SELECT status FROM study WHERE id = ?", String.class, id))
+                .isEqualTo("ACTIVE");
     }
 
     private MvcTestResult forceEnd(long id, String note) {
-        return mvc.post().uri("/api/v1/admin/studies/" + id + "/force-end").cookie(admin, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType("application/json")
-                .content("{\"note\":\"" + note + "\"}").exchange();
+        return mvc.post()
+                .uri("/api/v1/admin/studies/" + id + "/force-end")
+                .cookie(admin, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType("application/json")
+                .content("{\"note\":\"" + note + "\"}")
+                .exchange();
     }
 
     private static LocalDateTime utc(Instant instant) {
@@ -143,8 +174,8 @@ class ForceEndIntegrationTest extends IntegrationTestSupport {
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -163,7 +194,9 @@ class ForceEndIntegrationTest extends IntegrationTestSupport {
     }
 
     private void member(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', NOW(6))",
-                studyId, userId);
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', NOW(6))",
+                studyId,
+                userId);
     }
 }

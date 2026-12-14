@@ -27,7 +27,10 @@ class MetaOptionsIntegrationTest extends IntegrationTestSupport {
                         """);
         assertThat(mvc.get().uri("/api/v1/meta/options").cookie(new Cookie("access_token", "not-a-jwt")))
                 .hasStatusOk()
-                .bodyJson().extractingPath("$.regions[*].code").asArray()
-                .hasSize(16).startsWith("SEOUL", "GYEONGGI", "INCHEON");
+                .bodyJson()
+                .extractingPath("$.regions[*].code")
+                .asArray()
+                .hasSize(16)
+                .startsWith("SEOUL", "GYEONGGI", "INCHEON");
     }
 }

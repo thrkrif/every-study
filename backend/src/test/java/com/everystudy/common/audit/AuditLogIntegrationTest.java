@@ -47,18 +47,24 @@ class AuditLogIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("커밋되면 행위자·대상·변경 전후 값이 남는다")
     void recordsDetail() {
-        tx.executeWithoutResult(status -> audit.record(operatorId, AuditAction.SANCTION_REVOKE, "USER", 77L,
+        tx.executeWithoutResult(status -> audit.record(
+                operatorId,
+                AuditAction.SANCTION_REVOKE,
+                "USER",
+                77L,
                 Map.of("before", Map.of("endsAt", "2026-12-01T00:00:00Z"), "after", Map.of("revoked", true))));
 
-        Map<String, Object> row = jdbc.queryForMap(
-                "SELECT actor_id, action, target_type, target_id, detail, created_at FROM audit_log");
-        assertThat(row).containsEntry("actor_id", operatorId)
+        Map<String, Object> row =
+                jdbc.queryForMap("SELECT actor_id, action, target_type, target_id, detail, created_at FROM audit_log");
+        assertThat(row)
+                .containsEntry("actor_id", operatorId)
                 .containsEntry("action", "SANCTION_REVOKE")
                 .containsEntry("target_type", "USER")
                 .containsEntry("target_id", 77L);
         assertThat(row.get("created_at")).isNotNull();
         @SuppressWarnings("unchecked")
-        Map<String, Object> detail = JsonMapper.builder().build().readValue(row.get("detail").toString(), Map.class);
+        Map<String, Object> detail =
+                JsonMapper.builder().build().readValue(row.get("detail").toString(), Map.class);
         assertThat(detail).containsKeys("before", "after");
         assertThat(((Map<?, ?>) detail.get("before")).get("endsAt")).isEqualTo("2026-12-01T00:00:00Z");
         assertThat(((Map<?, ?>) detail.get("after")).get("revoked")).isEqualTo(true);
@@ -81,7 +87,8 @@ class AuditLogIntegrationTest extends IntegrationTestSupport {
             status.setRollbackOnly();
         });
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Long.class))
+                .isZero();
     }
 
     @Test
@@ -94,7 +101,7 @@ class AuditLogIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 }

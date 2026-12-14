@@ -111,28 +111,36 @@ public class Study {
     @Column(name = "job_code", nullable = false, length = 30)
     private Set<String> targetJobCodes = new LinkedHashSet<>();
 
-    protected Study() {
-    }
+    protected Study() {}
 
     /** 장소 (카카오맵에서 고른 값). 좌표는 체크인 거리 계산의 기준이다. */
-    public record Place(String name, String address, BigDecimal latitude, BigDecimal longitude) {
-    }
+    public record Place(String name, String address, BigDecimal latitude, BigDecimal longitude) {}
 
     /**
      * 입장 기준 (PRD 4.7). 최소 출석률이 {@code null} 이면 기준이 없다.
      * 신규는 기준과 관계없이 참여할 수 있어 신규 허용 여부는 없다. DB 의 allow_newcomer 열은 쓰지 않고 기본값으로 남는다.
      */
-    public record EntryCriteria(Integer minAttendanceRate) {
-    }
+    public record EntryCriteria(Integer minAttendanceRate) {}
 
     /**
      * 새 스터디를 연다. 상태는 {@code ACTIVE} 이고, 주최자를 참여자로 넣는 것은 호출한 쪽이 한다.
      *
      * @param sessionDate {@code startAt} 의 KST 날짜
      */
-    public static Study open(long hostId, String title, String description, String topicCode, String districtCode,
-            Set<String> targetJobCodes, Place place, Instant startAt, int durationMin, LocalDate sessionDate,
-            int capacity, EntryCriteria entryCriteria, Instant now) {
+    public static Study open(
+            long hostId,
+            String title,
+            String description,
+            String topicCode,
+            String districtCode,
+            Set<String> targetJobCodes,
+            Place place,
+            Instant startAt,
+            int durationMin,
+            LocalDate sessionDate,
+            int capacity,
+            EntryCriteria entryCriteria,
+            Instant now) {
         Study study = new Study();
         study.hostId = hostId;
         study.kind = StudyKind.OFFLINE;

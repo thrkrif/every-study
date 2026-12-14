@@ -33,8 +33,12 @@ public class HostPenaltyRecorder {
     private final NotificationRecorder notifications;
     private final TrustProperties properties;
 
-    HostPenaltyRecorder(HostPenaltyEventRepository events, AuditLogger audit, UserSanctionRepository sanctions,
-            NotificationRecorder notifications, TrustProperties properties) {
+    HostPenaltyRecorder(
+            HostPenaltyEventRepository events,
+            AuditLogger audit,
+            UserSanctionRepository sanctions,
+            NotificationRecorder notifications,
+            TrustProperties properties) {
         this.events = events;
         this.audit = audit;
         this.sanctions = sanctions;
@@ -64,7 +68,11 @@ public class HostPenaltyRecorder {
         }
         int points = properties.hostLeavePenaltyPoints();
         events.save(HostPenaltyEvent.of(hostId, studyId, points, HostPenaltyReason.LEFT_WITHIN_WINDOW, occurredAt));
-        audit.record(null, AuditAction.HOST_PENALTY, "STUDY", studyId,
+        audit.record(
+                null,
+                AuditAction.HOST_PENALTY,
+                "STUDY",
+                studyId,
                 Map.of("hostId", hostId, "points", points, "reason", HostPenaltyReason.LEFT_WITHIN_WINDOW.name()));
         judge(studyId, hostId, occurredAt);
         return true;
@@ -83,7 +91,11 @@ public class HostPenaltyRecorder {
         }
         int points = properties.hostLeavePenaltyPoints();
         events.save(HostPenaltyEvent.of(hostId, studyId, points, HostPenaltyReason.ABSENT, occurredAt));
-        audit.record(null, AuditAction.HOST_PENALTY, "STUDY", studyId,
+        audit.record(
+                null,
+                AuditAction.HOST_PENALTY,
+                "STUDY",
+                studyId,
                 Map.of("hostId", hostId, "points", points, "reason", HostPenaltyReason.ABSENT.name()));
         judge(studyId, hostId, occurredAt);
         return true;
@@ -101,11 +113,16 @@ public class HostPenaltyRecorder {
             int days = review ? properties.hostLongRestrictDays() : properties.hostRestrictDays();
             restrict(studyId, hostId, now, total, days, review);
         } else if (total >= properties.hostWarnPoints()) {
-            notifications.record(NotificationRequest.allChannels(hostId, NotificationType.HOST_WARNING, studyId,
+            notifications.record(NotificationRequest.allChannels(
+                    hostId,
+                    NotificationType.HOST_WARNING,
+                    studyId,
                     "주최자 경고를 받았어요",
                     "최근 " + properties.hostPenaltyWindowDays() + "일 동안 주최 감점이 " + total
                             + "점이에요. 감점이 더 쌓이면 새 스터디 개설이 제한돼요.",
-                    "HOST_WARNING:" + studyId + ":" + hostId, now, validUntil(now)));
+                    "HOST_WARNING:" + studyId + ":" + hostId,
+                    now,
+                    validUntil(now)));
         }
     }
 
@@ -115,17 +132,40 @@ public class HostPenaltyRecorder {
         if (current.isPresent() && !current.get().isBefore(endsAt)) {
             return;
         }
-        String reason = "최근 " + properties.hostPenaltyWindowDays() + "일 주최 감점 합계 " + total + "점"
-                + (review ? ", 운영자 검토" : "");
+        String reason =
+                "최근 " + properties.hostPenaltyWindowDays() + "일 주최 감점 합계 " + total + "점" + (review ? ", 운영자 검토" : "");
         UserSanction sanction = sanctions.save(UserSanction.autoHostRestrict(hostId, reason, now, endsAt, review));
-        audit.record(null, AuditAction.SANCTION_GRANT, "USER", hostId,
-                Map.of("kind", SanctionKind.HOST_RESTRICT.name(), "source", "AUTO", "studyId", studyId, "days", days,
-                        "totalPoints", total, "reviewRequired", review, "endsAt", endsAt.toString(),
-                        "sanctionId", sanction.getId()));
-        notifications.record(NotificationRequest.allChannels(hostId, NotificationType.SANCTION_APPLIED, studyId,
+        audit.record(
+                null,
+                AuditAction.SANCTION_GRANT,
+                "USER",
+                hostId,
+                Map.of(
+                        "kind",
+                        SanctionKind.HOST_RESTRICT.name(),
+                        "source",
+                        "AUTO",
+                        "studyId",
+                        studyId,
+                        "days",
+                        days,
+                        "totalPoints",
+                        total,
+                        "reviewRequired",
+                        review,
+                        "endsAt",
+                        endsAt.toString(),
+                        "sanctionId",
+                        sanction.getId()));
+        notifications.record(NotificationRequest.allChannels(
+                hostId,
+                NotificationType.SANCTION_APPLIED,
+                studyId,
                 "새 스터디 개설이 제한됐어요",
                 days + "일간 새 스터디를 개설할 수 없어요. 이미 만든 스터디는 그대로 유지돼요.",
-                "SANCTION_APPLIED:HOST:" + studyId + ":" + hostId, now, validUntil(now)));
+                "SANCTION_APPLIED:HOST:" + studyId + ":" + hostId,
+                now,
+                validUntil(now)));
     }
 
     private Instant validUntil(Instant now) {

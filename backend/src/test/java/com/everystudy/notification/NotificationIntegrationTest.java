@@ -58,7 +58,8 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void setUp() {
         cleanDatabase(jdbc);
-        meCookie = FakeSocialProvider.login(mvc, "kakao", kakaoUser(2001L, null)).getCookie("access_token");
+        meCookie =
+                FakeSocialProvider.login(mvc, "kakao", kakaoUser(2001L, null)).getCookie("access_token");
         FakeSocialProvider.login(mvc, "kakao", kakaoUser(2002L, null));
         meId = userIdOf(2001L);
         otherId = userIdOf(2002L);
@@ -76,15 +77,15 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
             Boolean created = tx.execute(status -> recorder.record(request(meId, "K:1", scheduled)));
 
             assertThat(created).isTrue();
-            Map<String, Object> notification = jdbc.queryForMap(
-                    "SELECT id, user_id, type, dedupe_key, visible_at, read_at FROM notification");
+            Map<String, Object> notification =
+                    jdbc.queryForMap("SELECT id, user_id, type, dedupe_key, visible_at, read_at FROM notification");
             assertThat(notification)
                     .containsEntry("user_id", meId)
                     .containsEntry("type", "CHECKIN_OPEN")
                     .containsEntry("dedupe_key", "K:1")
                     .containsEntry("read_at", null);
-            List<Map<String, Object>> outbox = jdbc.queryForList(
-                    "SELECT notification_id, channel, dedupe_key, status, attempts, "
+            List<Map<String, Object>> outbox =
+                    jdbc.queryForList("SELECT notification_id, channel, dedupe_key, status, attempts, "
                             + "scheduled_at = next_attempt_at AS first_try_on_schedule "
                             + "FROM notification_outbox ORDER BY channel");
             assertThat(outbox).extracting(row -> row.get("channel")).containsExactly("EMAIL", "PUSH");
@@ -93,7 +94,8 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
                 assertThat(row.get("notification_id")).isEqualTo(notification.get("id"));
                 assertThat(row.get("status")).isEqualTo("PENDING");
                 assertThat(((Number) row.get("attempts")).intValue()).isZero();
-                assertThat(((Number) row.get("first_try_on_schedule")).intValue()).isEqualTo(1);
+                assertThat(((Number) row.get("first_try_on_schedule")).intValue())
+                        .isEqualTo(1);
             });
         }
 
@@ -125,9 +127,16 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("고른 채널만 아웃박스에 남는다")
         void onlyRequestedChannels() {
-            tx.executeWithoutResult(status -> recorder.record(new NotificationRequest(meId,
-                    NotificationType.WAITING_OPENED, null, "자리가 났어요", "먼저 신청한 사람이 참여해요", "K:2", now,
-                    now.plusSeconds(3600), Set.of(NotificationChannel.PUSH))));
+            tx.executeWithoutResult(status -> recorder.record(new NotificationRequest(
+                    meId,
+                    NotificationType.WAITING_OPENED,
+                    null,
+                    "자리가 났어요",
+                    "먼저 신청한 사람이 참여해요",
+                    "K:2",
+                    now,
+                    now.plusSeconds(3600),
+                    Set.of(NotificationChannel.PUSH))));
 
             assertThat(jdbc.queryForList("SELECT channel FROM notification_outbox", String.class))
                     .containsExactly("PUSH");
@@ -160,7 +169,10 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
             assertThat(titles(result)).containsExactly("NEW", "OLD");
             assertThat(result).bodyJson().extractingPath("$.items[0].type").isEqualTo("CHECKIN_OPEN");
             assertThat(result).bodyJson().extractingPath("$.items[0].read").isEqualTo(false);
-            assertThat(result).bodyJson().extractingPath("$.items[0].notifiedAt").isNotNull();
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[0].notifiedAt")
+                    .isNotNull();
             assertThat(result).bodyJson().extractingPath("$.nextCursor").isNull();
         }
 
@@ -171,9 +183,13 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
                 record(meId, "N" + i, now.minus(Duration.ofMinutes(10 - i)));
             }
 
-            MvcTestResult first = mvc.get().uri(CENTER + "?size=2").cookie(meCookie).exchange();
+            MvcTestResult first =
+                    mvc.get().uri(CENTER + "?size=2").cookie(meCookie).exchange();
             String cursor = JsonPath.read(body(first), "$.nextCursor");
-            MvcTestResult second = mvc.get().uri(CENTER + "?size=2&cursor=" + cursor).cookie(meCookie).exchange();
+            MvcTestResult second = mvc.get()
+                    .uri(CENTER + "?size=2&cursor=" + cursor)
+                    .cookie(meCookie)
+                    .exchange();
 
             assertThat(titles(first)).containsExactly("N3", "N2");
             assertThat(cursor).isNotNull();
@@ -184,7 +200,8 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("망가진 커서는 400 VALIDATION_FAILED")
         void rejectsBrokenCursor() {
-            MvcTestResult result = mvc.get().uri(CENTER + "?cursor=broken").cookie(meCookie).exchange();
+            MvcTestResult result =
+                    mvc.get().uri(CENTER + "?cursor=broken").cookie(meCookie).exchange();
 
             assertThat(result).hasStatus(400);
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
@@ -213,8 +230,9 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
             assertThat(post(CENTER + "/" + others + "/read", csrf)).hasStatus(404);
             assertThat(post(CENTER + "/" + future + "/read", csrf)).hasStatus(404);
             assertThat(post(CENTER + "/999999/read", csrf)).hasStatus(404);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE read_at IS NOT NULL",
-                    Integer.class)).isZero();
+            assertThat(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM notification WHERE read_at IS NOT NULL", Integer.class))
+                    .isZero();
         }
 
         @Test
@@ -236,7 +254,8 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
         void readRequiresCsrf() {
             long id = record(meId, "N", now.minusSeconds(60));
 
-            MvcTestResult result = mvc.post().uri(CENTER + "/" + id + "/read").cookie(meCookie).exchange();
+            MvcTestResult result =
+                    mvc.post().uri(CENTER + "/" + id + "/read").cookie(meCookie).exchange();
 
             assertThat(result).hasStatus(403);
             assertThat(readAt(id)).isNull();
@@ -250,17 +269,30 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
     }
 
     private NotificationRequest request(long userId, String dedupeKey, Instant scheduledAt) {
-        return NotificationRequest.allChannels(userId, NotificationType.CHECKIN_OPEN, null, "체크인이 열렸어요",
-                "장소에 도착하면 체크인해 주세요", dedupeKey, scheduledAt, scheduledAt.plus(Duration.ofHours(1)));
+        return NotificationRequest.allChannels(
+                userId,
+                NotificationType.CHECKIN_OPEN,
+                null,
+                "체크인이 열렸어요",
+                "장소에 도착하면 체크인해 주세요",
+                dedupeKey,
+                scheduledAt,
+                scheduledAt.plus(Duration.ofHours(1)));
     }
 
     /** 제목을 dedupe 키로도 써서 한 건 기록하고 ID 를 돌려준다. */
     private long record(long userId, String title, Instant visibleAt) {
-        tx.executeWithoutResult(status -> recorder.record(NotificationRequest.allChannels(userId,
-                NotificationType.CHECKIN_OPEN, null, title, "본문", "T:" + userId + ":" + title, visibleAt,
+        tx.executeWithoutResult(status -> recorder.record(NotificationRequest.allChannels(
+                userId,
+                NotificationType.CHECKIN_OPEN,
+                null,
+                title,
+                "본문",
+                "T:" + userId + ":" + title,
+                visibleAt,
                 visibleAt.plus(Duration.ofHours(1)))));
-        return jdbc.queryForObject("SELECT id FROM notification WHERE dedupe_key = ?", Long.class,
-                "T:" + userId + ":" + title);
+        return jdbc.queryForObject(
+                "SELECT id FROM notification WHERE dedupe_key = ?", Long.class, "T:" + userId + ":" + title);
     }
 
     @Test
@@ -282,30 +314,50 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
         MvcTestResult again = mvc.get().uri(uri).cookie(meCookie).exchange();
         assertThat((Boolean) JsonPath.read(body(again), "$.push")).isFalse();
         assertThat((Boolean) JsonPath.read(body(again), "$.email")).isFalse();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_setting WHERE user_id = ?", Integer.class,
-                meId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notification_setting WHERE user_id = ?", Integer.class, meId))
+                .isEqualTo(2);
     }
 
     @Test
     @DisplayName("수신 설정 변경에 CSRF 헤더가 없으면 403 이고 바뀌지 않는다")
     void notificationSettingsRequireCsrf() {
-        MvcTestResult denied = mvc.put().uri("/api/v1/me/notification-settings").cookie(meCookie)
-                .contentType("application/json").content("{\"push\": false}").exchange();
+        MvcTestResult denied = mvc.put()
+                .uri("/api/v1/me/notification-settings")
+                .cookie(meCookie)
+                .contentType("application/json")
+                .content("{\"push\": false}")
+                .exchange();
         assertThat(denied).hasStatus(403);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_setting", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_setting", Integer.class))
+                .isZero();
     }
 
     private MvcTestResult put(String uri, String json, Cookie csrf) {
-        return mvc.put().uri(uri).cookie(meCookie, csrf).header("X-XSRF-TOKEN", csrf.getValue())
-                .contentType("application/json").content(json).exchange();
+        return mvc.put()
+                .uri(uri)
+                .cookie(meCookie, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType("application/json")
+                .content(json)
+                .exchange();
     }
 
     private MvcTestResult post(String uri, Cookie csrf) {
-        return mvc.post().uri(uri).cookie(meCookie, csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange();
+        return mvc.post()
+                .uri(uri)
+                .cookie(meCookie, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private Cookie csrf() {
-        return mvc.get().uri("/api/v1/me").cookie(meCookie).exchange().getResponse().getCookie("XSRF-TOKEN");
+        return mvc.get()
+                .uri("/api/v1/me")
+                .cookie(meCookie)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     private List<String> titles(MvcTestResult result) throws UnsupportedEncodingException {
@@ -325,7 +377,7 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 }

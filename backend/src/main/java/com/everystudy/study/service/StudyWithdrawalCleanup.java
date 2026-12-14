@@ -30,8 +30,12 @@ public class StudyWithdrawalCleanup {
     private final StudyLeaveService leaving;
     private final TimeProvider time;
 
-    StudyWithdrawalCleanup(StudyMemberRepository members, StudyRepository studies, StudyWaitingRepository waiting,
-            StudyLeaveService leaving, TimeProvider time) {
+    StudyWithdrawalCleanup(
+            StudyMemberRepository members,
+            StudyRepository studies,
+            StudyWaitingRepository waiting,
+            StudyLeaveService leaving,
+            TimeProvider time) {
         this.members = members;
         this.studies = studies;
         this.waiting = waiting;

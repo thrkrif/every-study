@@ -25,7 +25,8 @@ class MyNotificationController {
     }
 
     @GetMapping
-    NotificationCenterService.Page list(@AuthenticationPrincipal LoginUser user,
+    NotificationCenterService.Page list(
+            @AuthenticationPrincipal LoginUser user,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return center.list(user.userId(), cursor, size);

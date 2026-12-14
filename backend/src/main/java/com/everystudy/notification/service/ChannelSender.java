@@ -14,9 +14,8 @@ public interface ChannelSender {
     void send(OutgoingNotification message);
 
     /** 보낼 내용. 받는 사람의 연락처(이메일, 푸시 구독)는 구현이 {@code userId} 로 찾는다. */
-    record OutgoingNotification(long outboxId, long userId, NotificationType type, Long studyId, String title,
-            String body) {
-    }
+    record OutgoingNotification(
+            long outboxId, long userId, NotificationType type, Long studyId, String title, String body) {}
 
     /** 발송 실패. 메시지에 토큰·이메일·구독 주소를 넣지 않는다 (AGENTS.md). */
     class ChannelSendException extends RuntimeException {

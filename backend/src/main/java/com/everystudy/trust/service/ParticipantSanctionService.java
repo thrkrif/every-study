@@ -38,8 +38,12 @@ public class ParticipantSanctionService {
     private final AuditLogger audit;
     private final TrustProperties properties;
 
-    ParticipantSanctionService(AttendanceEventRepository events, UserSanctionRepository sanctions,
-            NotificationRecorder notifications, AuditLogger audit, TrustProperties properties) {
+    ParticipantSanctionService(
+            AttendanceEventRepository events,
+            UserSanctionRepository sanctions,
+            NotificationRecorder notifications,
+            AuditLogger audit,
+            TrustProperties properties) {
         this.events = events;
         this.sanctions = sanctions;
         this.notifications = notifications;
@@ -69,16 +73,40 @@ public class ParticipantSanctionService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void reassessAfterCorrection(long userId, Instant correctedEventAt, long operatorId, Instant now) {
-        List<SessionVerdict> verdicts = SessionVerdict.currentOf(events.findByUserIdOrderByOccurredAtDescIdDesc(userId));
-        revokeUnsupported(userId, SanctionKind.JOIN_RESTRICT, Decision.JOIN_RESTRICT, verdicts, null,
-                correctedEventAt, operatorId, now);
-        Instant restrictStartedAt = sanctions.findLatestAutoStart(userId, SanctionKind.JOIN_RESTRICT).orElse(null);
-        revokeUnsupported(userId, SanctionKind.SUSPEND, Decision.SUSPEND, verdicts, restrictStartedAt,
-                correctedEventAt, operatorId, now);
+        List<SessionVerdict> verdicts =
+                SessionVerdict.currentOf(events.findByUserIdOrderByOccurredAtDescIdDesc(userId));
+        revokeUnsupported(
+                userId,
+                SanctionKind.JOIN_RESTRICT,
+                Decision.JOIN_RESTRICT,
+                verdicts,
+                null,
+                correctedEventAt,
+                operatorId,
+                now);
+        Instant restrictStartedAt = sanctions
+                .findLatestAutoStart(userId, SanctionKind.JOIN_RESTRICT)
+                .orElse(null);
+        revokeUnsupported(
+                userId,
+                SanctionKind.SUSPEND,
+                Decision.SUSPEND,
+                verdicts,
+                restrictStartedAt,
+                correctedEventAt,
+                operatorId,
+                now);
     }
 
-    private void revokeUnsupported(long userId, SanctionKind kind, Decision required, List<SessionVerdict> verdicts,
-            Instant restrictStartedAt, Instant correctedEventAt, long operatorId, Instant now) {
+    private void revokeUnsupported(
+            long userId,
+            SanctionKind kind,
+            Decision required,
+            List<SessionVerdict> verdicts,
+            Instant restrictStartedAt,
+            Instant correctedEventAt,
+            long operatorId,
+            Instant now) {
         Decision supported = SanctionJudgement.decide(Trigger.LATE, verdicts, restrictStartedAt, properties);
         if (supported.ordinal() >= required.ordinal()) {
             return;
@@ -88,14 +116,21 @@ public class ParticipantSanctionService {
                 continue;
             }
             sanction.revoke(now);
-            audit.record(operatorId, AuditAction.SANCTION_REVOKE, "USER", userId,
+            audit.record(
+                    operatorId,
+                    AuditAction.SANCTION_REVOKE,
+                    "USER",
+                    userId,
                     Map.of("kind", kind.name(), "sanctionId", sanction.getId(), "reason", "이의 인정으로 판정이 정정됨"));
         }
     }
 
     private void judge(Trigger trigger, long userId, long studyId, Instant now) {
-        List<SessionVerdict> verdicts = SessionVerdict.currentOf(events.findByUserIdOrderByOccurredAtDescIdDesc(userId));
-        Instant restrictStartedAt = sanctions.findLatestAutoStart(userId, SanctionKind.JOIN_RESTRICT).orElse(null);
+        List<SessionVerdict> verdicts =
+                SessionVerdict.currentOf(events.findByUserIdOrderByOccurredAtDescIdDesc(userId));
+        Instant restrictStartedAt = sanctions
+                .findLatestAutoStart(userId, SanctionKind.JOIN_RESTRICT)
+                .orElse(null);
         Decision decision = SanctionJudgement.decide(trigger, verdicts, restrictStartedAt, properties);
         switch (decision) {
             case WARN -> warn(trigger, userId, studyId, now);
@@ -106,8 +141,7 @@ public class ParticipantSanctionService {
                     grant(SanctionKind.SUSPEND, userId, studyId, now);
                 }
             }
-            case NONE -> {
-            }
+            case NONE -> {}
         }
     }
 
@@ -115,10 +149,16 @@ public class ParticipantSanctionService {
         String title = trigger == Trigger.NO_SHOW ? "노쇼가 기록됐어요" : "지각이 쌓이고 있어요";
         String body = trigger == Trigger.NO_SHOW
                 ? "출석 기록이 없는 모임이 노쇼로 확정됐어요. 노쇼가 더해지면 새 스터디 참여 신청이 제한될 수 있어요."
-                : "최근 모임에서 지각이 " + properties.lateAsNoShow()
-                        + "회 이상이에요. 지각이 더 쌓이면 노쇼로 환산돼 제재를 받을 수 있어요.";
-        notifications.record(NotificationRequest.allChannels(userId, NotificationType.SANCTION_WARNING, studyId, title,
-                body, "SANCTION_WARNING:" + studyId + ":" + userId, now, validUntil(now)));
+                : "최근 모임에서 지각이 " + properties.lateAsNoShow() + "회 이상이에요. 지각이 더 쌓이면 노쇼로 환산돼 제재를 받을 수 있어요.";
+        notifications.record(NotificationRequest.allChannels(
+                userId,
+                NotificationType.SANCTION_WARNING,
+                studyId,
+                title,
+                body,
+                "SANCTION_WARNING:" + studyId + ":" + userId,
+                now,
+                validUntil(now)));
     }
 
     private void grant(SanctionKind kind, long userId, long studyId, Instant now) {
@@ -127,15 +167,37 @@ public class ParticipantSanctionService {
         Instant endsAt = now.plus(Duration.ofDays(days));
         String reason = suspend ? "노쇼·지각 재발 또는 최근 10회 환산 노쇼 누적" : "최근 5회 환산 노쇼 누적";
         UserSanction sanction = sanctions.save(UserSanction.auto(userId, kind, reason, now, endsAt));
-        audit.record(null, AuditAction.SANCTION_GRANT, "USER", userId,
-                Map.of("kind", kind.name(), "source", "AUTO", "studyId", studyId, "days", days,
-                        "endsAt", endsAt.toString(), "sanctionId", sanction.getId()));
+        audit.record(
+                null,
+                AuditAction.SANCTION_GRANT,
+                "USER",
+                userId,
+                Map.of(
+                        "kind",
+                        kind.name(),
+                        "source",
+                        "AUTO",
+                        "studyId",
+                        studyId,
+                        "days",
+                        days,
+                        "endsAt",
+                        endsAt.toString(),
+                        "sanctionId",
+                        sanction.getId()));
         String title = suspend ? "이용이 정지됐어요" : "새 스터디 참여 신청이 제한됐어요";
         String body = suspend
                 ? days + "일간 이용이 정지돼요. 정지가 끝나면 다시 이용할 수 있어요."
                 : days + "일간 새 스터디에 참여 신청할 수 없어요. 이미 참여 중인 스터디는 그대로 유지돼요.";
-        notifications.record(NotificationRequest.allChannels(userId, NotificationType.SANCTION_APPLIED, studyId, title,
-                body, "SANCTION_APPLIED:" + studyId + ":" + userId, now, validUntil(now)));
+        notifications.record(NotificationRequest.allChannels(
+                userId,
+                NotificationType.SANCTION_APPLIED,
+                studyId,
+                title,
+                body,
+                "SANCTION_APPLIED:" + studyId + ":" + userId,
+                now,
+                validUntil(now)));
     }
 
     private Instant validUntil(Instant now) {

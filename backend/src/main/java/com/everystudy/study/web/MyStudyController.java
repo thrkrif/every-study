@@ -29,15 +29,19 @@ class MyStudyController {
     @GetMapping
     MyStudyQueryService.Page list(
             @AuthenticationPrincipal LoginUser user,
-            @RequestParam(required = false) @Pattern(regexp = "host|member",
-                    message = "host 또는 member 여야 합니다") String role,
-            @RequestParam(defaultValue = "upcoming") @Pattern(regexp = "upcoming|past",
-                    message = "upcoming 또는 past 여야 합니다") String state,
+            @RequestParam(required = false) @Pattern(regexp = "host|member", message = "host 또는 member 여야 합니다")
+                    String role,
+            @RequestParam(defaultValue = "upcoming")
+                    @Pattern(regexp = "upcoming|past", message = "upcoming 또는 past 여야 합니다")
+                    String state,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return queries.find(user.userId(), new MyStudyQueryService.Query(
-                role == null ? null : MyRole.valueOf(role.toUpperCase(java.util.Locale.ROOT)),
-                state.equals("past") ? MyStudyQueryService.State.PAST : MyStudyQueryService.State.UPCOMING,
-                cursor, size));
+        return queries.find(
+                user.userId(),
+                new MyStudyQueryService.Query(
+                        role == null ? null : MyRole.valueOf(role.toUpperCase(java.util.Locale.ROOT)),
+                        state.equals("past") ? MyStudyQueryService.State.PAST : MyStudyQueryService.State.UPCOMING,
+                        cursor,
+                        size));
     }
 }

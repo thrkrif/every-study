@@ -15,8 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 class CheckinCodeAttempts {
 
-    private record Key(long studyId, long userId) {
-    }
+    private record Key(long studyId, long userId) {}
 
     private static final class Counter {
         private int failures;

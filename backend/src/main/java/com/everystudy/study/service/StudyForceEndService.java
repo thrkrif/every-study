@@ -51,8 +51,14 @@ public class StudyForceEndService {
     private final TimeProvider time;
     private final ApplicationEventPublisher eventPublisher;
 
-    StudyForceEndService(StudyRepository studies, StudyMemberRepository members, StudyWaitingRepository waiting,
-            NotificationRecorder notifications, AuditLogger audit, StudyLockProperties lock, TimeProvider time,
+    StudyForceEndService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            StudyWaitingRepository waiting,
+            NotificationRecorder notifications,
+            AuditLogger audit,
+            StudyLockProperties lock,
+            TimeProvider time,
             ApplicationEventPublisher eventPublisher) {
         this.studies = studies;
         this.members = members;
@@ -82,15 +88,20 @@ public class StudyForceEndService {
         }
         Instant now = time.now();
         Set<Long> recipients = new LinkedHashSet<>();
-        members.findByStudyIdAndStatusOrderByJoinedAtAscIdAsc(studyId, MemberStatus.ACTIVE)
-                .stream().map(StudyMember::getUserId).forEach(recipients::add);
+        members.findByStudyIdAndStatusOrderByJoinedAtAscIdAsc(studyId, MemberStatus.ACTIVE).stream()
+                .map(StudyMember::getUserId)
+                .forEach(recipients::add);
         waiting.findByStudyId(studyId).stream().map(StudyWaiting::getUserId).forEach(recipients::add);
 
         study.cancel(CancelReason.OPERATOR, now);
         waiting.deleteByStudyId(studyId);
         notifyCancelled(study, recipients, now);
         eventPublisher.publishEvent(new StudyCancelled(studyId, CancelReason.OPERATOR.name()));
-        audit.record(operatorId, AuditAction.STUDY_FORCE_END, "STUDY", studyId,
+        audit.record(
+                operatorId,
+                AuditAction.STUDY_FORCE_END,
+                "STUDY",
+                studyId,
                 Map.of("note", note, "notified", recipients.size()));
     }
 
@@ -100,8 +111,15 @@ public class StudyForceEndService {
         String title = "스터디가 운영자에 의해 종료되었어요";
         String body = "'" + WaitingNotifier.abbreviate(study.getTitle()) + "' 은(는) 운영 정책에 따라 종료되어 진행되지 않아요.";
         for (long userId : recipients) {
-            notifications.record(NotificationRequest.allChannels(userId, NotificationType.STUDY_CANCELLED,
-                    study.getId(), title, body, "STUDY_CANCELLED:" + study.getId() + ":" + userId, now, expiresAt));
+            notifications.record(NotificationRequest.allChannels(
+                    userId,
+                    NotificationType.STUDY_CANCELLED,
+                    study.getId(),
+                    title,
+                    body,
+                    "STUDY_CANCELLED:" + study.getId() + ":" + userId,
+                    now,
+                    expiresAt));
         }
     }
 }

@@ -24,8 +24,7 @@ public class NotificationRecorder {
     private final NotificationOutboxRepository outbox;
     private final TimeProvider time;
 
-    NotificationRecorder(NotificationRepository notifications, NotificationOutboxRepository outbox,
-            TimeProvider time) {
+    NotificationRecorder(NotificationRepository notifications, NotificationOutboxRepository outbox, TimeProvider time) {
         this.notifications = notifications;
         this.outbox = outbox;
         this.time = time;
@@ -45,11 +44,24 @@ public class NotificationRecorder {
             return false;
         }
         Instant now = time.now();
-        Notification notification = notifications.save(Notification.of(request.userId(), request.type().name(),
-                request.studyId(), request.title(), request.body(), request.dedupeKey(), request.scheduledAt(), now));
-        request.channels().stream().sorted(Comparator.naturalOrder()).forEach(channel ->
-                outbox.save(NotificationOutbox.pending(notification.getId(), channel.name(),
-                        request.dedupeKey() + ":" + channel.name(), request.scheduledAt(), request.expiresAt(), now)));
+        Notification notification = notifications.save(Notification.of(
+                request.userId(),
+                request.type().name(),
+                request.studyId(),
+                request.title(),
+                request.body(),
+                request.dedupeKey(),
+                request.scheduledAt(),
+                now));
+        request.channels().stream()
+                .sorted(Comparator.naturalOrder())
+                .forEach(channel -> outbox.save(NotificationOutbox.pending(
+                        notification.getId(),
+                        channel.name(),
+                        request.dedupeKey() + ":" + channel.name(),
+                        request.scheduledAt(),
+                        request.expiresAt(),
+                        now)));
         return true;
     }
 }

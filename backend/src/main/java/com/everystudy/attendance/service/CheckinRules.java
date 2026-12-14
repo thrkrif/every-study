@@ -9,8 +9,7 @@ final class CheckinRules {
 
     private static final double EARTH_RADIUS_M = 6_371_008.8;
 
-    private CheckinRules() {
-    }
+    private CheckinRules() {}
 
     /**
      * 체크인 가능 시간인가: 시작 {@code opensAt} 이후(그 시각 포함) ~ {@code closesAt} 까지(그 시각 포함). 시작 10분 전
@@ -36,8 +35,8 @@ final class CheckinRules {
      *
      * @throws BusinessException {@code CHECKIN_OUT_OF_RANGE}
      */
-    static int requireWithinRadius(double latitude, double longitude, double placeLatitude, double placeLongitude,
-            int radiusMeters) {
+    static int requireWithinRadius(
+            double latitude, double longitude, double placeLatitude, double placeLongitude, int radiusMeters) {
         long distance = Math.round(distanceMeters(latitude, longitude, placeLatitude, placeLongitude));
         if (distance > radiusMeters) {
             throw new BusinessException(AttendanceErrorCode.CHECKIN_OUT_OF_RANGE);
@@ -50,8 +49,10 @@ final class CheckinRules {
         double dLat = Math.toRadians(lat2 - lat1);
         double dLon = Math.toRadians(lon2 - lon1);
         double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                        * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                + Math.cos(Math.toRadians(lat1))
+                        * Math.cos(Math.toRadians(lat2))
+                        * Math.sin(dLon / 2)
+                        * Math.sin(dLon / 2);
         return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
     }
 }

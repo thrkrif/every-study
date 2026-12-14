@@ -51,11 +51,16 @@ public class Checkin {
     @Column(name = "accuracy_m")
     private Integer accuracyM;
 
-    protected Checkin() {
-    }
+    protected Checkin() {}
 
-    public static Checkin of(long studyId, long userId, Instant checkedInAt, CheckinMethod method,
-            CheckinResult result, Integer distanceM, Integer accuracyM) {
+    public static Checkin of(
+            long studyId,
+            long userId,
+            Instant checkedInAt,
+            CheckinMethod method,
+            CheckinResult result,
+            Integer distanceM,
+            Integer accuracyM) {
         Checkin checkin = new Checkin();
         checkin.studyId = studyId;
         checkin.userId = userId;

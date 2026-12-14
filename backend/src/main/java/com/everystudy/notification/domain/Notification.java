@@ -48,11 +48,17 @@ public class Notification {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected Notification() {
-    }
+    protected Notification() {}
 
-    public static Notification of(long userId, String type, Long studyId, String title, String body,
-            String dedupeKey, Instant visibleAt, Instant now) {
+    public static Notification of(
+            long userId,
+            String type,
+            Long studyId,
+            String title,
+            String body,
+            String dedupeKey,
+            Instant visibleAt,
+            Instant now) {
         Notification notification = new Notification();
         notification.userId = userId;
         notification.type = type;

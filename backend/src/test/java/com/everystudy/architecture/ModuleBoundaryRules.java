@@ -61,44 +61,58 @@ final class ModuleBoundaryRules {
     }
 
     ArchRule webDoesNotUseRepository() {
-        return noClasses().that(areInLayer("web"))
-                .should().dependOnClassesThat(areInLayer("repository"))
+        return noClasses()
+                .that(areInLayer("web"))
+                .should()
+                .dependOnClassesThat(areInLayer("repository"))
                 .as("web 은 repository 를 직접 쓰지 않는다 (web → service → domain/repository)")
                 .allowEmptyShould(true);
     }
 
     ArchRule serviceDoesNotDependOnWeb() {
-        return noClasses().that(areInLayer("service"))
-                .should().dependOnClassesThat(areInLayer("web"))
+        return noClasses()
+                .that(areInLayer("service"))
+                .should()
+                .dependOnClassesThat(areInLayer("web"))
                 .as("service 는 web 에 의존하지 않는다")
                 .allowEmptyShould(true);
     }
 
     ArchRule domainAndRepositoryDoNotDependOnWebOrService() {
-        return noClasses().that(areInLayer("domain", "repository"))
-                .should().dependOnClassesThat(areInLayer("web", "service"))
+        return noClasses()
+                .that(areInLayer("domain", "repository"))
+                .should()
+                .dependOnClassesThat(areInLayer("web", "service"))
                 .as("domain·repository 는 web·service 에 의존하지 않는다")
                 .allowEmptyShould(true);
     }
 
     ArchRule commonDoesNotDependOnModules() {
-        return noClasses().that().resideInAPackage(rootPackage + "." + COMMON + "..")
-                .should().dependOnClassesThat(areInAFeatureModule())
+        return noClasses()
+                .that()
+                .resideInAPackage(rootPackage + "." + COMMON + "..")
+                .should()
+                .dependOnClassesThat(areInAFeatureModule())
                 .as("common 은 기능 모듈에 의존하지 않는다")
                 .allowEmptyShould(true);
     }
 
     ArchRule modulesAreFreeOfCycles() {
         return slices().matching(rootPackage + ".(*)..")
-                .should().beFreeOfCycles()
+                .should()
+                .beFreeOfCycles()
                 .as("모듈 간 의존이 순환하지 않는다")
                 .allowEmptyShould(true);
     }
 
     /** 채팅방 생성·폐쇄는 chat 이 study 의 이벤트를 받아서 한다. 공개 service 를 거치는 참조도 금지다 (PLAN X-8). */
     ArchRule studyDoesNotDependOnChat() {
-        return noClasses().that().resideInAPackage(rootPackage + ".study..")
-                .should().dependOnClassesThat().resideInAPackage(rootPackage + ".chat..")
+        return noClasses()
+                .that()
+                .resideInAPackage(rootPackage + ".study..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(rootPackage + ".chat..")
                 .as("study 는 chat 에 의존하지 않는다 (방향은 chat → study)")
                 .allowEmptyShould(true);
     }
@@ -129,7 +143,8 @@ final class ModuleBoundaryRules {
 
     private DescribedPredicate<JavaClass> areInAFeatureModule() {
         return DescribedPredicate.describe(
-                "are in a feature module", javaClass -> featureModuleOf(javaClass).isPresent());
+                "are in a feature module",
+                javaClass -> featureModuleOf(javaClass).isPresent());
     }
 
     /** 루트 바로 아래 패키지 이름. 루트 밖이거나 루트에 직접 있거나 common 이면 비어 있다. */

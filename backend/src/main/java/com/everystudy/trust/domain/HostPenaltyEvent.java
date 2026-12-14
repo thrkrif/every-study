@@ -37,11 +37,10 @@ public class HostPenaltyEvent {
     @Column(name = "occurred_at", nullable = false)
     private Instant occurredAt;
 
-    protected HostPenaltyEvent() {
-    }
+    protected HostPenaltyEvent() {}
 
-    public static HostPenaltyEvent of(long hostId, long studyId, int points, HostPenaltyReason reason,
-            Instant occurredAt) {
+    public static HostPenaltyEvent of(
+            long hostId, long studyId, int points, HostPenaltyReason reason, Instant occurredAt) {
         HostPenaltyEvent event = new HostPenaltyEvent();
         event.hostId = hostId;
         event.studyId = studyId;

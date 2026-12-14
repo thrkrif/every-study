@@ -24,8 +24,7 @@ public class ChatNotice {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected ChatNotice() {
-    }
+    protected ChatNotice() {}
 
     public static ChatNotice of(long roomId, String content, long updatedBy, Instant now) {
         ChatNotice notice = new ChatNotice();

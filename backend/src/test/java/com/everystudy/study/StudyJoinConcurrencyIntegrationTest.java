@@ -80,7 +80,8 @@ class StudyJoinConcurrencyIntegrationTest extends IntegrationTestSupport {
                 .<Callable<String>>map(userId -> () -> attempt(studyId, userId))
                 .toList());
 
-        assertThat(outcomes).containsOnlyKeys(JOINED, "STUDY_FULL")
+        assertThat(outcomes)
+                .containsOnlyKeys(JOINED, "STUDY_FULL")
                 .containsEntry(JOINED, 1L)
                 .containsEntry("STUDY_FULL", (long) applicants.size() - 1);
         assertThat(activeMembers(studyId)).isEqualTo(CAPACITY);
@@ -98,11 +99,16 @@ class StudyJoinConcurrencyIntegrationTest extends IntegrationTestSupport {
         }
         Map<String, Long> outcomes = runTogether(tasks);
 
-        assertThat(outcomes).containsOnlyKeys(JOINED, "ALREADY_JOINED")
+        assertThat(outcomes)
+                .containsOnlyKeys(JOINED, "ALREADY_JOINED")
                 .containsEntry(JOINED, 1L)
                 .containsEntry("ALREADY_JOINED", (long) DUPLICATE_REQUESTS - 1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_member WHERE study_id = ? AND user_id = ?",
-                Integer.class, studyId, applicantId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM study_member WHERE study_id = ? AND user_id = ?",
+                        Integer.class,
+                        studyId,
+                        applicantId))
+                .isEqualTo(1);
     }
 
     /**
@@ -160,27 +166,36 @@ class StudyJoinConcurrencyIntegrationTest extends IntegrationTestSupport {
     /** 주최자가 연 모집 중인 스터디와 주최자 참여 행. 입장 기준과 희망 직군 없음. */
     private long study(int capacity) {
         Instant startAt = now.plus(2, ChronoUnit.DAYS);
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, 'ACTIVE', ?, ?)
-                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity,
-                utc(now), utc(now));
+                """,
+                hostId,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 
     private int activeMembers(long studyId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM study_member WHERE study_id = ? AND status = 'ACTIVE'",
-                Integer.class, studyId);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM study_member WHERE study_id = ? AND status = 'ACTIVE'", Integer.class, studyId);
     }
 
     private static LocalDateTime utc(Instant instant) {

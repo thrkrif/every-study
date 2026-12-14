@@ -20,12 +20,10 @@ class ConfigurationPropertiesTest {
 
     @Validated
     @ConfigurationProperties("everystudy.sample")
-    record SampleProperties(@Min(1) int limit) {
-    }
+    record SampleProperties(@Min(1) int limit) {}
 
     @EnableConfigurationProperties(SampleProperties.class)
-    static class SampleConfig {
-    }
+    static class SampleConfig {}
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
@@ -34,14 +32,16 @@ class ConfigurationPropertiesTest {
     @Test
     @DisplayName("설정값이 타입 있는 속성 객체에 묶인다")
     void bindsValueToTypedProperties() {
-        runner.withPropertyValues("everystudy.sample.limit=3").run(context ->
-                assertThat(context.getBean(SampleProperties.class).limit()).isEqualTo(3));
+        runner.withPropertyValues("everystudy.sample.limit=3")
+                .run(context -> assertThat(
+                                context.getBean(SampleProperties.class).limit())
+                        .isEqualTo(3));
     }
 
     @Test
     @DisplayName("검증에 어긋난 설정값이면 기동이 실패한다")
     void failsToStartOnInvalidValue() {
-        runner.withPropertyValues("everystudy.sample.limit=0").run(context ->
-                assertThat(context).hasFailed());
+        runner.withPropertyValues("everystudy.sample.limit=0")
+                .run(context -> assertThat(context).hasFailed());
     }
 }

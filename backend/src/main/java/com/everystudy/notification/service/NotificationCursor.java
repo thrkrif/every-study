@@ -17,11 +17,9 @@ final class NotificationCursor {
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
 
-    record Position(Instant visibleAt, long id) {
-    }
+    record Position(Instant visibleAt, long id) {}
 
-    private NotificationCursor() {
-    }
+    private NotificationCursor() {}
 
     static String encode(Instant visibleAt, long id) {
         return ENCODER.encodeToString(("N|" + visibleAt + "|" + id).getBytes(StandardCharsets.UTF_8));

@@ -3,18 +3,18 @@ package com.everystudy.common.error;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.Valid;
-import java.time.Instant;
-import java.util.Map;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -39,8 +39,8 @@ class GlobalExceptionHandlerTest {
 
         @Bean
         SecurityFilterChain openFilterChain(HttpSecurity http) throws Exception {
-            return http
-                    .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+            return http.authorizeHttpRequests(
+                            authorize -> authorize.anyRequest().permitAll())
                     .csrf(AbstractHttpConfigurer::disable)
                     .build();
         }
@@ -49,8 +49,7 @@ class GlobalExceptionHandlerTest {
     @RestController
     static class ProbeController {
 
-        record ProbeRequest(@NotBlank String name) {
-        }
+        record ProbeRequest(@NotBlank String name) {}
 
         @GetMapping("/probe/business")
         void business() {
@@ -58,21 +57,18 @@ class GlobalExceptionHandlerTest {
         }
 
         @PostMapping("/probe/validation")
-        void validation(@Valid @RequestBody ProbeRequest request) {
-        }
+        void validation(@Valid @RequestBody ProbeRequest request) {}
 
         @GetMapping("/probe/param")
-        void param(@RequestParam int size) {
-        }
+        void param(@RequestParam int size) {}
 
         @GetMapping("/probe/constraint")
-        void constraint(@RequestParam @Min(1) int size) {
-        }
+        void constraint(@RequestParam @Min(1) int size) {}
 
         @GetMapping("/probe/business-with-properties")
         void businessWithProperties() {
-            throw new BusinessException(CommonErrorCode.FORBIDDEN, null,
-                    Map.of("until", Instant.parse("2026-11-25T05:00:00Z")));
+            throw new BusinessException(
+                    CommonErrorCode.FORBIDDEN, null, Map.of("until", Instant.parse("2026-11-25T05:00:00Z")));
         }
 
         @GetMapping("/probe/lock-timeout")
@@ -137,16 +133,20 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("본문 검증 실패는 VALIDATION_FAILED 와 필드 오류 목록으로 응답한다")
     void invalidBodyBecomesValidationFailed() {
-        assertThat(mvc.post().uri("/probe/validation")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"\"}"))
+        assertThat(mvc.post()
+                        .uri("/probe/validation")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\"}"))
                 .hasStatus(400)
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
                 .bodyJson()
                 .satisfies(json -> {
                     assertThat(json).extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
                     assertThat(json).extractingPath("$.errors[0].field").isEqualTo("name");
-                    assertThat(json).extractingPath("$.errors[0].message").asString().isNotBlank();
+                    assertThat(json)
+                            .extractingPath("$.errors[0].message")
+                            .asString()
+                            .isNotBlank();
                     assertThat(json).extractingPath("$.traceId").asString().isNotBlank();
                 });
     }
@@ -157,15 +157,17 @@ class GlobalExceptionHandlerTest {
         assertThat(mvc.get().uri("/probe/nowhere"))
                 .hasStatus(404)
                 .bodyJson()
-                .extractingPath("$.code").isEqualTo("NOT_FOUND");
+                .extractingPath("$.code")
+                .isEqualTo("NOT_FOUND");
     }
 
     @Test
     @DisplayName("읽을 수 없는 JSON 본문은 VALIDATION_FAILED 와 빈 필드 오류 목록으로 응답한다")
     void malformedBodyBecomesValidationFailed() {
-        assertThat(mvc.post().uri("/probe/validation")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":"))
+        assertThat(mvc.post()
+                        .uri("/probe/validation")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":"))
                 .hasStatus(400)
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
                 .bodyJson()
@@ -191,13 +193,10 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("빠진 필수 파라미터는 VALIDATION_FAILED 와 파라미터 이름으로 응답한다")
     void missingParameterBecomesValidationFailed() {
-        assertThat(mvc.get().uri("/probe/param"))
-                .hasStatus(400)
-                .bodyJson()
-                .satisfies(json -> {
-                    assertThat(json).extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
-                    assertThat(json).extractingPath("$.errors[0].field").isEqualTo("size");
-                });
+        assertThat(mvc.get().uri("/probe/param")).hasStatus(400).bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+            assertThat(json).extractingPath("$.errors[0].field").isEqualTo("size");
+        });
     }
 
     @Test
@@ -209,7 +208,10 @@ class GlobalExceptionHandlerTest {
                 .satisfies(json -> {
                     assertThat(json).extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
                     assertThat(json).extractingPath("$.errors[0].field").isEqualTo("size");
-                    assertThat(json).extractingPath("$.errors[0].message").asString().isNotBlank();
+                    assertThat(json)
+                            .extractingPath("$.errors[0].message")
+                            .asString()
+                            .isNotBlank();
                 });
     }
 
@@ -247,7 +249,8 @@ class GlobalExceptionHandlerTest {
     @DisplayName("요청마다 traceId 가 다르다")
     void traceIdDiffersPerRequest() throws Exception {
         String first = mvc.get().uri("/probe/business").exchange().getResponse().getContentAsString();
-        String second = mvc.get().uri("/probe/business").exchange().getResponse().getContentAsString();
+        String second =
+                mvc.get().uri("/probe/business").exchange().getResponse().getContentAsString();
 
         assertThat(first).isNotEqualTo(second);
     }

@@ -28,13 +28,14 @@ public record StudySearchCondition(
         Cursor cursor,
         int size) {
 
-    public enum Sort { LATEST, DEADLINE }
+    public enum Sort {
+        LATEST,
+        DEADLINE
+    }
 
     /** 시작 시각 구간. {@code from} 이상, {@code before} 미만 */
-    public record StartRange(Instant from, Instant before) {
-    }
+    public record StartRange(Instant from, Instant before) {}
 
     /** 직전 페이지 마지막 항목. 최신순은 {@code id} 만, 마감임박순은 {@code startAt} 과 {@code id} 를 쓴다. */
-    public record Cursor(long id, Instant startAt) {
-    }
+    public record Cursor(long id, Instant startAt) {}
 }

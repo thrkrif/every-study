@@ -5,5 +5,4 @@ package com.everystudy.study.event;
  *
  * @param reason {@code study.cancel_reason} 값 ({@code HOST_LEFT} 등)
  */
-public record StudyCancelled(long studyId, String reason) {
-}
+public record StudyCancelled(long studyId, String reason) {}

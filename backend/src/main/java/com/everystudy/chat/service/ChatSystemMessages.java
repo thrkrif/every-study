@@ -30,8 +30,12 @@ class ChatSystemMessages {
     private final TimeProvider time;
     private final ApplicationEventPublisher events;
 
-    ChatSystemMessages(ChatRoomRepository rooms, ChatMessageRepository messages, UserDirectory users,
-            TimeProvider time, ApplicationEventPublisher events) {
+    ChatSystemMessages(
+            ChatRoomRepository rooms,
+            ChatMessageRepository messages,
+            UserDirectory users,
+            TimeProvider time,
+            ApplicationEventPublisher events) {
         this.rooms = rooms;
         this.messages = messages;
         this.users = users;
@@ -59,9 +63,17 @@ class ChatSystemMessages {
     private void post(long studyId, String content) {
         rooms.findByStudyId(studyId).ifPresent(room -> {
             ChatMessage saved = messages.saveAndFlush(ChatMessage.system(room.getId(), content, time.now()));
-            events.publishEvent(new ChatBroadcaster.MessageSent(studyId, new ChatRoomService.MessageView(
-                    saved.getId(), saved.getKind().name(), null, null, saved.getContent(), false, false,
-                    saved.getCreatedAt())));
+            events.publishEvent(new ChatBroadcaster.MessageSent(
+                    studyId,
+                    new ChatRoomService.MessageView(
+                            saved.getId(),
+                            saved.getKind().name(),
+                            null,
+                            null,
+                            saved.getContent(),
+                            false,
+                            false,
+                            saved.getCreatedAt())));
         });
     }
 

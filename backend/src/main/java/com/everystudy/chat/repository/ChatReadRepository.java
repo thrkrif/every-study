@@ -26,7 +26,11 @@ public class ChatReadRepository {
                 INSERT INTO chat_read_state (room_id, user_id, last_read_message_id)
                 VALUES (:roomId, :userId, :last)
                 ON DUPLICATE KEY UPDATE last_read_message_id = GREATEST(last_read_message_id, :last)
-                """).param("roomId", roomId).param("userId", userId).param("last", lastReadMessageId).update();
+                """)
+                .param("roomId", roomId)
+                .param("userId", userId)
+                .param("last", lastReadMessageId)
+                .update();
     }
 
     /**
@@ -43,7 +47,11 @@ public class ChatReadRepository {
                   AND (m.sender_id IS NULL
                        OR (m.sender_id <> :userId
                            AND m.sender_id NOT IN (SELECT b.blocked_id FROM block b WHERE b.blocker_id = :userId)))
-                """).param("roomId", roomId).param("userId", userId).query(Long.class).single();
+                """)
+                .param("roomId", roomId)
+                .param("userId", userId)
+                .query(Long.class)
+                .single();
     }
 
     /** {@code candidates} 중 {@code blockerId} 가 차단한 사용자. */
@@ -51,8 +59,12 @@ public class ChatReadRepository {
         if (candidates.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(jdbc.sql("SELECT blocked_id FROM block WHERE blocker_id = :blocker AND blocked_id IN (:ids)")
-                .param("blocker", blockerId).param("ids", candidates).query(Long.class).list());
+        return new HashSet<>(
+                jdbc.sql("SELECT blocked_id FROM block WHERE blocker_id = :blocker AND blocked_id IN (:ids)")
+                        .param("blocker", blockerId)
+                        .param("ids", candidates)
+                        .query(Long.class)
+                        .list());
     }
 
     /** {@code candidates} 중 {@code blockedId} 를 차단한 사용자. */
@@ -60,24 +72,35 @@ public class ChatReadRepository {
         if (candidates.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(jdbc.sql("SELECT blocker_id FROM block WHERE blocked_id = :blocked AND blocker_id IN (:ids)")
-                .param("blocked", blockedId).param("ids", candidates).query(Long.class).list());
+        return new HashSet<>(
+                jdbc.sql("SELECT blocker_id FROM block WHERE blocked_id = :blocked AND blocker_id IN (:ids)")
+                        .param("blocked", blockedId)
+                        .param("ids", candidates)
+                        .query(Long.class)
+                        .list());
     }
 
     /** 차단한다. 이미 차단했으면 아무 일도 없다 (멱등). */
     public void block(long blockerId, long blockedId, Instant now) {
         jdbc.sql("INSERT IGNORE INTO block (blocker_id, blocked_id, created_at) VALUES (:blocker, :blocked, :now)")
-                .param("blocker", blockerId).param("blocked", blockedId).param("now", now).update();
+                .param("blocker", blockerId)
+                .param("blocked", blockedId)
+                .param("now", now)
+                .update();
     }
 
     /** 차단을 푼다. 차단하지 않았어도 아무 일도 없다 (멱등). */
     public void unblock(long blockerId, long blockedId) {
         jdbc.sql("DELETE FROM block WHERE blocker_id = :blocker AND blocked_id = :blocked")
-                .param("blocker", blockerId).param("blocked", blockedId).update();
+                .param("blocker", blockerId)
+                .param("blocked", blockedId)
+                .update();
     }
 
     /** 방의 읽음 위치를 모두 지운다 (메시지 삭제와 함께). */
     public void deleteReadStates(long roomId) {
-        jdbc.sql("DELETE FROM chat_read_state WHERE room_id = :roomId").param("roomId", roomId).update();
+        jdbc.sql("DELETE FROM chat_read_state WHERE room_id = :roomId")
+                .param("roomId", roomId)
+                .update();
     }
 }

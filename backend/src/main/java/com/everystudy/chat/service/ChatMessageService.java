@@ -42,9 +42,16 @@ public class ChatMessageService {
     private final RateLimiter limiter;
     private final RateLimitProperties rateLimits;
 
-    ChatMessageService(StudySessions sessions, ChatRoomRepository rooms, ChatMessageRepository messages,
-            UserDirectory users, TimeProvider time, ApplicationEventPublisher events,
-            ChatMessageNotifier notifier, RateLimiter limiter, RateLimitProperties rateLimits) {
+    ChatMessageService(
+            StudySessions sessions,
+            ChatRoomRepository rooms,
+            ChatMessageRepository messages,
+            UserDirectory users,
+            TimeProvider time,
+            ApplicationEventPublisher events,
+            ChatMessageNotifier notifier,
+            RateLimiter limiter,
+            RateLimitProperties rateLimits) {
         this.sessions = sessions;
         this.rooms = rooms;
         this.messages = messages;
@@ -62,8 +69,8 @@ public class ChatMessageService {
      */
     @Transactional(readOnly = true)
     public void requireMember(long studyId, long userId) {
-        StudySessions.Session session = sessions.read(studyId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        StudySessions.Session session =
+                sessions.read(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
@@ -88,14 +95,20 @@ public class ChatMessageService {
         limiter.check("chat-send", "u" + userId, rateLimits.chatSendPerMinute(), Duration.ofMinutes(1));
         String text = content == null ? "" : content.strip();
         if (text.isEmpty() || text.length() > CONTENT_MAX) {
-            throw new InvalidInputException(List.of(new FieldViolation("content",
-                    "메시지는 1자 이상 " + CONTENT_MAX + "자 이하여야 합니다")));
+            throw new InvalidInputException(
+                    List.of(new FieldViolation("content", "메시지는 1자 이상 " + CONTENT_MAX + "자 이하여야 합니다")));
         }
         ChatRoom room = room(studyId);
         ChatMessage saved = messages.saveAndFlush(ChatMessage.text(room.getId(), userId, text, time.now()));
         PublicUser sender = users.findPublic(Set.of(userId)).get(userId);
-        ChatRoomService.MessageView view = new ChatRoomService.MessageView(saved.getId(), saved.getKind().name(),
-                userId, sender == null ? null : sender.nickname(), saved.getContent(), false, false,
+        ChatRoomService.MessageView view = new ChatRoomService.MessageView(
+                saved.getId(),
+                saved.getKind().name(),
+                userId,
+                sender == null ? null : sender.nickname(),
+                saved.getContent(),
+                false,
+                false,
                 saved.getCreatedAt());
         events.publishEvent(new ChatBroadcaster.MessageSent(studyId, view));
         notifier.notifyNewMessage(studyId, userId);

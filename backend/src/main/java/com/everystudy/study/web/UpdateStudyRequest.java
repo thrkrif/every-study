@@ -24,8 +24,11 @@ record UpdateStudyRequest(
     }
 
     StudyUpdateService.Changes toChanges() {
-        Study.Place mapped = place == null ? null
-                : new Study.Place(place.name().strip(), place.address().strip(),
+        Study.Place mapped = place == null
+                ? null
+                : new Study.Place(
+                        place.name().strip(),
+                        place.address().strip(),
                         place.latitude().setScale(6, RoundingMode.HALF_UP),
                         place.longitude().setScale(6, RoundingMode.HALF_UP));
         return new StudyUpdateService.Changes(title, description, startAt, durationMin, mapped);

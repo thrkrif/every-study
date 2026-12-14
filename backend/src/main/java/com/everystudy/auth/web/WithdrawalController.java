@@ -25,8 +25,8 @@ class WithdrawalController {
     }
 
     @DeleteMapping("/api/v1/me")
-    ResponseEntity<Void> withdraw(@AuthenticationPrincipal LoginUser user, HttpServletRequest request,
-            HttpServletResponse response) {
+    ResponseEntity<Void> withdraw(
+            @AuthenticationPrincipal LoginUser user, HttpServletRequest request, HttpServletResponse response) {
         withdrawal.withdraw(user.userId());
         cookies.clear(response);
         csrfTokens.saveToken(null, request, response);

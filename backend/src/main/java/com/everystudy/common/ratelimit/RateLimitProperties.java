@@ -22,5 +22,4 @@ public record RateLimitProperties(
         @Min(1) @DefaultValue("20") int joinPerMinute,
         @Min(1) @DefaultValue("20") int reportPerHour,
         @Min(1) @DefaultValue("60") int chatSendPerMinute,
-        @Min(1) @DefaultValue("120") int publicReadPerMinute) {
-}
+        @Min(1) @DefaultValue("120") int publicReadPerMinute) {}

@@ -40,8 +40,10 @@ class RateLimiterTest {
             limiter.check("join", "u1", 3, Duration.ofMinutes(1));
         }
 
-        assertThatCode(() -> limiter.check("join", "u2", 3, Duration.ofMinutes(1))).doesNotThrowAnyException();
-        assertThatCode(() -> limiter.check("report", "u1", 3, Duration.ofMinutes(1))).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.check("join", "u2", 3, Duration.ofMinutes(1)))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> limiter.check("report", "u1", 3, Duration.ofMinutes(1)))
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -52,6 +54,7 @@ class RateLimiterTest {
         }
         clock.set("2026-11-23T03:01:00Z");
 
-        assertThatCode(() -> limiter.check("join", "u1", 3, Duration.ofMinutes(1))).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.check("join", "u1", 3, Duration.ofMinutes(1)))
+                .doesNotThrowAnyException();
     }
 }

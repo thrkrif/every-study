@@ -15,8 +15,7 @@ class TokenPropertiesTest {
     private static final String KEY = "unit-test-signing-key-0123456789abcdef";
 
     @EnableConfigurationProperties(TokenProperties.class)
-    static class Config {
-    }
+    static class Config {}
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
@@ -35,8 +34,8 @@ class TokenPropertiesTest {
     @Test
     @DisplayName("서명 키가 32자보다 짧으면 기동이 실패한다")
     void failsToStartWithShortKey() {
-        runner.withPropertyValues("everystudy.auth.token.signing-key=too-short").run(context ->
-                assertThat(context).hasFailed());
+        runner.withPropertyValues("everystudy.auth.token.signing-key=too-short")
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

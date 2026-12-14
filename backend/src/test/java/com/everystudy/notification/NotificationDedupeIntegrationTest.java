@@ -56,8 +56,8 @@ class NotificationDedupeIntegrationTest extends IntegrationTestSupport {
     void recordingTwiceKeepsOne(NotificationType type) {
         Instant now = Instant.now();
         String key = type.name() + ":" + studyId + ":" + userId;
-        NotificationRequest request = NotificationRequest.allChannels(userId, type, studyId, "제목", "내용", key, now,
-                now.plus(Duration.ofHours(1)));
+        NotificationRequest request = NotificationRequest.allChannels(
+                userId, type, studyId, "제목", "내용", key, now, now.plus(Duration.ofHours(1)));
 
         boolean first = Boolean.TRUE.equals(tx.execute(status -> recorder.record(request)));
         boolean second = Boolean.TRUE.equals(tx.execute(status -> recorder.record(request)));
@@ -66,6 +66,7 @@ class NotificationDedupeIntegrationTest extends IntegrationTestSupport {
         assertThat(second).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = ?", Integer.class, type.name()))
                 .isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
+                .isEqualTo(2);
     }
 }

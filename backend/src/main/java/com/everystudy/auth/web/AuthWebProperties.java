@@ -15,9 +15,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("everystudy.auth.web")
 public record AuthWebProperties(
-        @NotBlank String frontendUrl,
-        @DefaultValue("true") boolean cookieSecure,
-        String cookieDomain) {
+        @NotBlank String frontendUrl, @DefaultValue("true") boolean cookieSecure, String cookieDomain) {
 
     /** 온보딩을 마친 회원이 로그인 뒤 가는 곳. */
     String homeUrl() {
