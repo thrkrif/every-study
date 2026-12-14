@@ -37,6 +37,8 @@ Spring Boot REST API. 구조와 규칙은 [ARCHITECTURE](../docs/ARCHITECTURE.md
 | 의존성을 바꾼 뒤 잠금 파일 갱신 | `./gradlew dependencies --write-locks` |
 | 마이그레이션 파일명·번호 검사 | `bash ../tools/flyway-check.sh` |
 
+백엔드 Java 를 스테이징한 커밋은 pre-commit 훅이 `spotlessCheck` 를 실행해 포맷이 어긋나면 막는다 (`tools/spotless-staged-check.sh`, 고치지는 않는다). 막히면 `./gradlew spotlessApply` 후 다시 `git add` 한다. Java 를 바꾸지 않은 커밋에서는 Gradle 을 실행하지 않는다.
+
 모듈 경계 검사(`com.everystudy.architecture`)가 실패하면 메시지에 나온 의존을 없애는 쪽으로 코드를 옮긴다. 규칙은 [ARCHITECTURE 3장](../docs/ARCHITECTURE.md)에 있다.
 
 ## 로컬 실행
