@@ -14,17 +14,19 @@ import { onlineLabel } from "@/lib/meeting";
 import {
   fetchStudies,
   type StudyFilters,
+  type StudyKind,
   type StudySort,
 } from "@/lib/api/studies";
+import { useMyRegionOnly } from "@/lib/myRegionPreference";
 import { useMetaOptions, useSession } from "@/lib/session";
 import { codeNames, regionChoices } from "@/lib/studyFormat";
 import { dateOptions } from "./studies/new/rules";
 import styles from "./StudyListView.module.css";
 
 const ALL = "";
-const MY_REGION = "MY_REGION";
 const MY_JOB = "myJob";
 const HIDE_CLOSED = "hideClosed";
+const MY_REGION_ONLY = "myRegionOnly";
 
 /** 목록 순서는 시작이 빠른 순 하나로 둔다. 날짜 띠로 고르는 화면이라 정렬 칩을 두지 않는다 (DESIGN 6장) */
 const SORT: StudySort = "deadline";
@@ -48,6 +50,7 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
       : undefined;
 
   const [region, setRegion] = useState(ALL);
+  const [kind, setKind] = useState(ALL);
   const [topic, setTopic] = useState(ALL);
   const [job, setJob] = useState(ALL);
   const [toggles, setToggles] = useState<string[]>([]);
@@ -57,11 +60,15 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
   const [date, setDate] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // "내 지역"은 아직 회원의 첫 번째 권역이다. 내 지역 여러 개와 켜기·끄기는 T-087 에서 바꾼다 (PRD 4.3)
-  const myRegion = me?.regionCodes[0];
+  // "내 지역만"(PRD 4.3): 온보딩한 회원만. 켜면 내 지역(권역 1~3개)으로 거르고 지역 필터는 숨긴다.
+  // 비대면은 지역이 없어 켜도 보인다 (서버가 넣어 준다)
+  const [myRegionOnlyPreferred, setMyRegionOnly] = useMyRegionOnly();
+  const myRegions = me?.regionCodes ?? [];
+  const myRegionOnly = myRegions.length > 0 && myRegionOnlyPreferred;
 
   const filters: StudyFilters = {
-    regionCode: region === MY_REGION ? myRegion : region || undefined,
+    regionCodes: myRegionOnly ? myRegions : region ? [region] : undefined,
+    kind: (kind || undefined) as StudyKind | undefined,
     topicCode: topic || undefined,
     jobCode: job || undefined,
     // 내 직군 필터는 온보딩을 마친 회원만 쓸 수 있다 (API 4장)
@@ -71,7 +78,8 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
     sort: SORT,
   };
   const activeCount =
-    [region, topic, job, date].filter(Boolean).length + (filters.myJob ? 1 : 0);
+    [myRegionOnly ? ALL : region, kind, topic, job, date].filter(Boolean)
+      .length + (filters.myJob ? 1 : 0);
 
   const studies = useInfiniteQuery({
     queryKey: ["studies", filters],
@@ -121,6 +129,7 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
 
   const clearFilters = () => {
     setRegion(ALL);
+    setKind(ALL);
     setTopic(ALL);
     setJob(ALL);
     setToggles([]);
@@ -153,18 +162,29 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
         >
           {meta.data && (
             <>
+              {!myRegionOnly && (
+                <ChoiceChips
+                  legend="지역"
+                  choices={[
+                    { value: ALL, label: "전체" },
+                    ...regionChoices(meta.data.regions).map((choice) => ({
+                      value: choice.code,
+                      label: choice.label,
+                    })),
+                  ]}
+                  value={region}
+                  onChange={setRegion}
+                />
+              )}
               <ChoiceChips
-                legend="지역"
+                legend="진행 방식"
                 choices={[
                   { value: ALL, label: "전체" },
-                  ...(myRegion ? [{ value: MY_REGION, label: "내 지역" }] : []),
-                  ...regionChoices(meta.data.regions).map((choice) => ({
-                    value: choice.code,
-                    label: choice.label,
-                  })),
+                  { value: "OFFLINE", label: "대면" },
+                  { value: "ONLINE", label: "비대면" },
                 ]}
-                value={region}
-                onChange={setRegion}
+                value={kind}
+                onChange={setKind}
               />
               <ChoiceChips
                 legend="주제"
@@ -224,9 +244,21 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
             <CheckChips
               legend="보기"
               hideLegend
-              choices={[{ value: HIDE_CLOSED, label: "마감 가리기" }]}
-              values={hideClosed ? [HIDE_CLOSED] : []}
-              onChange={(values) => setHideClosed(values.includes(HIDE_CLOSED))}
+              choices={[
+                ...(myRegions.length > 0
+                  ? [{ value: MY_REGION_ONLY, label: "내 지역만" }]
+                  : []),
+                { value: HIDE_CLOSED, label: "마감 가리기" },
+              ]}
+              values={[
+                ...(myRegionOnly ? [MY_REGION_ONLY] : []),
+                ...(hideClosed ? [HIDE_CLOSED] : []),
+              ]}
+              onChange={(values) => {
+                setHideClosed(values.includes(HIDE_CLOSED));
+                if (myRegions.length > 0)
+                  setMyRegionOnly(values.includes(MY_REGION_ONLY));
+              }}
             />
           </div>
 

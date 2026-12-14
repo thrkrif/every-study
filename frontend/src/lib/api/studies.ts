@@ -86,7 +86,9 @@ export type StudySort = "latest" | "deadline";
 
 /** 목록 조건 (API 4장 목록 조회). 비운 값은 보내지 않는다 */
 export type StudyFilters = {
-  regionCode?: string;
+  /** 이 권역들의 대면 스터디. 비대면은 이 조건과 관계없이 나온다 (PRD 4.3) */
+  regionCodes?: string[];
+  kind?: StudyKind;
   topicCode?: string;
   jobCode?: string;
   myJob?: boolean;
@@ -104,7 +106,9 @@ export function fetchStudies(
   signal?: AbortSignal,
 ): Promise<StudyPage> {
   const params = new URLSearchParams();
-  if (filters.regionCode) params.set("regionCode", filters.regionCode);
+  if (filters.regionCodes && filters.regionCodes.length > 0)
+    params.set("regionCodes", filters.regionCodes.join(","));
+  if (filters.kind) params.set("kind", filters.kind);
   if (filters.topicCode) params.set("topicCode", filters.topicCode);
   if (filters.jobCode) params.set("jobCode", filters.jobCode);
   if (filters.myJob) params.set("myJob", "true");
