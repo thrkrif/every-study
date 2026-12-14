@@ -4,7 +4,7 @@ version: "0.47"
 based_on:
   - docs/PRD.md@0.25
   - docs/ARCHITECTURE.md@0.24
-  - docs/DATA-MODEL.md@0.37
+  - docs/DATA-MODEL.md@0.38
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**

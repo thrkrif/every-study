@@ -4,7 +4,7 @@ version: "0.64"
 based_on:
   - docs/PRD.md@0.25
   - docs/ARCHITECTURE.md@0.24
-  - docs/DATA-MODEL.md@0.37
+  - docs/DATA-MODEL.md@0.38
   - docs/API.md@0.47
 ---
 
