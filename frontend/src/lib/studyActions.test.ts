@@ -23,7 +23,17 @@ const BASE = {
   memberCount: 2,
   targetJobCodes: [],
   myState: "NONE",
+  entryCriteria: { minAttendanceRate: null },
 } as unknown as StudyDetail;
+
+const rated = (rate: number) => ({
+  attendanceRate: rate,
+  windowCount: 10,
+  noShow: 0,
+  late: 0,
+  lateCancel: 0,
+  isNewcomer: false,
+});
 
 function context(
   study: Partial<StudyDetail> = {},
@@ -39,6 +49,7 @@ function context(
       ["IT", "IT·개발"],
       ["DESIGN", "디자인"],
     ]),
+    myAttendance: null,
     ...rest,
   };
 }
@@ -132,6 +143,25 @@ describe("actionOf", () => {
       "join-blocked",
     );
   });
+
+  it("출석률이 최소 출석률보다 낮으면 숫자와 함께 막고, 신규이거나 모르면 신청할 수 있다", () => {
+    const study = { entryCriteria: { minAttendanceRate: 70 } };
+    expect(actionOf(context(study, { myAttendance: rated(50) }))).toEqual({
+      kind: "join-blocked",
+      text: "출석률 70% 이상만 참여할 수 있는 스터디예요.\n내 출석률은 50%예요.",
+    });
+    expect(actionOf(context(study, { myAttendance: rated(70) })).kind).toBe(
+      "join",
+    );
+    expect(
+      actionOf(
+        context(study, {
+          myAttendance: { ...rated(0), attendanceRate: null, isNewcomer: true },
+        }),
+      ).kind,
+    ).toBe("join");
+    expect(actionOf(context(study)).kind).toBe("join");
+  });
 });
 
 describe("jobCategoryOf", () => {
@@ -152,6 +182,20 @@ describe("actionErrorText", () => {
     expect(actionErrorText(error("ENTRY_CRITERIA_NOT_MET"))).toContain(
       "최소 출석률",
     );
+    expect(
+      actionErrorText(error("ENTRY_CRITERIA_NOT_MET"), {
+        minRate: 70,
+        myRate: 55.5,
+      }),
+    ).toBe(
+      "출석률 70% 이상만 참여할 수 있는 스터디예요.\n내 출석률은 55.5%예요.",
+    );
+    expect(
+      actionErrorText(error("ENTRY_CRITERIA_NOT_MET"), {
+        minRate: 70,
+        myRate: null,
+      }),
+    ).toBe("출석률 70% 이상만 참여할 수 있는 스터디예요.");
     expect(actionErrorText(error("LOCK_TIMEOUT"))).toContain("한 번 더");
     expect(actionErrorText(error("JOB_NOT_ALLOWED"))).toContain("희망 직군");
     expect(

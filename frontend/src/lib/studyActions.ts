@@ -7,6 +7,7 @@ import type {
   HostOutcome,
   LeavePreview,
   StudyDetail,
+  Trust,
 } from "./api/studies";
 
 /** 지금 보여 줄 행동. 화면은 이 값 하나로 버튼과 안내를 그린다 */
@@ -31,7 +32,25 @@ export type ActionContext = {
   jobCategory: string | null;
   /** 직군 코드 → 이름 (안내 문구용) */
   jobNames: ReadonlyMap<string, string>;
+  /** 내 출석 지표. 아직 못 읽었으면 null 이고, 그때는 서버 검증에 맡긴다 */
+  myAttendance: Trust | null;
 };
+
+/** 신규가 아닐 때의 내 출석률. 신규이거나 모르면 null (신규는 입장 기준을 받지 않는다, PRD 4.7) */
+export function ratedAttendance(trust: Trust | null): number | null {
+  if (!trust || trust.isNewcomer) return null;
+  return trust.attendanceRate;
+}
+
+/** 최소 출석률 미달 안내. 내 출석률을 알면 함께 보여 준다 */
+export function entryCriteriaText(
+  minRate: number | null,
+  myRate: number | null,
+): string {
+  if (minRate === null) return "최소 출석률을 충족하지 못해 참여할 수 없어요.";
+  const head = `출석률 ${minRate}% 이상만 참여할 수 있는 스터디예요.`;
+  return myRate === null ? head : `${head}\n내 출석률은 ${myRate}%예요.`;
+}
 
 /** 직군 코드(대분류 또는 세부 직무)에서 대분류 코드를 찾는다. 목록에 없으면 null */
 export function jobCategoryOf(
@@ -119,11 +138,25 @@ export function actionOf(context: ActionContext): StudyAction {
       text: `희망 직군(${names.join(", ")})이 아니라 참여할 수 없어요.`,
     };
   }
+  const minRate = study.entryCriteria.minAttendanceRate;
+  const myRate = ratedAttendance(context.myAttendance);
+  if (minRate !== null && myRate !== null && myRate < minRate) {
+    return { kind: "join-blocked", text: entryCriteriaText(minRate, myRate) };
+  }
   return { kind: "join" };
 }
 
-/** 신청·대기·나가기 실패를 한 문장으로. 서버 문구가 아니라 코드로 정한다 (API 1장) */
-export function actionErrorText(error: unknown): string {
+/**
+ * 신청·대기·나가기 실패를 한 문장으로. 서버 문구가 아니라 코드로 정한다 (API 1장).
+ * 입장 기준 미달은 스터디 기준과 내 출석률을 알면 숫자로 알려 준다.
+ */
+export function actionErrorText(
+  error: unknown,
+  criteria: { minRate: number | null; myRate: number | null } = {
+    minRate: null,
+    myRate: null,
+  },
+): string {
   if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
   switch (error.code) {
     case "STUDY_FULL":
@@ -137,7 +170,7 @@ export function actionErrorText(error: unknown): string {
     case "ALREADY_WAITING":
       return "이미 대기 중이에요.";
     case "ENTRY_CRITERIA_NOT_MET":
-      return "최소 출석률을 충족하지 못해 참여할 수 없어요.";
+      return entryCriteriaText(criteria.minRate, criteria.myRate);
     case "JOB_NOT_ALLOWED":
       return "희망 직군이 아니라 참여할 수 없어요.";
     case "USER_RESTRICTED":
