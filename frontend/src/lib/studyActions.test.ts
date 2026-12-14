@@ -150,7 +150,7 @@ describe("actionErrorText", () => {
   it("오류 코드별 안내를 낸다", () => {
     expect(actionErrorText(error("STUDY_FULL"))).toContain("대기하기");
     expect(actionErrorText(error("ENTRY_CRITERIA_NOT_MET"))).toContain(
-      "입장 기준",
+      "최소 출석률",
     );
     expect(actionErrorText(error("LOCK_TIMEOUT"))).toContain("한 번 더");
     expect(actionErrorText(error("JOB_NOT_ALLOWED"))).toContain("희망 직군");

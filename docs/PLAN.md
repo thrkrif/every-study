@@ -2,10 +2,10 @@
 status: draft
 version: "0.64"
 based_on:
-  - docs/PRD.md@0.24
+  - docs/PRD.md@0.25
   - docs/ARCHITECTURE.md@0.24
-  - docs/DATA-MODEL.md@0.36
-  - docs/API.md@0.46
+  - docs/DATA-MODEL.md@0.37
+  - docs/API.md@0.47
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획

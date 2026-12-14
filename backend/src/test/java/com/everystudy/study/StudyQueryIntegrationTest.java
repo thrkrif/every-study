@@ -100,7 +100,7 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
                     {"nextCursor": null, "items": [{"id": %d, "title": "모각코", "topicCode": "DEVELOPMENT", "districtCode": "BUSAN",
                      "startAt": "%s", "durationMin": 120, "capacity": 4, "memberCount": 2, "recruiting": true,
                      "targetJobCodes": ["IT", "PUBLIC"],
-                     "entryCriteria": {"minAttendanceRate": 70, "allowNewcomer": true},
+                     "entryCriteria": {"minAttendanceRate": 70},
                      "host": {"userId": %d, "nickname": "주최자",
                               "stats": {"hostedCount": 0, "leftWithinWindowCount": 0, "showCountOnly": true}}}]}
                     """, id, inHours(30), hostId));

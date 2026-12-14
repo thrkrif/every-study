@@ -107,14 +107,13 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
 
         Map<String, Object> study = jdbc.queryForMap(
                 "SELECT host_id, kind, title, status, capacity, duration_min, session_date, min_attendance_rate, "
-                        + "allow_newcomer, latitude FROM study");
+                        + "latitude FROM study");
         assertThat(study)
                 .containsEntry("host_id", userId())
                 .containsEntry("kind", "OFFLINE")
                 .containsEntry("title", "모각코")
                 .containsEntry("status", "ACTIVE")
-                .containsEntry("min_attendance_rate", 70)
-                .containsEntry("allow_newcomer", true);
+                .containsEntry("min_attendance_rate", 70);
         assertThat(((Number) study.get("capacity")).intValue()).isEqualTo(4);
         assertThat(((Number) study.get("duration_min")).intValue()).isEqualTo(120);
         assertThat(study.get("session_date").toString()).isEqualTo(start.toLocalDate().toString());
@@ -139,16 +138,16 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("희망 직군을 비우면 행이 없고(직군 무관), 신규 허용은 생략하면 허용이다")
+    @DisplayName("희망 직군을 비우면 행이 없고(직군 무관), 최소 출석률은 비울 수 있다")
     void emptyTargetJobsMeansAnyone() {
         String body = body(kstAt(2, LocalTime.of(10, 0)), 60, "[]")
-                .replace(", \"allowNewcomer\": true", "").replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
+                .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
 
         assertThat(create(body)).hasStatus(201);
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_target_job", Integer.class)).isZero();
-        assertThat(jdbc.queryForMap("SELECT min_attendance_rate, allow_newcomer FROM study"))
-                .containsEntry("min_attendance_rate", null).containsEntry("allow_newcomer", true);
+        assertThat(jdbc.queryForMap("SELECT min_attendance_rate FROM study"))
+                .containsEntry("min_attendance_rate", null);
     }
 
     @Test
@@ -238,7 +237,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                  "topicCode": "DEVELOPMENT", "districtCode": "SEOUL", "targetJobCodes": %s,
                  "place": {"name": "스터디 카페", "address": "경기 수원시 장안구", "latitude": 37.3, "longitude": 127.0100004},
                  "startAt": "%s", "durationMin": %d, "capacity": 4,
-                 "minAttendanceRate": 70, "allowNewcomer": true}
+                 "minAttendanceRate": 70}
                 """.formatted(targetJobCodes, start.toInstant(), durationMin);
     }
 

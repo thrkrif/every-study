@@ -157,7 +157,6 @@ export function fieldTarget(
       return { step: "place", key: "place" };
     case "capacity":
     case "minAttendanceRate":
-    case "allowNewcomer":
       return { step: "people", key: root };
     default:
       return undefined;

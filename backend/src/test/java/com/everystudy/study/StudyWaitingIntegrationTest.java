@@ -138,13 +138,9 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("입장 기준을 충족하지 못하면 대기도 409 ENTRY_CRITERIA_NOT_MET (신규 불허, 최소 출석률 미달)")
+    @DisplayName("최소 출석률에 못 미치면 대기도 409 ENTRY_CRITERIA_NOT_MET")
     void entryCriteriaNotMet() {
         long id = fullStudy(inHours(48));
-        jdbc.update("UPDATE study SET allow_newcomer = FALSE, min_attendance_rate = NULL WHERE id = ?", id);
-
-        assertCode(wait(id, waiter), 409, "ENTRY_CRITERIA_NOT_MET");
-
         jdbc.update("UPDATE study SET min_attendance_rate = 70 WHERE id = ?", id);
         jdbc.update("""
                 INSERT INTO user_trust_summary (user_id, counted, attended, late, no_show, late_cancel, rate,
@@ -170,7 +166,12 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
     @DisplayName("정원에 여유가 있으면 입장 기준보다 먼저 STUDY_NOT_FULL (여유가 있으면 신청을 안내한다)")
     void notFullComesBeforeCriteria() {
         long id = study(inHours(48), 4);
-        jdbc.update("UPDATE study SET allow_newcomer = FALSE WHERE id = ?", id);
+        jdbc.update("UPDATE study SET min_attendance_rate = 70 WHERE id = ?", id);
+        jdbc.update("""
+                INSERT INTO user_trust_summary (user_id, counted, attended, late, no_show, late_cancel, rate,
+                    recalculated_at)
+                VALUES (?, 10, 0, 0, 0, 0, 0.00, ?)
+                """, waiterId, utc(now));
 
         assertCode(wait(id, waiter), 409, "STUDY_NOT_FULL");
     }

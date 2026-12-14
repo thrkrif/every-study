@@ -14,7 +14,6 @@ export type CreateStudyInput = {
   durationMin: number;
   capacity: number;
   minAttendanceRate: number | null;
-  allowNewcomer: boolean;
 };
 
 export function createStudy(input: CreateStudyInput): Promise<{ id: number }> {
@@ -47,7 +46,6 @@ export type StudyHost = {
 
 export type EntryCriteria = {
   minAttendanceRate: number | null;
-  allowNewcomer: boolean;
 };
 
 /** 목록의 한 항목 (`GET /studies`) */

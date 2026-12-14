@@ -137,7 +137,7 @@ export function actionErrorText(error: unknown): string {
     case "ALREADY_WAITING":
       return "이미 대기 중이에요.";
     case "ENTRY_CRITERIA_NOT_MET":
-      return "입장 기준(출석률·신규 제한)을 충족하지 못해 참여할 수 없어요.";
+      return "최소 출석률을 충족하지 못해 참여할 수 없어요.";
     case "JOB_NOT_ALLOWED":
       return "희망 직군이 아니라 참여할 수 없어요.";
     case "USER_RESTRICTED":

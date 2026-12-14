@@ -65,10 +65,10 @@ final class StudyJoinRules {
         }
     }
 
-    /** 신규는 신규 허용 여부만, 신규가 아니면 최소 출석률(있을 때만)로 판단한다 (PRD 4.7). */
+    /** 신규는 늘 통과하고, 신규가 아니면 최소 출석률(있을 때만)로 판단한다 (PRD 4.7). */
     private static boolean meetsEntryCriteria(AttendanceStanding standing, Study.EntryCriteria criteria) {
         if (standing.newcomer()) {
-            return criteria.allowNewcomer();
+            return true;
         }
         Integer minimum = criteria.minAttendanceRate();
         return minimum == null || standing.rate().compareTo(BigDecimal.valueOf(minimum)) >= 0;

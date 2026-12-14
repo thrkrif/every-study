@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.36"
+version: "0.37"
 based_on:
-  - docs/PRD.md@0.24
+  - docs/PRD.md@0.25
   - docs/ARCHITECTURE.md@0.24
 covers:
   - backend/src/main/java/com/everystudy/user/**
@@ -116,7 +116,7 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 | session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다 |
 | capacity | TINYINT | 정원 (주최자 포함). 범위는 PRD 4.14 |
 | min_attendance_rate | TINYINT NULL | 입장 기준: 최소 출석률(%). `NULL`이면 기준 없음 |
-| allow_newcomer | BOOLEAN | 입장 기준: 신규 허용 (기본 `TRUE`) |
+| allow_newcomer | BOOLEAN | 쓰지 않음. 신규 허용/불허가 없어져(PRD 4.7 v0.25) 앱이 읽거나 쓰지 않고 기본 `TRUE` 로 남는다. 열을 지우는 것은 별도 마이그레이션으로 한다 |
 | status | VARCHAR(10) | `ACTIVE` / `ENDED` / `CANCELLED` (PRD 4.14) |
 | cancel_reason | VARCHAR(20) NULL | `HOST_LEFT`(주최자만 남고 포기), `OPERATOR`(강제 종료, T-054) |
 | judged_at | DATETIME(6) NULL | 출석 판정 완료 시각. 노쇼 후보 판정 작업의 멱등 표시 |

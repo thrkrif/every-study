@@ -131,7 +131,6 @@ function CreateStudyForm({
     Math.min(Math.max(4, rules.capacityMin), rules.capacityMax),
   );
   const [minRate, setMinRate] = useState<number | null>(null);
-  const [allowNewcomer, setAllowNewcomer] = useState(true);
 
   const minuteOfDay =
     hour12 === undefined
@@ -203,7 +202,6 @@ function CreateStudyForm({
         durationMin: effectiveDuration,
         capacity,
         minAttendanceRate: minRate,
-        allowNewcomer,
       }),
     onSuccess: ({ id }) => router.push(`/studies/${id}`),
     onError: (error) => {
@@ -491,15 +489,10 @@ function CreateStudyForm({
                 {errorOf("minAttendanceRate")}
               </p>
             )}
-            <ChoiceChips
-              legend="출석 기록이 없는 신규 회원"
-              choices={[
-                { value: "yes", label: "받아요" },
-                { value: "no", label: "받지 않아요" },
-              ]}
-              value={allowNewcomer ? "yes" : "no"}
-              onChange={(value) => setAllowNewcomer(value === "yes")}
-            />
+            <p className={styles.help}>
+              출석 기록이 3회 미만인 신규 회원은 기준과 관계없이 참여할 수
+              있어요.
+            </p>
           </section>
         )}
 
@@ -533,7 +526,11 @@ function CreateStudyForm({
               <SummaryRow term="정원" value={`${capacity}명`} />
               <SummaryRow
                 term="입장 기준"
-                value={`${minRate === null ? "출석률 기준 없음" : `출석률 ${minRate}% 이상`} · 신규 ${allowNewcomer ? "받음" : "받지 않음"}`}
+                value={
+                  minRate === null
+                    ? "출석률 기준 없음"
+                    : `출석률 ${minRate}% 이상`
+                }
               />
             </dl>
             <p className={styles.band}>

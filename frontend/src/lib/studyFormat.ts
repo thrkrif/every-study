@@ -137,7 +137,6 @@ export function entryCriteriaTexts(criteria: EntryCriteria): string[] {
   if (criteria.minAttendanceRate !== null) {
     texts.push(`출석률 ${criteria.minAttendanceRate}% 이상`);
   }
-  if (!criteria.allowNewcomer) texts.push("신규 제외");
   return texts.length > 0 ? texts : ["누구나"];
 }
 
