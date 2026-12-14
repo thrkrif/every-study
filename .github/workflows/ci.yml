@@ -232,6 +232,17 @@ jobs:
         run: bash tools/tests/remote-deploy.sh
 
 
+  # ── 프로젝트 2. pre-commit 포맷 검사 스크립트 (tools/spotless-staged-check.sh) ─
+  precommit-scripts:
+    name: precommit-scripts (포맷 검사 스크립트 자체 테스트)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 포맷 검사 스크립트 자체 테스트 (Gradle 은 가짜)
+        run: bash tools/tests/spotless-staged-check.sh
+
+
   # ── 필수 상태 검사용 집계 ─────────────────────────────────
   # 서버 규칙에는 이 job("CI 통과") 하나만 필수로 지정하면 된다.
   # 건너뛴 job(skipped)은 통과로, 실패·취소는 실패로 본다. 프로젝트 job 을 더하면 needs 에도 넣는다.
@@ -239,7 +250,7 @@ jobs:
   ci-pass:
     name: CI 통과
     if: always()
-    needs: [policy, secrets, docs, hooks, migrations, changes, backend, frontend, deploy-scripts]
+    needs: [policy, secrets, docs, hooks, migrations, changes, backend, frontend, deploy-scripts, precommit-scripts]
     runs-on: ubuntu-latest
     steps:
       - name: 결과 집계
