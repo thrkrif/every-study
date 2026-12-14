@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.everystudy.attendance.service.AttendanceProperties;
 import com.everystudy.meta.service.MetaOptions;
 import com.everystudy.meta.service.MetaOptionsService;
+import com.everystudy.study.service.OnlineMeetingProperties;
 import com.everystudy.study.service.StudyProperties;
 import com.everystudy.user.service.ProfileProperties;
 import java.util.List;
@@ -17,7 +18,13 @@ class MetaOptionsServiceTest {
             new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
     private static MetaOptions options(StudyProperties study, AttendanceProperties attendance) {
-        return new MetaOptionsService(study, attendance, new ProfileProperties(3)).options();
+        return new MetaOptionsService(
+                        study,
+                        attendance,
+                        new ProfileProperties(3),
+                        new OnlineMeetingProperties(List.of(
+                                new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg")))))
+                .options();
     }
 
     @Test
@@ -62,6 +69,8 @@ class MetaOptionsServiceTest {
         assertThat(gyeonggi.children().getFirst().description()).isEqualTo("수원·용인·화성·오산·평택·안성");
         assertThat(options.regions().get(2).code()).isEqualTo("INCHEON");
         assertThat(options.profile()).isEqualTo(new MetaOptions.Profile(3));
+        assertThat(options.online().meetingServices())
+                .containsExactly(new MetaOptions.MeetingService("DISCORD", "디스코드", List.of("discord.gg")));
         assertThat(options.topics())
                 .extracting(MetaOptions.Option::code)
                 .containsExactly("JOB_PREP", "CERTIFICATE", "LANGUAGE", "CIVIL_SERVICE", "DEVELOPMENT", "ETC");

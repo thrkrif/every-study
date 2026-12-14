@@ -138,6 +138,59 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("비대면은 장소 없이 회의 링크로 만들고, 링크 호스트로 회의 서비스를 정해 저장한다. 권역은 없다")
+    void createsOnlineStudy() {
+        String online = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
+                .replace(
+                        "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
+                        "\"kind\": \"ONLINE\", \"meetingUrl\": \" https://us02web.zoom.us/j/123 \",");
+
+        assertThat(create(online)).hasStatus(201);
+
+        assertThat(jdbc.queryForMap(
+                        "SELECT kind, district_code, place_name, latitude, meeting_url, meeting_service FROM study"))
+                .containsEntry("kind", "ONLINE")
+                .containsEntry("district_code", null)
+                .containsEntry("place_name", null)
+                .containsEntry("latitude", null)
+                .containsEntry("meeting_url", "https://us02web.zoom.us/j/123")
+                .containsEntry("meeting_service", "ZOOM");
+    }
+
+    @Test
+    @DisplayName("비대면에 받지 않는 링크·장소를 넣거나, 대면에 회의 링크를 넣으면 400 이고 아무것도 만들지 않는다")
+    void rejectsMismatchedVenue() {
+        String base = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]");
+        String onlineWithPlace = base.replace(
+                "\"title\":", "\"kind\": \"ONLINE\", \"meetingUrl\": \"https://discord.gg/x\", \"title\":");
+        String onlineBadLink = base.replace(
+                        "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
+                        "")
+                .replace("\"title\":", "\"kind\": \"ONLINE\", \"meetingUrl\": \"http://discord.gg/x\", \"title\":");
+        String offlineWithLink = base.replace("\"title\":", "\"meetingUrl\": \"https://discord.gg/x\", \"title\":");
+
+        assertThat(create(onlineWithPlace))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("place");
+        assertThat(create(onlineBadLink))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("meetingUrl");
+        assertThat(create(offlineWithLink))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("meetingUrl");
+        assertThat(count("study")).isZero();
+    }
+
+    @Test
     @DisplayName("세션 날짜는 KST 날짜다 (00:30 KST 시작이면 UTC 로는 전날)")
     void sessionDateIsKst() {
         ZonedDateTime start = kstAt(3, LocalTime.of(0, 30));

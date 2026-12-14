@@ -4,6 +4,7 @@ import com.everystudy.common.code.RegionCode;
 import com.everystudy.common.error.FieldViolation;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -25,15 +26,14 @@ final class StudyCreationRules {
 
     private StudyCreationRules() {}
 
-    static List<FieldViolation> check(CreateStudyCommand command, Instant now, StudyProperties properties) {
+    static List<FieldViolation> check(
+            CreateStudyCommand command, Instant now, StudyProperties properties, OnlineMeetingProperties online) {
         List<FieldViolation> violations = checkSchedule(command.startAt(), command.durationMin(), now, properties);
+        checkVenue(command, online, violations);
 
         if (!capacityInRange(command.capacity(), properties)) {
             violations.add(new FieldViolation(
                     "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다"));
-        }
-        if (regionOf(command.place()).isEmpty()) {
-            violations.add(addressViolation());
         }
         Integer rate = command.entryCriteria().minAttendanceRate();
         if (rate != null && !properties.minAttendanceRateOptions().contains(rate)) {
@@ -50,6 +50,42 @@ final class StudyCreationRules {
         checkStart(startAt, now, properties, violations);
         checkDuration(startAt, durationMin, properties, violations);
         return violations;
+    }
+
+    /** 진행 방식에 맞는 항목만 있어야 한다: 대면은 장소(권역을 정할 수 있는 주소), 비대면은 받는 회의 링크 (PRD 4.2). */
+    private static void checkVenue(
+            CreateStudyCommand command, OnlineMeetingProperties online, List<FieldViolation> violations) {
+        if (command.kind() == StudyKind.OFFLINE) {
+            if (command.place() == null) {
+                violations.add(new FieldViolation("place", "필수 값입니다"));
+            } else if (regionOf(command.place()).isEmpty()) {
+                violations.add(addressViolation());
+            }
+            if (command.meetingUrl() != null) {
+                violations.add(new FieldViolation("meetingUrl", "대면 스터디에는 회의 링크를 넣지 않습니다"));
+            }
+            return;
+        }
+        if (command.place() != null) {
+            violations.add(new FieldViolation("place", "비대면 스터디에는 장소를 넣지 않습니다"));
+        }
+        meetingViolation(command.meetingUrl(), online).ifPresent(violations::add);
+    }
+
+    /** 회의 링크 검사. 개설과 링크 수정이 같은 규칙을 쓴다. */
+    static Optional<FieldViolation> meetingViolation(String meetingUrl, OnlineMeetingProperties online) {
+        if (meetingUrl == null || meetingUrl.isBlank()) {
+            return Optional.of(new FieldViolation("meetingUrl", "필수 값입니다"));
+        }
+        if (online.serviceOf(meetingUrl).isEmpty()) {
+            String names = String.join(
+                    "·",
+                    online.meetingServices().stream()
+                            .map(OnlineMeetingProperties.MeetingService::name)
+                            .toList());
+            return Optional.of(new FieldViolation("meetingUrl", names + "의 https 링크만 넣을 수 있습니다"));
+        }
+        return Optional.empty();
     }
 
     /** 장소 주소로 정한 권역 (PRD 4.2·4.3). 개설과 장소 수정이 같은 규칙을 쓴다. */

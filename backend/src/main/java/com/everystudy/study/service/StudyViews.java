@@ -56,9 +56,11 @@ public final class StudyViews {
     /** 목록 카드 (PRD 4.3). */
     public record Summary(
             long id,
+            String kind,
             String title,
             String topicCode,
             String districtCode,
+            String meetingService,
             Instant startAt,
             int durationMin,
             int capacity,
@@ -74,14 +76,20 @@ public final class StudyViews {
     /**
      * 상세 (PRD 4.3, API 4장).
      *
+     * @param meetingService 비대면의 회의 서비스 코드. 누구나 본다. 대면이면 {@code null}
+     * @param meetingUrl     비대면 회의 링크. 내가 {@code ACTIVE} 참여자(주최자 포함)일 때만 값이 있다 (PRD 4.2)
+     * @param place          대면의 장소. 비대면이면 {@code null}
      * @param waitingCount 주최자에게만 값이 있다. 체크인 오픈 이후의 대기 행은 세지 않는다 (PLAN X-16)
      */
     public record Detail(
             long id,
+            String kind,
             String title,
             String description,
             String topicCode,
             String districtCode,
+            String meetingService,
+            String meetingUrl,
             Study.Place place,
             Instant startAt,
             int durationMin,

@@ -151,8 +151,8 @@ class ScheduledNotificationIntegrationTest extends IntegrationTestSupport {
         publish(new StudyCreated(id, hostId));
 
         Instant newStart = start.plus(Duration.ofDays(1));
-        tx.executeWithoutResult(
-                status -> updates.update(id, hostId, new StudyUpdateService.Changes(null, null, newStart, null, null)));
+        tx.executeWithoutResult(status ->
+                updates.update(id, hostId, new StudyUpdateService.Changes(null, null, null, newStart, null, null)));
 
         assertThat(types(id, hostId)).hasSize(3);
         assertThat(secondsBeforeStart("CHECKIN_OPEN", id)).isEqualTo(600);

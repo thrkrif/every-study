@@ -4,6 +4,7 @@ import com.everystudy.attendance.service.AttendanceProperties;
 import com.everystudy.common.code.JobCode;
 import com.everystudy.common.code.RegionCode;
 import com.everystudy.common.code.TopicCode;
+import com.everystudy.study.service.OnlineMeetingProperties;
 import com.everystudy.study.service.StudyProperties;
 import com.everystudy.user.service.ProfileProperties;
 import java.util.ArrayList;
@@ -23,11 +24,17 @@ public class MetaOptionsService {
     private final StudyProperties study;
     private final AttendanceProperties attendance;
     private final ProfileProperties profile;
+    private final OnlineMeetingProperties online;
 
-    public MetaOptionsService(StudyProperties study, AttendanceProperties attendance, ProfileProperties profile) {
+    public MetaOptionsService(
+            StudyProperties study,
+            AttendanceProperties attendance,
+            ProfileProperties profile,
+            OnlineMeetingProperties online) {
         this.study = study;
         this.attendance = attendance;
         this.profile = profile;
+        this.online = online;
     }
 
     public MetaOptions options() {
@@ -46,7 +53,11 @@ public class MetaOptionsService {
                         study.durationMinuteUnit(),
                         study.durationMinMinutes(),
                         List.copyOf(study.minAttendanceRateOptions())),
-                new MetaOptions.Checkin(attendance.checkinRadiusMeters()));
+                new MetaOptions.Checkin(attendance.checkinRadiusMeters()),
+                new MetaOptions.Online(online.meetingServices().stream()
+                        .map(service -> new MetaOptions.MeetingService(
+                                service.code(), service.name(), List.copyOf(service.hosts())))
+                        .toList()));
     }
 
     /** 권역을 화면 순서로 두되, 묶음이 있는 권역은 그 묶음이 처음 나온 자리에 묶음의 {@code children} 으로 모은다. */

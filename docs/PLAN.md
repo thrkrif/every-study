@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.67"
+version: "0.68"
 based_on:
   - docs/PRD.md@0.27
   - docs/ARCHITECTURE.md@0.25
@@ -308,12 +308,8 @@ based_on:
 - [x] T-083 [FE] 내 지역 고르기 (온보딩·정보 수정)
   - FR: FR-0106
 
-- [ ] T-084 [BE] 비대면 스터디 개설·수정과 회의 링크
-  - 선행: T-082
-  - 참조: PRD 4.2, DATA-MODEL `study`, API 4장
-  - 완료: 마이그레이션: `study.kind`에 `ONLINE`, 지역·장소 열 `NULL` 허용, `meeting_url`, 진행 방식 `CHECK` · 개설·수정 검증(대면/비대면 필수 항목, 링크 `https`와 허용 호스트, 설정 `everystudy.study.online.meeting-services`) · 링크 호스트로 `meeting_service` 저장(링크 수정 때 다시 정함) · 목록·상세의 `kind`·`meetingService`(누구나), 상세 `meetingUrl`(참여자만)·`place` `null` · 메타 옵션 `online.meetingServices` · 비대면 체크인 오픈 알림 문구 · 테스트: 링크 공개 범위(비회원·회원·참여자·주최자), 허용 호스트 경계(하위 도메인, `http`, 다른 호스트)
+- [x] T-084 [BE] 비대면 스터디 개설·수정과 회의 링크
   - FR: FR-0203
-  - 문서: DATA-MODEL `study`, API 4장·7장 확인
 
 - [ ] T-085 [FE] 비대면 스터디 만들기·상세·관리
   - 선행: T-084

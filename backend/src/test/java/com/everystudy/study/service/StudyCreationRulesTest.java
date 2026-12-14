@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.everystudy.common.error.FieldViolation;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,6 +23,25 @@ class StudyCreationRulesTest {
     private static final StudyProperties PROPERTIES =
             new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
+    static final OnlineMeetingProperties ONLINE = new OnlineMeetingProperties(List.of(
+            new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
+            new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"))));
+
+    private static CreateStudyCommand online(Study.Place place, String meetingUrl) {
+        return new CreateStudyCommand(
+                StudyKind.ONLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                place,
+                meetingUrl,
+                Instant.parse("2026-11-12T01:00:00Z"),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+    }
+
     /** 2026-11-11 (수) 10:00 KST. 개설 가능 범위의 마지막 날은 2026-11-25 (KST). */
     private static final Instant NOW = Instant.parse("2026-11-11T01:00:00Z");
 
@@ -32,11 +52,13 @@ class StudyCreationRulesTest {
     private static CreateStudyCommand command(
             String startAt, int durationMin, int capacity, Integer rate, String address) {
         return new CreateStudyCommand(
+                StudyKind.OFFLINE,
                 "모각코",
                 "같이 공부해요. 조용히 집중하는 모임입니다.",
                 "DEVELOPMENT",
                 Set.of(),
                 new Study.Place("카페", address, new BigDecimal("37.300000"), new BigDecimal("127.010000")),
+                null,
                 Instant.parse(startAt),
                 durationMin,
                 capacity,
@@ -44,7 +66,7 @@ class StudyCreationRulesTest {
     }
 
     private static List<String> violatedFields(CreateStudyCommand command) {
-        return StudyCreationRules.check(command, NOW, PROPERTIES).stream()
+        return StudyCreationRules.check(command, NOW, PROPERTIES, ONLINE).stream()
                 .map(FieldViolation::field)
                 .toList();
     }
@@ -164,6 +186,50 @@ class StudyCreationRulesTest {
         assertThat(StudyCreationRules.regionOf(suwon.place())).contains("GYEONGGI_SOUTH");
         assertThat(violatedFields(suwon)).isEmpty();
         assertThat(violatedFields(unknown)).containsExactly("place.address");
+    }
+
+    @Test
+    @DisplayName("비대면은 받는 서비스의 회의 링크가 있어야 하고 장소를 넣을 수 없다")
+    void onlineVenue() {
+        Study.Place place = command("2026-11-12T01:00:00Z", 60, 4, null).place();
+
+        assertThat(violatedFields(online(null, "https://discord.gg/abc"))).isEmpty();
+        assertThat(violatedFields(online(null, null))).containsExactly("meetingUrl");
+        assertThat(violatedFields(online(null, "https://example.com/meet"))).containsExactly("meetingUrl");
+        assertThat(violatedFields(online(place, "https://discord.gg/abc"))).containsExactly("place");
+    }
+
+    @Test
+    @DisplayName("대면은 장소가 있어야 하고 회의 링크를 넣을 수 없다")
+    void offlineVenue() {
+        CreateStudyCommand valid = command("2026-11-12T01:00:00Z", 60, 4, null);
+        CreateStudyCommand noPlace = new CreateStudyCommand(
+                StudyKind.OFFLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                null,
+                null,
+                valid.startAt(),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+        CreateStudyCommand withLink = new CreateStudyCommand(
+                StudyKind.OFFLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                valid.place(),
+                "https://zoom.us/j/1",
+                valid.startAt(),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+
+        assertThat(violatedFields(noPlace)).containsExactly("place");
+        assertThat(violatedFields(withLink)).containsExactly("meetingUrl");
     }
 
     @Test

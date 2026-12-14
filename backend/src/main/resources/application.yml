@@ -92,6 +92,21 @@ everystudy:
     # study 행 락 대기 시간 (ADR-0004 결정 5, 기본값의 원본은 ARCHITECTURE 4.2). 넘으면 409 LOCK_TIMEOUT
     lock:
       timeout: 3s
+    # 비대면 회의 링크로 받는 서비스 (PRD 4.2). 호스트 자신 또는 그 하위 도메인을 받는다. 서비스를 더하려면 여기만 바꾼다
+    online:
+      meeting-services:
+        - code: DISCORD
+          name: 디스코드
+          hosts: [discord.gg, discord.com]
+        - code: ZOOM
+          name: 줌
+          hosts: [zoom.us]
+        - code: ZEP
+          name: 젭
+          hosts: [zep.us]
+        - code: GOOGLE_MEET
+          name: 구글 미트
+          hosts: [meet.google.com]
   attendance:
     checkin-radius-meters: 150   # PRD 4.6
     attended-within-minutes: 10  # PRD 4.6: 시작 후 10분까지는 출석, 그 뒤 체크인 마감까지는 지각

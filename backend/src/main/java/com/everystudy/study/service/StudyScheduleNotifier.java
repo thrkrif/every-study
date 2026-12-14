@@ -6,6 +6,7 @@ import com.everystudy.notification.service.NotificationRequest;
 import com.everystudy.notification.service.NotificationType;
 import com.everystudy.notification.service.ScheduledNotificationCanceller;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.event.MemberJoined;
 import com.everystudy.study.event.MemberLeft;
 import com.everystudy.study.event.StudyCancelled;
@@ -116,7 +117,8 @@ class StudyScheduleNotifier {
                 study,
                 NotificationType.CHECKIN_OPEN,
                 "체크인이 열렸어요",
-                "'" + title + "' 모임 체크인을 할 수 있어요. 장소에 도착하면 체크인해 주세요.",
+                "'" + title + "' 모임 체크인을 할 수 있어요. "
+                        + (study.getKind() == StudyKind.ONLINE ? "주최자가 알려 주는 코드로 체크인해 주세요." : "장소에 도착하면 체크인해 주세요."),
                 openAt,
                 closeAt,
                 now);
