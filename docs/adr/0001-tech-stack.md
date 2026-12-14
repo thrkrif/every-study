@@ -40,6 +40,7 @@ PRD 는 백엔드 Spring Boot REST API, 프론트 Next.js(React) 분리 구조�
 | Next.js | 16.x, TypeScript 5.x | 문서 기준 Node 20.9 이상, TypeScript 5.1 이상 |
 | Node | 24 (LTS) | Node 20은 2026-04-30에 지원이 끝났다. Vitest 5가 22.12 이상을 요구한다. 26은 LTS 전환 시점이 확인되지 않아 제외 |
 | 린트·포맷 (프론트) | ESLint(flat config), Prettier | Next.js 16은 `next build`에서 린트를 실행하지 않으므로 npm 스크립트로 실행한다 |
+| 포맷 (백엔드) | Spotless + palantir-java-format | 2026-12-14 추가. 아래 후속 결정 참고 |
 | 테스트 (백엔드) | JUnit, Testcontainers(MySQL) | 버전은 Boot 4.1이 관리하는 값을 따른다 (T-001에서 확정). 실제 DB 로 정원 마감 동시성 검증 |
 | 테스트 (프론트) | Vitest 5, Testing Library | E2E(Playwright)는 후속 검토 |
 | 로컬 실행 | Docker Compose (MySQL) | Redis는 소규모에서 불필요 (ADR-0005) |
@@ -99,3 +100,14 @@ PRD 는 백엔드 Spring Boot REST API, 프론트 Next.js(React) 분리 구조�
 
 - 위 "CI 에서 중복·누락 검사 예정"을 구현했다. `tools/flyway-check.sh`가 파일명 형식(`V<번호>__<설명>.sql`), 번호 중복, 번호 누락(1부터 빠짐없이)을 검사하고 CI `migrations` job에서 자체 테스트와 함께 실행한다. 병합된 파일의 내용 변경은 검사하지 않는다 (Flyway 체크섬 검증에 맡긴다).
 - 모듈 경계 검사 도구(ArchUnit)의 버전은 [ADR-0003](0003-modular-monolith.md) 후속 결정에 적었다.
+
+## 후속 결정 (2026-12-14, 백엔드 포맷)
+
+에이전트와 사람이 함께 쓰는 Java 코드의 포맷을 도구로 고정해, PR diff 에 기능과 무관한 포맷 변경이 섞이지 않게 한다.
+
+- Spotless Gradle 플러그인 8.12.0 + palantir-java-format 2.103.0. 정확한 버전의 원본은 `backend/build.gradle`이다
+- palantir 를 고른 이유: google-java-format 과 규칙이 거의 같으면서 들여쓰기가 4칸이라 `.editorconfig`의 Java 설정과 맞는다. import 순서 정리와 안 쓰는 import 제거도 이 단계가 함께 한다
+- Checkstyle 은 넣지 않는다. 포맷 규칙은 Spotless 와 겹치고, 구조 규칙은 아키텍처 테스트(ADR-0003)가 검사한다
+- 검사는 `./gradlew spotlessCheck`(CI `backend` job 이 테스트 전에 실행, `check`·`build`에도 포함), 적용은 `./gradlew spotlessApply`
+- 포맷터는 Spotless 가 자체 구성으로 내려받아 `gradle.lockfile`에 들어가지 않는다. 버전은 `build.gradle`에 적은 값으로 고정된다
+- 처음 전체 적용한 커밋은 `.git-blame-ignore-revs`에 적어 `git blame`에서 건너뛴다
