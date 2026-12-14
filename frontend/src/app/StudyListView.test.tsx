@@ -230,4 +230,71 @@ describe("StudyListView", () => {
       expect(last.get("includeClosed")).toBe("true");
     });
   });
+
+  describe("내 지역만과 진행 방식 (PRD 4.3)", () => {
+    const MEMBER = {
+      id: 1,
+      nickname: "준비생",
+      jobCode: "IT",
+      regionCodes: ["GYEONGGI_SOUTH", "SEOUL"],
+      role: "USER",
+      onboarded: true,
+      joinedAt: "2026-11-01T00:00:00Z",
+    };
+
+    beforeEach(() => {
+      window.localStorage.clear();
+      const base = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        const path = new URL(String(url)).pathname.replace("/api/v1", "");
+        if (path === "/me") return json(200, MEMBER);
+        return base(url, init);
+      });
+    });
+
+    it("회원은 내 지역만이 기본으로 켜져 내 권역들로 부르고, 지역 필터는 숨긴다", async () => {
+      renderList();
+
+      expect(
+        await screen.findByRole("checkbox", { name: "내 지역만" }),
+      ).toBeChecked();
+      await waitFor(() =>
+        expect(listQueries.at(-1)?.get("regionCodes")).toBe(
+          "GYEONGGI_SOUTH,SEOUL",
+        ),
+      );
+      expect(
+        screen.queryByRole("group", { name: "지역" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("내 지역만을 끄면 지역 없이 부르고 지역 필터가 나오며, 다음에도 꺼진 채로 연다", async () => {
+      const user = userEvent.setup();
+      const { unmount } = renderList();
+
+      await user.click(
+        await screen.findByRole("checkbox", { name: "내 지역만" }),
+      );
+      await waitFor(() =>
+        expect(listQueries.at(-1)?.has("regionCodes")).toBe(false),
+      );
+      expect(screen.getByRole("group", { name: "지역" })).toBeInTheDocument();
+      unmount();
+
+      renderList();
+      expect(
+        await screen.findByRole("checkbox", { name: "내 지역만" }),
+      ).not.toBeChecked();
+    });
+
+    it("진행 방식을 비대면으로 고르면 kind=ONLINE 으로 부른다", async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await user.click(await screen.findByRole("radio", { name: "비대면" }));
+      await waitFor(() =>
+        expect(listQueries.at(-1)?.get("kind")).toBe("ONLINE"),
+      );
+    });
+  });
 });
