@@ -30,11 +30,11 @@ export function LoginView({ error }: { error?: string }) {
     <main className={styles.page}>
       <div className={styles.card}>
         <div className={styles.intro}>
-          <h1 className={styles.title}>약속 지키는 사람들의 스터디</h1>
+          <h1 className={styles.title}>혼자 하던 공부, 이제 같이 해요</h1>
           <p className={styles.lead}>
-            근처에서 열리는 오프라인 스터디를 찾고,
+            비슷한 일 하는 사람들끼리 모여서
             <br />
-            출석 기록으로 믿을 수 있는 사람과 만나요.
+            공부하고 소통해요.
           </p>
         </div>
 
