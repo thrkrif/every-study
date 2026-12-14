@@ -237,11 +237,11 @@ covers:
                "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30,
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },
   "checkin": { "radiusMeters": 150 },
-  "online":  { "meetingHosts": [{ "name": "디스코드", "hosts": ["discord.gg", "discord.com"] },
-                                { "name": "줌", "hosts": ["zoom.us"] }] } }
+  "online":  { "meetingServices": [{ "code": "DISCORD", "name": "디스코드", "hosts": ["discord.gg", "discord.com"] },
+                                   { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"] }] } }
 ```
 - 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
-- `online.meetingHosts`는 회의 링크로 받는 서비스와 그 호스트다. 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 목록의 원본은 설정 `everystudy.study.online.meeting-hosts`다.
+- `online.meetingServices`는 회의 링크로 받는 서비스(디스코드·줌·젭·구글 미트)와 그 호스트다. 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.
 - 수치는 서버 설정값이라 바뀔 수 있다. 클라이언트는 값을 따로 갖지 않고 이 응답을 쓴다. 다른 설정값은 그 기능의 작업에서 더한다.
 
@@ -262,7 +262,7 @@ covers:
 | `topicCode` | 주제 코드 |
 | `kind` | `OFFLINE`(대면) / `ONLINE`(비대면). 생략하면 `OFFLINE` (PRD 4.2) |
 | (지역) | 요청에 받지 않는다. 대면이면 서버가 `place.address`의 시·도와 시·군·구 이름으로 권역을 정한다. 정할 수 없는 주소는 `place.address` 오류. 예전 요청의 `districtCode`는 무시한다 |
-| `meetingUrl` | 비대면만 필수, 대면이면 보내면 안 된다. 500자 이하 `https` 주소이고 호스트가 `/meta/options`의 `online.meetingHosts` 중 하나(하위 도메인 포함) |
+| `meetingUrl` | 비대면만 필수, 대면이면 보내면 안 된다. 500자 이하 `https` 주소이고 호스트가 `/meta/options`의 `online.meetingServices` 중 하나(하위 도메인 포함). 서버가 이 호스트로 `meetingService`를 정해 저장한다 |
 | `targetJobCodes` | 직군 **대분류** 코드 목록(세부 직무는 거절). 생략하거나 비우면 직군 무관. 고르면 참여 조건이다 (PRD 4.2·4.4) |
 | `place` | 대면만 필수, 비대면이면 보내면 안 된다. `name` 100자, `address` 200자 이하. 좌표는 소수점 6자리로 저장한다 |
 | `startAt` | 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지). `startMinuteUnit`분 단위이고 초가 없다 |
@@ -277,7 +277,7 @@ covers:
 | 파라미터 | 뜻 |
 |---|---|
 | `regionCodes` | 권역 코드를 쉼표로(예: `GYEONGGI_SOUTH,SEOUL`). 그 권역의 대면 스터디. 생략하면 전체. "내 지역만"은 클라이언트가 내 지역 코드로 부른다 |
-| `kind` | `OFFLINE` / `ONLINE`. 생략하면 둘 다. **비대면 스터디는 `regionCodes`와 관계없이 나온다**(`kind=OFFLINE`이면 빠진다, PRD 4.3) |
+| `kind` | `OFFLINE` / `ONLINE`. 생략하면 둘 다. 목록 항목에는 `kind`와 `meetingService`(비대면의 회의 서비스 코드, 대면은 `null`)가 있다. **비대면 스터디는 `regionCodes`와 관계없이 나온다**(`kind=OFFLINE`이면 빠진다, PRD 4.3) |
 | `topicCode` | 주제 |
 | `jobCode` | 직군 **대분류**. 그 직군이 희망 직군에 명시된 스터디만(직군 무관 스터디는 빠진다) |
 | `myJob=true` | 내 직군이 신청할 수 있는 스터디만: 희망 직군이 없거나 내 대분류가 있음. 로그인 필요(아니면 `401`), 직군이 없으면 `403 ONBOARDING_REQUIRED` |
@@ -304,6 +304,7 @@ covers:
 |---|---|
 | `id`, `kind`, `title`, `description`, `topicCode`, `districtCode`, `targetJobCodes`, `entryCriteria` | 개설 때 정한 값. `districtCode`는 권역 코드이고 비대면이면 `null` |
 | `place` | `{ name, address, latitude, longitude }`. 비대면이면 `null` |
+| `meetingService` | 비대면 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`/`GOOGLE_MEET`). **누구나(비회원 포함) 본다**. 대면이면 `null` (PRD 4.2) |
 | `meetingUrl` | 비대면 회의 링크. 내가 `ACTIVE` 참여자(주최자 포함)일 때만 값이 있고, 아니면(비회원 포함) `null`. 대면이면 늘 `null` (PRD 4.2) |
 | `startAt`, `durationMin`, `sessionDate` | 일정. `sessionDate`는 KST 날짜 |
 | `status` | `ACTIVE` / `ENDED` / `CANCELLED` |

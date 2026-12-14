@@ -124,6 +124,7 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 | place_address | VARCHAR(200) NULL | 비대면은 `NULL` |
 | latitude, longitude | DECIMAL(9,6) NULL | 체크인 거리 계산 기준. 비대면은 `NULL` |
 | meeting_url | VARCHAR(500) NULL | 비대면 회의 링크. 대면은 `NULL`. 참여자에게만 내준다 (API 4장) |
+| meeting_service | VARCHAR(20) NULL | 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`/`GOOGLE_MEET`). 개설·링크 수정 때 링크의 호스트로 정해 저장한다(나중에 허용 호스트 설정이 바뀌어도 표시가 흔들리지 않게). 누구나 본다. 대면은 `NULL` |
 | start_at | DATETIME(6) | 시작 시각 (UTC) |
 | duration_min | SMALLINT | 진행 시간(분). 같은 날(KST) 안에 끝나야 한다. 자정(24:00)에 끝나는 것까지 받는다 |
 | session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다 |
@@ -142,7 +143,7 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
   - `(host_id, status)` 주최 스터디 조회. 내 스터디 목록(`GET /me/studies`)은 `study_member (user_id, status)`에서 시작해 `study`로 조인한다
   - `(status, session_date)` 종료 처리 작업 (`ACTIVE`이고 `session_date`가 오늘(KST) 이전)
   - `(status, judged_at, start_at)` 출석 판정 작업
-- `CHECK` (진행 방식, PLAN T-084): `kind = 'OFFLINE'`이면 `district_code`·장소 열이 모두 있고 `meeting_url`이 없다. `kind = 'ONLINE'`이면 그 반대다.
+- `CHECK` (진행 방식, PLAN T-084): `kind = 'OFFLINE'`이면 `district_code`·장소 열이 모두 있고 `meeting_url`·`meeting_service`가 없다. `kind = 'ONLINE'`이면 그 반대다.
 - `CHECK`: `capacity BETWEEN 2 AND 6`은 쓰지 않는다. 상한이 설정값이라 DB 제약이 아니라 애플리케이션에서 검사한다 (PRD 4.14). 하한 2만 `CHECK (capacity >= 2)`로 둔다.
 
 ### `study_target_job`
