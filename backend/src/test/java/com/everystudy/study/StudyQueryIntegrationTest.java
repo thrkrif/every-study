@@ -107,16 +107,18 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("지역은 시·도로 거르고, 없는 지역 코드는 400 이다")
+        @DisplayName("지역은 권역으로 거르고, 없는 지역 코드와 묶음 이름(GYEONGGI)은 400 이다")
         void regionFilter() {
             long seoul = study("서울", "SEOUL", inHours(30), 4, List.of());
-            long gyeonggi = study("경기", "GYEONGGI", inHours(31), 4, List.of());
+            long gyeonggi = study("경기", "GYEONGGI_SOUTH", inHours(31), 4, List.of());
 
             assertThat(ids(mvc.get()
                             .uri(STUDIES)
-                            .param("regionCode", "GYEONGGI")
+                            .param("regionCode", "GYEONGGI_SOUTH")
                             .exchange()))
                     .containsExactly(gyeonggi);
+            assertThat(mvc.get().uri(STUDIES).param("regionCode", "GYEONGGI").exchange())
+                    .hasStatus(400);
             assertThat(ids(mvc.get().uri(STUDIES).param("regionCode", "SEOUL").exchange()))
                     .containsExactly(seoul);
             assertThat(mvc.get().uri(STUDIES).param("regionCode", "SUWON").exchange())
@@ -427,7 +429,7 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
 
     private void onboard(long userId, String nickname, String jobCode) {
         jdbc.update(
-                "UPDATE user SET nickname = ?, job_code = ?, district_code = 'SEOUL' WHERE id = ?",
+                "UPDATE user SET nickname = ?, job_code = ?, region_codes = 'SEOUL' WHERE id = ?",
                 nickname,
                 jobCode,
                 userId);

@@ -342,7 +342,7 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
 
     private void onboard(long userId, String nickname, String jobCode) {
         jdbc.update(
-                "UPDATE user SET nickname = ?, job_code = ?, district_code = 'SEOUL' WHERE id = ?",
+                "UPDATE user SET nickname = ?, job_code = ?, region_codes = 'SEOUL' WHERE id = ?",
                 nickname,
                 jobCode,
                 userId);

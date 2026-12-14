@@ -73,7 +73,7 @@ public class StudyCreationService {
                 command.title(),
                 command.description(),
                 command.topicCode(),
-                command.districtCode(),
+                StudyCreationRules.regionOf(command.place()).orElseThrow(),
                 command.targetJobCodes(),
                 command.place(),
                 command.startAt(),

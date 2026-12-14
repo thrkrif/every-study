@@ -1,6 +1,5 @@
 package com.everystudy.study.web;
 
-import com.everystudy.common.code.DistrictCode;
 import com.everystudy.common.code.JobCategoryCode;
 import com.everystudy.common.code.KnownTopicCode;
 import com.everystudy.study.domain.Study;
@@ -29,7 +28,6 @@ record CreateStudyRequest(
 
         @Size(max = 2000, message = "2000자 이하여야 합니다") String description,
         @NotBlank(message = "필수 값입니다") @KnownTopicCode String topicCode,
-        @NotBlank(message = "필수 값입니다") @DistrictCode String districtCode,
         List<@NotBlank(message = "필수 값입니다") @JobCategoryCode String> targetJobCodes,
         @NotNull(message = "필수 값입니다") @Valid PlaceRequest place,
         @NotNull(message = "필수 값입니다") Instant startAt,
@@ -61,7 +59,6 @@ record CreateStudyRequest(
                 title,
                 description,
                 topicCode,
-                districtCode,
                 new LinkedHashSet<>(targetJobCodes),
                 new Study.Place(
                         place.name().strip(),

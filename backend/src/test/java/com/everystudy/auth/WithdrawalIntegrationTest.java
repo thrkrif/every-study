@@ -74,7 +74,7 @@ class WithdrawalIntegrationTest extends IntegrationTestSupport {
         me = jdbc.queryForObject(
                 "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(KAKAO_ID));
         jdbc.update(
-                "UPDATE user SET nickname = '탈퇴자', job_code = 'IT_BACKEND', district_code = 'SEOUL' " + "WHERE id = ?",
+                "UPDATE user SET nickname = '탈퇴자', job_code = 'IT_BACKEND', region_codes = 'SEOUL' " + "WHERE id = ?",
                 me);
         other = user("남은 사람");
     }
@@ -87,14 +87,14 @@ class WithdrawalIntegrationTest extends IntegrationTestSupport {
         assertThat(result).hasStatus(204);
         assertThat(result.getResponse().getHeaders("Set-Cookie")).anyMatch(h -> h.contains("Max-Age=0"));
         assertThat(jdbc.queryForMap(
-                        "SELECT status, nickname, email, job_code, district_code, "
+                        "SELECT status, nickname, email, job_code, region_codes, "
                                 + "withdrawn_at IS NOT NULL AS gone FROM user WHERE id = ?",
                         me))
                 .containsEntry("status", "WITHDRAWN")
                 .containsEntry("nickname", null)
                 .containsEntry("email", null)
                 .containsEntry("job_code", null)
-                .containsEntry("district_code", null);
+                .containsEntry("region_codes", null);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM social_account WHERE user_id = ?", Integer.class, me))
                 .isZero();
         assertThat(jdbc.queryForObject(

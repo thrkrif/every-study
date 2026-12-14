@@ -30,13 +30,13 @@ public class PublicProfileService {
      *
      * @param nickname     탈퇴한 회원이면 {@code null}. 화면은 "탈퇴한 사용자"로 표시한다
      * @param jobCode      탈퇴한 회원이면 {@code null}
-     * @param districtCode 탈퇴한 회원이면 {@code null}
+     * @param regionCodes  내 지역(권역). 탈퇴한 회원이면 빈 목록
      */
     public record View(
             long id,
             String nickname,
             String jobCode,
-            String districtCode,
+            List<String> regionCodes,
             Instant joinedAt,
             StudyViews.Trust attendance,
             StudyViews.HostStats hostStats) {}
@@ -52,7 +52,7 @@ public class PublicProfileService {
                 profile.userId(),
                 profile.nickname(),
                 profile.jobCode(),
-                profile.districtCode(),
+                profile.regionCodes(),
                 profile.joinedAt(),
                 metrics.trustOf(List.of(userId)).get(userId),
                 metrics.hostStatsOf(List.of(userId)).get(userId));

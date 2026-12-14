@@ -90,7 +90,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .exchange()
                 .getResponse()
                 .getCookie("XSRF-TOKEN");
-        jdbc.update("UPDATE user SET nickname = '주최자', job_code = 'IT', district_code = 'SEOUL'");
+        jdbc.update("UPDATE user SET nickname = '주최자', job_code = 'IT', region_codes = 'SEOUL'");
     }
 
     @AfterEach
@@ -111,11 +111,13 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         assertThat(result).bodyJson().extractingPath("$.id").isEqualTo((int) id);
 
         Map<String, Object> study = jdbc.queryForMap(
-                "SELECT host_id, kind, title, status, capacity, duration_min, session_date, min_attendance_rate, "
-                        + "latitude FROM study");
+                "SELECT host_id, kind, title, district_code, status, capacity, duration_min, session_date, "
+                        + "min_attendance_rate, latitude FROM study");
         assertThat(study)
                 .containsEntry("host_id", userId())
                 .containsEntry("kind", "OFFLINE")
+                // 권역은 요청의 districtCode(예전 필드, 무시)가 아니라 장소 주소(경기 수원시)로 정한다
+                .containsEntry("district_code", "GYEONGGI_SOUTH")
                 .containsEntry("title", "모각코")
                 .containsEntry("status", "ACTIVE")
                 .containsEntry("min_attendance_rate", 70);
@@ -208,13 +210,15 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("시각·정원 규칙과 형식 오류(세부 직무 희망 직군 포함)는 400 VALIDATION_FAILED 이고 필드를 알려 준다")
+    @DisplayName("시각·정원 규칙과 형식 오류(세부 직무 희망 직군, 권역을 정할 수 없는 주소 포함)는 400 VALIDATION_FAILED 이고 필드를 알려 준다")
     void invalidInput() {
         MvcTestResult tooFar = create(body(kstAt(15, LocalTime.of(10, 0)), 60, "[]"));
         MvcTestResult crossesMidnight = create(body(kstAt(2, LocalTime.of(23, 0)), 70, "[]"));
         MvcTestResult badFormat = create(body(kstAt(2, LocalTime.of(10, 0)), 60, "[\"IT_BACKEND\", \"ANY\"]")
-                .replace("\"SEOUL\"", "\"SUWON\"")
                 .replace("\"모각코\"", "\"가\""));
+
+        MvcTestResult unknownAddress =
+                create(body(kstAt(2, LocalTime.of(10, 0)), 60, "[]").replace("경기 수원시 장안구", "평양 중구"));
 
         assertThat(tooFar)
                 .hasStatus(400)
@@ -233,7 +237,13 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
                 .asArray()
-                .containsExactlyInAnyOrder("title", "districtCode", "targetJobCodes[0]", "targetJobCodes[1]");
+                .containsExactlyInAnyOrder("title", "targetJobCodes[0]", "targetJobCodes[1]");
+        assertThat(unknownAddress)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("place.address");
         assertThat(count("study")).isZero();
     }
 
@@ -267,7 +277,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     private static String body(ZonedDateTime start, int durationMin, String targetJobCodes) {
         return """
                 {"title": "모각코", "description": "같이 공부해요. 조용히 집중하는 모임입니다.",
-                 "topicCode": "DEVELOPMENT", "districtCode": "SEOUL", "targetJobCodes": %s,
+                 "topicCode": "DEVELOPMENT", "districtCode": "BUSAN", "targetJobCodes": %s,
                  "place": {"name": "스터디 카페", "address": "경기 수원시 장안구", "latitude": 37.3, "longitude": 127.0100004},
                  "startAt": "%s", "durationMin": %d, "capacity": 4,
                  "minAttendanceRate": 70}

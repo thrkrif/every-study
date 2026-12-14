@@ -1,12 +1,15 @@
 package com.everystudy.study.service;
 
+import com.everystudy.common.code.RegionCode;
 import com.everystudy.common.error.FieldViolation;
 import com.everystudy.common.time.TimeProvider;
+import com.everystudy.study.domain.Study;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 현재 시각과 설정값에 따라 달라지는 개설 규칙 (PRD 4.2·4.14, PLAN D-21). DB·Spring 에 의존하지 않는다.
@@ -29,6 +32,9 @@ final class StudyCreationRules {
             violations.add(new FieldViolation(
                     "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다"));
         }
+        if (regionOf(command.place()).isEmpty()) {
+            violations.add(addressViolation());
+        }
         Integer rate = command.entryCriteria().minAttendanceRate();
         if (rate != null && !properties.minAttendanceRateOptions().contains(rate)) {
             violations.add(new FieldViolation(
@@ -44,6 +50,15 @@ final class StudyCreationRules {
         checkStart(startAt, now, properties, violations);
         checkDuration(startAt, durationMin, properties, violations);
         return violations;
+    }
+
+    /** 장소 주소로 정한 권역 (PRD 4.2·4.3). 개설과 장소 수정이 같은 규칙을 쓴다. */
+    static Optional<String> regionOf(Study.Place place) {
+        return RegionCode.fromAddress(place.address()).map(RegionCode::name);
+    }
+
+    static FieldViolation addressViolation() {
+        return new FieldViolation("place.address", "주소로 지역을 정할 수 없습니다. 다른 장소를 골라 주세요");
     }
 
     /** 정원 범위 검사. 개설과 정원 변경이 같은 규칙을 쓴다. */

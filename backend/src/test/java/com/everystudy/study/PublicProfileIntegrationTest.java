@@ -52,7 +52,7 @@ class PublicProfileIntegrationTest extends IntegrationTestSupport {
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo(String.format("""
-                        {"id": %d, "nickname": "참여자", "jobCode": "IT_BACKEND", "districtCode": "SEOUL",
+                        {"id": %d, "nickname": "참여자", "jobCode": "IT_BACKEND", "regionCodes": ["SEOUL"],
                          "joinedAt": "%s",
                          "attendance": {"attendanceRate": null, "windowCount": 0, "noShow": 0, "late": 0,
                                         "lateCancel": 0, "isNewcomer": true},
@@ -124,7 +124,7 @@ class PublicProfileIntegrationTest extends IntegrationTestSupport {
     @DisplayName("탈퇴한 회원은 닉네임·직군·지역이 비고, 없는 회원과 온보딩 전 회원은 404 다")
     void withdrawnAndMissing() {
         jdbc.update(
-                "UPDATE user SET status = 'WITHDRAWN', nickname = NULL, job_code = NULL, district_code = NULL "
+                "UPDATE user SET status = 'WITHDRAWN', nickname = NULL, job_code = NULL, region_codes = NULL "
                         + "WHERE id = ?",
                 memberId);
         assertThat(mvc.get().uri("/api/v1/users/{id}", memberId).exchange())
@@ -227,7 +227,7 @@ class PublicProfileIntegrationTest extends IntegrationTestSupport {
 
     private void onboard(long userId, String nickname, String jobCode) {
         jdbc.update(
-                "UPDATE user SET nickname = ?, job_code = ?, district_code = 'SEOUL' WHERE id = ?",
+                "UPDATE user SET nickname = ?, job_code = ?, region_codes = 'SEOUL' WHERE id = ?",
                 nickname,
                 jobCode,
                 userId);

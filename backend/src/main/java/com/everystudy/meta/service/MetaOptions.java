@@ -1,5 +1,6 @@
 package com.everystudy.meta.service;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
@@ -7,12 +8,25 @@ import java.util.List;
  *
  * @param topics  스터디 주제
  * @param jobs    직군. 대분류마다 세부 직무를 {@code children} 으로 둔다
- * @param regions 지역. 전국 시·도 한 단계라 children 은 비어 있다
+ * @param regions 지역(권역). 경기 권역은 고를 수 없는 묶음 "경기"의 {@code children} 에 둔다 (PRD 4.3)
+ * @param profile 회원 프로필 입력에 쓰는 값
  */
-public record MetaOptions(List<Option> topics, List<Option> jobs, List<Option> regions, Study study, Checkin checkin) {
+public record MetaOptions(
+        List<Option> topics, List<Option> jobs, List<Region> regions, Profile profile, Study study, Checkin checkin) {
 
     /** 코드 하나. 아래 단계가 없으면 {@code children} 은 빈 목록이다. */
     public record Option(String code, String name, List<Option> children) {}
+
+    /**
+     * 지역 하나. 권역이면 {@code selectable} 이 참이고, 화면 묶음("경기")이면 거짓이며 권역을 {@code children} 으로 갖는다.
+     *
+     * @param description 권역에 드는 시·군 이름(예: "수원·용인·화성"). 없으면 {@code null}
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Region(String code, String name, boolean selectable, String description, List<Region> children) {}
+
+    /** @param maxRegions 내 지역으로 고를 수 있는 최대 개수 (PRD 4.1) */
+    public record Profile(int maxRegions) {}
 
     /**
      * 개설 화면이 쓰는 값.

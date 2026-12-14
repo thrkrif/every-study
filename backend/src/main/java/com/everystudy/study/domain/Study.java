@@ -180,11 +180,16 @@ public class Study {
         this.updatedAt = now;
     }
 
-    /** 일정·장소를 고친다 (PRD 4.2: 주최자 혼자일 때만). {@code sessionDate} 는 {@code startAt} 의 KST 날짜다. */
-    public void reschedule(Instant startAt, int durationMin, LocalDate sessionDate, Place place, Instant now) {
+    /**
+     * 일정·장소를 고친다 (PRD 4.2: 주최자 혼자일 때만). {@code sessionDate} 는 {@code startAt} 의 KST 날짜이고,
+     * {@code districtCode} 는 장소 주소로 정한 권역이다.
+     */
+    public void reschedule(
+            Instant startAt, int durationMin, LocalDate sessionDate, Place place, String districtCode, Instant now) {
         this.startAt = startAt;
         this.durationMin = durationMin;
         this.sessionDate = sessionDate;
+        this.districtCode = districtCode;
         this.placeName = place.name();
         this.placeAddress = place.address();
         this.latitude = place.latitude();
