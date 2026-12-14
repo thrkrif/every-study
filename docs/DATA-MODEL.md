@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.38"
+version: "0.39"
 based_on:
-  - docs/PRD.md@0.26
-  - docs/ARCHITECTURE.md@0.24
+  - docs/PRD.md@0.27
+  - docs/ARCHITECTURE.md@0.25
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -30,8 +30,9 @@ covers:
 | 날짜 | KST 기준 날짜는 `DATE` (`session_date`). 설명은 해당 컬럼에 적는다 |
 | 열거형 | `VARCHAR`에 대문자 코드 저장 (MySQL `ENUM` 미사용: 값 추가가 마이그레이션이 되는 것을 피함). 허용 값은 코드의 enum과 `CHECK` 제약으로 맞춘다 |
 | 고정 목록 | 주제, 직군, 지역은 테이블이 아니라 **코드 값**이다. 원본은 백엔드 `common/code`의 enum이고, 목록 자체는 `GET /meta/options`로 내려준다 (API 4장). 값 추가는 코드 변경이다. 이미 저장된 코드는 지우거나 이름을 바꾸지 않는다 |
-| 계층 코드 | **직군**은 대분류 → 세부 직무 2단계(예: `IT` → `IT_BACKEND`), **지역**은 전국 시·도 한 단계 16개다(예: `SEOUL`, `GYEONGGI`, `DAEJEON_SEJONG`. 대전과 세종은 하나). 컬럼에는 코드 하나만 저장하고, 상위 단계는 코드가 안다(상위 코드 컬럼을 따로 두지 않는다) |
+| 계층 코드 | **직군**은 대분류 → 세부 직무 2단계(예: `IT` → `IT_BACKEND`), **지역**은 **권역** 20개다(PRD 4.3). 경기만 5개 권역(`GYEONGGI_SOUTH` 남부, `GYEONGGI_SOUTHWEST` 서남부, `GYEONGGI_SOUTHEAST` 동남부, `GYEONGGI_NORTHWEST` 북서부, `GYEONGGI_NORTHEAST` 북동부)으로 나누고 화면에서 "경기" 아래에 묶으며, 나머지는 시·도 하나씩이다(예: `SEOUL`, `DAEJEON_SEJONG`). "경기"는 화면의 묶음일 뿐 저장하는 코드가 아니다. 컬럼에는 코드 하나만 저장하고, 상위 단계는 코드가 안다(상위 코드 컬럼을 따로 두지 않는다) |
 | 신규 허용 열 삭제 (2026-12-14) | 입장 기준의 신규 허용/불허를 없애면서(PRD 4.7 v0.25) `study.allow_newcomer` 열을 `V22` 마이그레이션으로 지웠다 |
+| 권역 변경 (2026-12-14) | 출시 전에 `GYEONGGI`를 5개 권역으로 나누면서(PRD v0.27) 코드를 지웠다. 이미 저장된 스터디는 장소 주소의 시 이름으로 권역을 정하고, 정할 수 없거나 회원의 값이면 `GYEONGGI_SOUTH`로 옮긴다(출시 전 개발 데이터뿐이라 정확도보다 단순함을 택함, 에이전트 결정). 회원의 지역은 `user.district_code`에서 `user_region`으로 옮기고 열을 지운다 (PLAN T-082) |
 | 지역 단위 변경 (2026-11-26) | 지역은 처음에 시·도 → 시 → 구(수원 4개 구)였다. 출시 전에 시·도 한 단계로 바꾸면서 구 코드(`SUWON_*`)를 지웠고, 이미 저장된 값은 `V21` 마이그레이션이 `GYEONGGI`로 옮긴다. 컬럼 이름 `district_code`와 API 필드 `districtCode`는 바꾸지 않았다(값은 시·도 코드) |
 | 삭제 | 기본은 물리 삭제 없이 상태 컬럼을 바꾼다. 예외는 각 테이블에 적는다 |
 | 낙관적 잠금 | 쓰지 않는다. 멤버 구성은 `study` 행 비관적 락으로 직렬화한다 (ADR-0004) |
@@ -60,13 +61,12 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 | nickname | VARCHAR(20) NULL | 온보딩에서 정한다. 탈퇴 시 비운다 (화면은 "탈퇴한 사용자") |
 | email | VARCHAR(255) NULL | 이메일 알림용. 소셜 공급자가 확인한 이메일만 저장하고, 없으면 `NULL`. 탈퇴 시 삭제 |
 | job_code | VARCHAR(30) NULL | 내 직군. 대분류 코드, 또는 세부 직무를 골랐으면 그 코드 하나. 온보딩에서 정한다 (대분류는 필수, 세부는 선택. PRD 4.1) |
-| district_code | VARCHAR(20) NULL | 활동 지역. **시·도** 코드. 온보딩에서 정한다 |
 | role | VARCHAR(10) | `USER` / `ADMIN`. `ADMIN`은 설정 목록(`everystudy.admin.emails`, 환경변수 `ADMIN_EMAILS`)에 있는 이메일로 소셜 로그인할 때 올라간다 (PLAN D-10). 내리는 일은 운영 DB 에서 직접 한다 |
 | status | VARCHAR(12) | `ACTIVE` / `WITHDRAWN` |
 | created_at, withdrawn_at | DATETIME(6) | |
 
 - 닉네임은 **중복 불허**(`UNIQUE (nickname)`, 확정). 온보딩 전과 탈퇴 후에는 값이 `NULL`이라 충돌하지 않는다. 비교는 컬럼 정렬 규칙(`utf8mb4_0900_ai_ci`)을 따라 영문 대소문자를 구분하지 않는다(`Mate`와 `mate`는 같은 닉네임). 형식은 2~20자의 한글(완성형)·영문·숫자·밑줄이다 (API 3장).
-- **온보딩 전 회원** (확정, 2026-11-17): 소셜 로그인으로 처음 들어오면 `nickname`·`job_code`·`district_code`가 `NULL`인 행을 만든다. 셋이 모두 채워져야 온보딩을 마친 것으로 본다(별도 컬럼을 두지 않는다).
+- **온보딩 전 회원** (확정, 2026-11-17, 2026-12-14 내 지역 반영): 소셜 로그인으로 처음 들어오면 `nickname`·`job_code`가 `NULL`이고 `user_region` 행이 없는 회원을 만든다. 닉네임·직군이 채워지고 `user_region`이 1행 이상이어야 온보딩을 마친 것으로 본다(별도 컬럼을 두지 않는다).
 - **이메일** (확정, PLAN D-9): 구글은 `email_verified`가 참인 이메일, 카카오는 선택 동의 항목(`account_email`)으로 받은 이메일 중 유효·인증된 것만 저장한다. 동의하지 않았거나 확인되지 않은 이메일이면 `NULL`로 가입된다. 다시 로그인할 때 공급자가 확인된 이메일을 주면 그 값으로 맞추고, 주지 않으면 기존 값을 둔다.
 - 탈퇴(T-062): 개인정보 컬럼(닉네임·이메일·직군·지역)만 비우고 행과 `id`는 남기며 `status=WITHDRAWN`, `withdrawn_at`을 채운다. 다른 테이블의 `user_id`는 그대로 둔다 (PRD 4.1, ARCHITECTURE 5장). 한 트랜잭션에서 진행 중 스터디에 나가기 규칙을 적용하고(참여자 취소 기록, 주최자 승계·파투, 대기 행 삭제. 이미 시작한 스터디의 참여자는 출석 판정에 맡기고 그대로 둔다), 미발송 아웃박스를 모든 채널에서 취소하고, `social_account`를 지우고, 리프레시 토큰을 모두 폐기한다. 탈퇴 뒤에 다른 기능이 만든 알림도 발송 단계에서 `CANCELLED`로 걸러진다. 같은 소셜 계정으로 다시 로그인하면 새 회원이다.
 
@@ -97,6 +97,17 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 
 ## 4. 스터디
 
+### `user_region`
+내 지역 (PRD 4.1). 회원마다 권역 1~3개(상한은 설정 `everystudy.user.max-regions`).
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| user_id | BIGINT FK(user) | |
+| region_code | VARCHAR(30) | 권역 코드 (1장) |
+| created_at | DATETIME(6) | |
+
+- PK `(user_id, region_code)`. 수정은 회원의 행을 모두 지우고 새로 넣는다(순서를 저장하지 않는다). 탈퇴하면 행을 지운다(개인정보와 같이 다룬다).
+
 ### `study`
 하루 한 번의 모임이므로 일정과 장소를 이 테이블에 둔다 (ARCHITECTURE 5장).
 
@@ -104,14 +115,15 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 |---|---|---|
 | id | BIGINT PK | |
 | host_id | BIGINT FK(user) | 현재 주최자. 승계되면 바뀜 |
-| kind | VARCHAR(10) | `OFFLINE` 고정. 이후 비대면 추가를 위한 필드 (PRD 4.2) |
+| kind | VARCHAR(10) | `OFFLINE`(대면) / `ONLINE`(비대면). 개설 후 바뀌지 않는다 (PRD 4.2) |
 | title | VARCHAR(60) | 입력은 2~40자 (API 4장). 컬럼은 여유를 둔다 |
 | description | TEXT | 소개는 선택이라 비우면 빈 문자열 (API 4장) |
 | topic_code | VARCHAR(30) | |
-| district_code | VARCHAR(20) | **시·도** 코드. 개설 때 장소 주소로 정한다 |
-| place_name | VARCHAR(100) | 카카오맵에서 고른 장소명 |
-| place_address | VARCHAR(200) | |
-| latitude, longitude | DECIMAL(9,6) | 체크인 거리 계산 기준 |
+| district_code | VARCHAR(30) NULL | **권역** 코드. 개설 때 서버가 장소 주소로 정한다. 비대면은 `NULL` |
+| place_name | VARCHAR(100) NULL | 카카오맵에서 고른 장소명. 비대면은 `NULL` |
+| place_address | VARCHAR(200) NULL | 비대면은 `NULL` |
+| latitude, longitude | DECIMAL(9,6) NULL | 체크인 거리 계산 기준. 비대면은 `NULL` |
+| meeting_url | VARCHAR(500) NULL | 비대면 회의 링크. 대면은 `NULL`. 참여자에게만 내준다 (API 4장) |
 | start_at | DATETIME(6) | 시작 시각 (UTC) |
 | duration_min | SMALLINT | 진행 시간(분). 같은 날(KST) 안에 끝나야 한다. 자정(24:00)에 끝나는 것까지 받는다 |
 | session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다 |
@@ -130,6 +142,7 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
   - `(host_id, status)` 주최 스터디 조회. 내 스터디 목록(`GET /me/studies`)은 `study_member (user_id, status)`에서 시작해 `study`로 조인한다
   - `(status, session_date)` 종료 처리 작업 (`ACTIVE`이고 `session_date`가 오늘(KST) 이전)
   - `(status, judged_at, start_at)` 출석 판정 작업
+- `CHECK` (진행 방식, PLAN T-084): `kind = 'OFFLINE'`이면 `district_code`·장소 열이 모두 있고 `meeting_url`이 없다. `kind = 'ONLINE'`이면 그 반대다.
 - `CHECK`: `capacity BETWEEN 2 AND 6`은 쓰지 않는다. 상한이 설정값이라 DB 제약이 아니라 애플리케이션에서 검사한다 (PRD 4.14). 하한 2만 `CHECK (capacity >= 2)`로 둔다.
 
 ### `study_target_job`
@@ -185,9 +198,9 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 | study_id | BIGINT FK | |
 | user_id | BIGINT FK | 주최자도 같은 테이블 |
 | checked_in_at | DATETIME(6) | **서버 시각** |
-| method | VARCHAR(10) | `LOCATION` / `CODE` |
+| method | VARCHAR(12) | `LOCATION` / `CODE` / `ONLINE_HOST`(비대면 주최자: 코드 발급과 함께 체크인, PRD 4.6) |
 | result | VARCHAR(10) | `ATTENDED` / `LATE` |
-| distance_m | SMALLINT NULL | 판정 시 거리. `CODE`면 `NULL` |
+| distance_m | SMALLINT NULL | 판정 시 거리. `CODE`·`ONLINE_HOST`면 `NULL` |
 | accuracy_m | SMALLINT NULL | 클라이언트가 보고한 GPS 정확도 |
 
 - `UNIQUE (study_id, user_id)`로 멱등 (ARCHITECTURE 4.4). **원본 좌표는 저장하지 않고** 거리·정확도·방식만 남긴다 (PRD 8장).
