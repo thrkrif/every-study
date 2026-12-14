@@ -6,7 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.everystudy.auth.FakeSocialProvider;
 import com.everystudy.support.IntegrationTestSupport;
 import jakarta.servlet.http.Cookie;
-import java.util.Map;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,10 +43,10 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("온보딩 전에는 닉네임·직군·지역이 비어 있고 onboarded 가 false 다")
+    @DisplayName("온보딩 전에는 닉네임·직군·내 지역이 비어 있고 onboarded 가 false 다")
     void meBeforeOnboarding() {
         assertThat(mvc.get().uri(ME).cookie(access)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                        {"nickname": null, "jobCode": null, "districtCode": null,
+                        {"nickname": null, "jobCode": null, "regionCodes": [],
                          "role": "USER", "onboarded": false}
                         """);
         assertThat(mvc.get().uri(ME).cookie(access))
@@ -56,17 +57,18 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("닉네임·직군·지역을 저장하면 onboarded 가 true 가 되고, 다음 로그인은 홈으로 간다")
+    @DisplayName("닉네임·직군·내 지역을 저장하면 onboarded 가 true 가 되고, 다음 로그인은 홈으로 간다. 내 지역은 화면 순서로 둔다")
     void onboardingCompletes() {
-        MvcTestResult result = putProfile(access, "준비생", "IT_BACKEND", "BUSAN");
+        MvcTestResult result = putProfile(access, "준비생", "IT_BACKEND", "BUSAN", "GYEONGGI_SOUTH");
 
         assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"nickname": "준비생", "jobCode": "IT_BACKEND", "districtCode": "BUSAN", "onboarded": true}
+                {"nickname": "준비생", "jobCode": "IT_BACKEND", "regionCodes": ["GYEONGGI_SOUTH", "BUSAN"],
+                 "onboarded": true}
                 """);
-        assertThat(jdbc.queryForMap("SELECT nickname, job_code, district_code FROM user"))
+        assertThat(jdbc.queryForMap("SELECT nickname, job_code, region_codes FROM user"))
                 .containsEntry("nickname", "준비생")
                 .containsEntry("job_code", "IT_BACKEND")
-                .containsEntry("district_code", "BUSAN");
+                .containsEntry("region_codes", "GYEONGGI_SOUTH,BUSAN");
         assertThat(mvc.get().uri(ME).cookie(access))
                 .bodyJson()
                 .extractingPath("$.onboarded")
@@ -92,8 +94,8 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
         Cookie other = loginAccessCookie(2002L);
         assertThat(putProfile(other, "StudyMate", "IT", "SEOUL")).hasStatusOk();
 
-        MvcTestResult sameCase = putProfile(access, "StudyMate", "IT", "GYEONGGI");
-        MvcTestResult otherCase = putProfile(access, "studymate", "IT", "GYEONGGI");
+        MvcTestResult sameCase = putProfile(access, "StudyMate", "IT", "GYEONGGI_SOUTH");
+        MvcTestResult otherCase = putProfile(access, "studymate", "IT", "GYEONGGI_SOUTH");
 
         assertThat(sameCase).hasStatus(409).bodyJson().extractingPath("$.code").isEqualTo("NICKNAME_TAKEN");
         assertThat(otherCase).hasStatus(409).bodyJson().extractingPath("$.code").isEqualTo("NICKNAME_TAKEN");
@@ -114,6 +116,45 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("내 지역은 1~3개이고 겹칠 수 없으며, 묶음 이름(GYEONGGI)은 고를 수 없다")
+    void regionCountAndCodes() {
+        assertThat(putProfile(access, "준비생", "IT", "SEOUL", "INCHEON", "GYEONGGI_SOUTHWEST"))
+                .hasStatusOk();
+
+        MvcTestResult none = putProfile(access, "준비생", "IT");
+        MvcTestResult four = putProfile(access, "준비생", "IT", "SEOUL", "INCHEON", "BUSAN", "JEJU");
+        MvcTestResult twice = putProfile(access, "준비생", "IT", "SEOUL", "SEOUL");
+        MvcTestResult group = putProfile(access, "준비생", "IT", "GYEONGGI");
+
+        assertThat(none)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("regionCodes");
+        assertThat(four)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("regionCodes");
+        assertThat(twice)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("regionCodes");
+        assertThat(group)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("regionCodes[0]");
+        assertThat(jdbc.queryForObject("SELECT region_codes FROM user", String.class))
+                .isEqualTo("SEOUL,GYEONGGI_SOUTHWEST,INCHEON");
+    }
+
+    @Test
     @DisplayName("형식이 틀리면 400 VALIDATION_FAILED 이고 어느 필드인지 알려 준다")
     void invalidInputIsRejected() {
         MvcTestResult result = putProfile(access, "특수!문자", "UNKNOWN", "SUWON");
@@ -123,7 +164,7 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
                 .asArray()
-                .containsExactlyInAnyOrder("nickname", "jobCode", "districtCode");
+                .containsExactlyInAnyOrder("nickname", "jobCode", "regionCodes[0]");
         assertThat(jdbc.queryForObject("SELECT nickname FROM user", String.class))
                 .isNull();
     }
@@ -160,28 +201,19 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
         return FakeSocialProvider.login(mvc, "kakao", kakaoUser(kakaoId, null)).getCookie("access_token");
     }
 
-    private MvcTestResult putProfile(Cookie accessCookie, String nickname, String jobCode, String districtCode) {
+    private MvcTestResult putProfile(Cookie accessCookie, String nickname, String jobCode, String... regionCodes) {
         return mvc.put()
                 .uri(PROFILE)
                 .cookie(accessCookie, csrf)
                 .header("X-XSRF-TOKEN", csrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body(nickname, jobCode, districtCode))
+                .content(body(nickname, jobCode, regionCodes))
                 .exchange();
     }
 
-    private static String body(String nickname, String jobCode, String districtCode) {
-        return toJson(Map.of("nickname", nickname, "jobCode", jobCode, "districtCode", districtCode));
-    }
-
-    private static String toJson(Map<String, String> fields) {
-        StringBuilder json = new StringBuilder("{");
-        fields.forEach((key, value) -> json.append(json.length() > 1 ? "," : "")
-                .append('"')
-                .append(key)
-                .append("\":\"")
-                .append(value)
-                .append('"'));
-        return json.append('}').toString();
+    private static String body(String nickname, String jobCode, String... regionCodes) {
+        String regions =
+                Arrays.stream(regionCodes).map(code -> '"' + code + '"').collect(Collectors.joining(",", "[", "]"));
+        return "{\"nickname\":\"%s\",\"jobCode\":\"%s\",\"regionCodes\":%s}".formatted(nickname, jobCode, regions);
     }
 }

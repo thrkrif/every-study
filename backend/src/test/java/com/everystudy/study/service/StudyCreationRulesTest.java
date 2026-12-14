@@ -26,13 +26,17 @@ class StudyCreationRulesTest {
     private static final Instant NOW = Instant.parse("2026-11-11T01:00:00Z");
 
     private static CreateStudyCommand command(String startAt, int durationMin, int capacity, Integer rate) {
+        return command(startAt, durationMin, capacity, rate, "경기 수원시 장안구");
+    }
+
+    private static CreateStudyCommand command(
+            String startAt, int durationMin, int capacity, Integer rate, String address) {
         return new CreateStudyCommand(
                 "모각코",
                 "같이 공부해요. 조용히 집중하는 모임입니다.",
                 "DEVELOPMENT",
-                "SEOUL",
                 Set.of(),
-                new Study.Place("카페", "수원시 장안구", new BigDecimal("37.300000"), new BigDecimal("127.010000")),
+                new Study.Place("카페", address, new BigDecimal("37.300000"), new BigDecimal("127.010000")),
                 Instant.parse(startAt),
                 durationMin,
                 capacity,
@@ -149,6 +153,17 @@ class StudyCreationRulesTest {
             assertThat(violatedFields(command("2026-11-12T01:00:00Z", 60, 4, null)))
                     .isEmpty();
         }
+    }
+
+    @Test
+    @DisplayName("권역은 장소 주소로 정하고, 정할 수 없는 주소는 place.address 위반이다")
+    void regionFromAddress() {
+        CreateStudyCommand suwon = command("2026-11-12T01:00:00Z", 60, 4, null);
+        CreateStudyCommand unknown = command("2026-11-12T01:00:00Z", 60, 4, null, "평양 중구 1");
+
+        assertThat(StudyCreationRules.regionOf(suwon.place())).contains("GYEONGGI_SOUTH");
+        assertThat(violatedFields(suwon)).isEmpty();
+        assertThat(violatedFields(unknown)).containsExactly("place.address");
     }
 
     @Test

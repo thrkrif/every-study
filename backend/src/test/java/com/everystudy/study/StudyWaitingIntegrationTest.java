@@ -280,7 +280,7 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
 
     private void onboard(long userId, String nickname) {
         jdbc.update(
-                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', region_codes = 'SEOUL' WHERE id = ?",
                 nickname,
                 userId);
     }

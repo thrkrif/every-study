@@ -85,11 +85,11 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
 
         assertThat(response.getStatus()).isEqualTo(302);
         assertThat(response.getRedirectedUrl()).isEqualTo(FRONTEND + "/onboarding");
-        assertThat(jdbc.queryForMap("SELECT nickname, email, job_code, district_code, role, status FROM user"))
+        assertThat(jdbc.queryForMap("SELECT nickname, email, job_code, region_codes, role, status FROM user"))
                 .containsEntry("nickname", null)
                 .containsEntry("email", EMAIL)
                 .containsEntry("job_code", null)
-                .containsEntry("district_code", null)
+                .containsEntry("region_codes", null)
                 .containsEntry("role", "USER")
                 .containsEntry("status", "ACTIVE");
         assertThat(jdbc.queryForMap("SELECT provider, provider_user_id FROM social_account"))
@@ -122,7 +122,7 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
     @DisplayName("온보딩을 마친 회원은 홈으로 보낸다")
     void onboardedUserGoesHome() {
         login("google", googleUser("g-1", EMAIL));
-        jdbc.update("UPDATE user SET nickname = '준비생', job_code = 'BACKEND', district_code = 'GANGNAM'");
+        jdbc.update("UPDATE user SET nickname = '준비생', job_code = 'BACKEND', region_codes = 'SEOUL'");
 
         MockHttpServletResponse response = login("google", googleUser("g-1", EMAIL));
 

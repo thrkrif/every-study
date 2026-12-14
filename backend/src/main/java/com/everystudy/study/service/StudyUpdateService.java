@@ -90,12 +90,11 @@ public class StudyUpdateService {
             if (!violations.isEmpty()) {
                 throw new InvalidInputException(violations);
             }
-            study.reschedule(
-                    startAt,
-                    durationMin,
-                    StudyCreationRules.sessionDate(startAt),
-                    changes.place() != null ? changes.place() : study.getPlace(),
-                    now);
+            Study.Place place = changes.place() != null ? changes.place() : study.getPlace();
+            // 장소를 바꾸면 권역도 새 주소로 다시 정한다 (PRD 4.2).
+            String region = StudyCreationRules.regionOf(place)
+                    .orElseThrow(() -> new InvalidInputException(List.of(StudyCreationRules.addressViolation())));
+            study.reschedule(startAt, durationMin, StudyCreationRules.sessionDate(startAt), place, region, now);
             scheduleNotifier.reschedule(study, userId);
         }
         if (changes.title() != null || changes.description() != null) {

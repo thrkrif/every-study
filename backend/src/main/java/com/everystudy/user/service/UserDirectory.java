@@ -4,6 +4,7 @@ import com.everystudy.user.domain.User;
 import com.everystudy.user.domain.UserStatus;
 import com.everystudy.user.repository.UserRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -37,7 +38,7 @@ public class UserDirectory {
 
     /**
      * 공개 프로필 한 건. 없는 회원과 온보딩을 마치지 않은 회원은 비어 있다 (프로필은 온보딩을 마친 회원만 갖는다).
-     * 탈퇴한 회원은 닉네임·직군·지역을 비워 돌려준다.
+     * 탈퇴한 회원은 닉네임·직군·내 지역을 비워 돌려준다.
      */
     @Transactional(readOnly = true)
     public Optional<PublicProfile> findProfile(long userId) {
@@ -49,7 +50,7 @@ public class UserDirectory {
                             user.getId(),
                             withdrawn ? null : user.getNickname(),
                             withdrawn ? null : user.getJobCode(),
-                            withdrawn ? null : user.getDistrictCode(),
+                            withdrawn ? List.of() : user.getRegionCodes(),
                             user.getCreatedAt());
                 });
     }

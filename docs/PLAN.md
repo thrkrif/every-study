@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.65"
+version: "0.66"
 based_on:
   - docs/PRD.md@0.27
   - docs/ARCHITECTURE.md@0.25
-  - docs/DATA-MODEL.md@0.39
-  - docs/API.md@0.48
+  - docs/DATA-MODEL.md@0.40
+  - docs/API.md@0.49
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -302,12 +302,8 @@ based_on:
 
 - [x] T-081 [공통] 권역 지역과 비대면 스터디 문서 개정
 
-- [ ] T-082 [BE] 권역 코드와 내 지역 1~3개
-  - 선행: T-081
-  - 참조: PRD 4.1·4.3, DATA-MODEL 1장·`user_region`, API 3장(`regionCodes`)·4장(메타 옵션)
-  - 완료: `RegionCode`를 권역 20개로(경기 5개, 화면 묶음 "경기"), 메타 옵션 `regions` 트리·`profile.maxRegions` · 마이그레이션: `user_region` 생성, `user.district_code` 이전 후 삭제, `GYEONGGI` 스터디를 장소 주소로 권역 이전 · `PUT /me/profile`·`GET /me`·공개 프로필의 `regionCodes`, 온보딩 완료 조건 · 탈퇴 시 행 삭제 · 개설 때 서버가 주소로 권역을 정함(시·군·구 이름 → 권역 표, 정할 수 없으면 `place.address` 오류) · 테스트: 경계(0개·4개·중복·묶음 코드 거절), 주소 → 권역
+- [x] T-082 [BE] 권역 코드와 내 지역 1~3개
   - FR: FR-0106
-  - 문서: DATA-MODEL 1장, API 3장·4장 확인
 
 - [ ] T-083 [FE] 내 지역 고르기 (온보딩·정보 수정)
   - 선행: T-082

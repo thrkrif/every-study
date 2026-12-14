@@ -32,5 +32,18 @@ class MetaOptionsIntegrationTest extends IntegrationTestSupport {
                 .asArray()
                 .hasSize(16)
                 .startsWith("SEOUL", "GYEONGGI", "INCHEON");
+        assertThat(mvc.get().uri("/api/v1/meta/options")).bodyJson().isLenientlyEqualTo("""
+                        {"regions": [{"code": "SEOUL", "name": "서울", "selectable": true, "children": []},
+                                     {"code": "GYEONGGI", "name": "경기", "selectable": false,
+                                      "children": [{"code": "GYEONGGI_SOUTH", "name": "경기 남부", "selectable": true,
+                                                    "description": "수원·용인·화성·오산·평택·안성", "children": []},
+                                                   {"code": "GYEONGGI_SOUTHWEST"}, {"code": "GYEONGGI_SOUTHEAST"},
+                                                   {"code": "GYEONGGI_NORTHWEST"}, {"code": "GYEONGGI_NORTHEAST"}]},
+                                     {"code": "INCHEON"}, {"code": "GANGWON"}, {"code": "DAEJEON_SEJONG"},
+                                     {"code": "CHUNGNAM"}, {"code": "CHUNGBUK"}, {"code": "DAEGU"}, {"code": "GYEONGBUK"},
+                                     {"code": "BUSAN"}, {"code": "ULSAN"}, {"code": "GYEONGNAM"}, {"code": "GWANGJU"},
+                                     {"code": "JEONNAM"}, {"code": "JEONBUK"}, {"code": "JEJU"}],
+                         "profile": {"maxRegions": 3}}
+                        """);
     }
 }

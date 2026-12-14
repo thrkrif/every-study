@@ -157,7 +157,7 @@ class StudyJoinConcurrencyIntegrationTest extends IntegrationTestSupport {
     /** 온보딩을 마친 회원을 SQL 로 바로 만든다 (로그인 흐름은 동시성과 관계없다). */
     private long user(String nickname) {
         jdbc.update("""
-                INSERT INTO user (nickname, job_code, district_code, role, status, created_at)
+                INSERT INTO user (nickname, job_code, region_codes, role, status, created_at)
                 VALUES (?, 'IT', 'SEOUL', 'USER', 'ACTIVE', ?)
                 """, nickname, utc(now));
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
