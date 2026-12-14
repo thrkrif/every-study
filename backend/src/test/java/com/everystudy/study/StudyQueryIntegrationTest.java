@@ -121,21 +121,52 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("지역은 권역으로 거르고, 없는 지역 코드와 묶음 이름(GYEONGGI)은 400 이다")
+        @DisplayName("지역은 권역 여러 개로 거르고, 없는 코드와 묶음 이름(GYEONGGI)은 400 이다")
         void regionFilter() {
             long seoul = study("서울", "SEOUL", inHours(30), 4, List.of());
             long gyeonggi = study("경기", "GYEONGGI_SOUTH", inHours(31), 4, List.of());
+            long busan = study("부산", "BUSAN", inHours(32), 4, List.of());
 
             assertThat(ids(mvc.get()
                             .uri(STUDIES)
-                            .param("regionCode", "GYEONGGI_SOUTH")
+                            .param("regionCodes", "GYEONGGI_SOUTH,SEOUL")
                             .exchange()))
-                    .containsExactly(gyeonggi);
-            assertThat(mvc.get().uri(STUDIES).param("regionCode", "GYEONGGI").exchange())
+                    .containsExactlyInAnyOrder(seoul, gyeonggi);
+            assertThat(ids(mvc.get().uri(STUDIES).param("regionCodes", "BUSAN").exchange()))
+                    .containsExactly(busan);
+            assertThat(mvc.get().uri(STUDIES).param("regionCodes", "GYEONGGI").exchange())
                     .hasStatus(400);
-            assertThat(ids(mvc.get().uri(STUDIES).param("regionCode", "SEOUL").exchange()))
+            assertThat(mvc.get()
+                            .uri(STUDIES)
+                            .param("regionCodes", "SEOUL,SUWON")
+                            .exchange())
+                    .hasStatus(400);
+        }
+
+        @Test
+        @DisplayName("비대면은 지역 조건과 관계없이 나오고, 진행 방식으로 대면·비대면만 고를 수 있다")
+        void kindFilter() {
+            long seoul = study("서울", "SEOUL", inHours(30), 4, List.of());
+            long busan = study("부산", "BUSAN", inHours(31), 4, List.of());
+            long online = onlineStudy("화상", inHours(32));
+
+            assertThat(ids(mvc.get().uri(STUDIES).param("regionCodes", "SEOUL").exchange()))
+                    .containsExactlyInAnyOrder(seoul, online);
+            assertThat(ids(mvc.get()
+                            .uri(STUDIES)
+                            .param("regionCodes", "SEOUL")
+                            .param("kind", "OFFLINE")
+                            .exchange()))
                     .containsExactly(seoul);
-            assertThat(mvc.get().uri(STUDIES).param("regionCode", "SUWON").exchange())
+            assertThat(ids(mvc.get()
+                            .uri(STUDIES)
+                            .param("regionCodes", "SEOUL")
+                            .param("kind", "ONLINE")
+                            .exchange()))
+                    .containsExactly(online);
+            assertThat(ids(mvc.get().uri(STUDIES).param("kind", "OFFLINE").exchange()))
+                    .containsExactlyInAnyOrder(seoul, busan);
+            assertThat(mvc.get().uri(STUDIES).param("kind", "HYBRID").exchange())
                     .hasStatus(400);
         }
 
@@ -245,7 +276,9 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             String cursor = nextCursor(mvc.get().uri(STUDIES).param("size", "1").exchange());
 
             assertValidationFailed(
-                    mvc.get().uri(STUDIES).param("regionCode", "SUWON").exchange(), "regionCode");
+                    mvc.get().uri(STUDIES).param("regionCodes", "SUWON").exchange(), "regionCodes");
+            assertValidationFailed(
+                    mvc.get().uri(STUDIES).param("kind", "HYBRID").exchange(), "kind");
             assertValidationFailed(
                     mvc.get().uri(STUDIES).param("jobCode", "IT_BACKEND").exchange(), "jobCode");
             assertValidationFailed(

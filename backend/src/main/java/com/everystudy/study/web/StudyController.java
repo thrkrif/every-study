@@ -19,6 +19,7 @@ import jakarta.validation.constraints.Pattern;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -69,7 +70,9 @@ class StudyController {
     @GetMapping
     StudyViews.Page search(
             @AuthenticationPrincipal LoginUser user,
-            @RequestParam(required = false) @KnownRegionCode String regionCode,
+            @RequestParam(required = false) List<@KnownRegionCode String> regionCodes,
+            @RequestParam(required = false) @Pattern(regexp = "OFFLINE|ONLINE", message = "OFFLINE 또는 ONLINE 이어야 합니다")
+                    String kind,
             @RequestParam(required = false) @KnownTopicCode String topicCode,
             @RequestParam(required = false) @JobCategoryCode String jobCode,
             @RequestParam(defaultValue = "false") boolean myJob,
@@ -82,7 +85,16 @@ class StudyController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return queries.search(
                 new StudyQueryService.SearchQuery(
-                        regionCode, topicCode, jobCode, myJob, includeClosed, date, sort, cursor, size),
+                        regionCodes == null ? Set.of() : Set.copyOf(regionCodes),
+                        kind,
+                        topicCode,
+                        jobCode,
+                        myJob,
+                        includeClosed,
+                        date,
+                        sort,
+                        cursor,
+                        size),
                 viewerId(user));
     }
 

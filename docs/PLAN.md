@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.69"
+version: "0.70"
 based_on:
   - docs/PRD.md@0.27
   - docs/ARCHITECTURE.md@0.25
-  - docs/DATA-MODEL.md@0.40
+  - docs/DATA-MODEL.md@0.41
   - docs/API.md@0.49
 ---
 
@@ -314,12 +314,8 @@ based_on:
 - [x] T-085 [FE] 비대면 스터디 만들기·상세·관리
   - FR: FR-0203
 
-- [ ] T-086 [BE] 목록: 권역 여러 개와 진행 방식 필터
-  - 선행: T-082, T-084
-  - 참조: PRD 4.3, API 4장 "목록 조회", DATA-MODEL `study` 인덱스
-  - 완료: `regionCodes`(쉼표, 대면에만 적용)·`kind` 파라미터, 비대면은 지역 조건과 관계없이 포함, 목록 항목 `kind` · 인덱스 점검(필요하면 마이그레이션) · 테스트: 조합(내 지역 + 비대면 포함, `kind=OFFLINE`, 잘못된 코드)
+- [x] T-086 [BE] 목록: 권역 여러 개와 진행 방식 필터
   - FR: FR-0303
-  - 문서: API 4장, DATA-MODEL 인덱스
 
 - [ ] T-087 [FE] 목록: 내 지역만 켜기·끄기와 진행 방식 필터
   - 선행: T-083, T-086

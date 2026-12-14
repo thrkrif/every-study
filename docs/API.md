@@ -4,7 +4,7 @@ version: "0.49"
 based_on:
   - docs/PRD.md@0.27
   - docs/ARCHITECTURE.md@0.25
-  - docs/DATA-MODEL.md@0.40
+  - docs/DATA-MODEL.md@0.41
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -277,7 +277,7 @@ covers:
 | 파라미터 | 뜻 |
 |---|---|
 | `regionCodes` | 권역 코드를 쉼표로(예: `GYEONGGI_SOUTH,SEOUL`). 그 권역의 대면 스터디. 생략하면 전체. "내 지역만"은 클라이언트가 내 지역 코드로 부른다 |
-| `kind` | `OFFLINE` / `ONLINE`. 생략하면 둘 다. 목록 항목에는 `kind`와 `meetingService`(비대면의 회의 서비스 코드, 대면은 `null`)가 있다. **비대면 스터디는 `regionCodes`와 관계없이 나온다**(`kind=OFFLINE`이면 빠진다, PRD 4.3) |
+| `kind` | `OFFLINE` / `ONLINE`. 생략하면 둘 다. 모르는 권역 코드가 하나라도 있으면 `400`(필드 `regionCodes`). 목록 항목에는 `kind`와 `meetingService`(비대면의 회의 서비스 코드, 대면은 `null`)가 있다. **비대면 스터디는 `regionCodes`와 관계없이 나온다**(`kind=OFFLINE`이면 빠진다, PRD 4.3) |
 | `topicCode` | 주제 |
 | `jobCode` | 직군 **대분류**. 그 직군이 희망 직군에 명시된 스터디만(직군 무관 스터디는 빠진다) |
 | `myJob=true` | 내 직군이 신청할 수 있는 스터디만: 희망 직군이 없거나 내 대분류가 있음. 로그인 필요(아니면 `401`), 직군이 없으면 `403 ONBOARDING_REQUIRED` |
