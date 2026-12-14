@@ -1,5 +1,6 @@
 package com.everystudy.study.repository;
 
+import com.everystudy.study.domain.StudyKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -43,8 +44,19 @@ public class StudySearchRepository {
                 .addValue("now", utc(condition.now()))
                 .addValue("limit", condition.size() + 1);
 
-        if (!condition.districtCodes().isEmpty()) {
-            sql.append(" AND s.district_code IN (:districts)");
+        // 비대면은 지역이 없어 지역 조건과 관계없이 들어간다. 진행 방식을 대면으로 고르면 빠진다 (PRD 4.3)
+        boolean regions = !condition.districtCodes().isEmpty();
+        if (condition.kind() == StudyKind.ONLINE) {
+            sql.append(" AND s.kind = 'ONLINE'");
+        } else if (condition.kind() == StudyKind.OFFLINE) {
+            sql.append(" AND s.kind = 'OFFLINE'");
+            if (regions) {
+                sql.append(" AND s.district_code IN (:districts)");
+            }
+        } else if (regions) {
+            sql.append(" AND (s.kind = 'ONLINE' OR s.district_code IN (:districts))");
+        }
+        if (regions) {
             params.addValue("districts", condition.districtCodes());
         }
         if (condition.topicCode() != null) {

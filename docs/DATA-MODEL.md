@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.40"
+version: "0.41"
 based_on:
   - docs/PRD.md@0.27
   - docs/ARCHITECTURE.md@0.25
@@ -130,7 +130,7 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 
 - "모집 중 / 마감"은 저장하지 않는다. `status='ACTIVE'`, 체크인 오픈 전, 현재 참여자 수 < `capacity`로 **계산**한다 (ARCHITECTURE 4.2).
 - 인덱스
-  - `(status, district_code, start_at)` 목록 탐색. 목록은 늘 `status = ACTIVE AND start_at > 현재`로 시작하고 지역은 시·도 코드로 거른다 (API 4장). 날짜 조건(`date`)도 `session_date` 대신 `start_at` 구간(그날 KST 0시 이상, 다음 날 0시 미만)으로 걸어 이 인덱스를 그대로 쓴다
+  - `(status, district_code, start_at)` 목록 탐색. 목록은 늘 `status = ACTIVE AND start_at > 현재`로 시작하고 지역은 권역 코드로 거른다 (API 4장). 진행 방식을 고르지 않으면 비대면을 함께 넣으려고 `kind = 'ONLINE' OR district_code IN (…)`로 묶는다(T-086). 이 OR 때문에 지역 조건은 인덱스 범위가 아니라 거르기로 쓰이지만, 시작 전 `ACTIVE` 스터디만 보므로 소규모(ARCHITECTURE 1장)에서는 충분하다. 느려지면 진행 방식별 두 질의의 합으로 나눈다 날짜 조건(`date`)도 `session_date` 대신 `start_at` 구간(그날 KST 0시 이상, 다음 날 0시 미만)으로 걸어 이 인덱스를 그대로 쓴다
   - `(host_id, status)` 주최 스터디 조회. 내 스터디 목록(`GET /me/studies`)은 `study_member (user_id, status)`에서 시작해 `study`로 조인한다
   - `(status, session_date)` 종료 처리 작업 (`ACTIVE`이고 `session_date`가 오늘(KST) 이전)
   - `(status, judged_at, start_at)` 출석 판정 작업

@@ -6,6 +6,7 @@ import com.everystudy.common.error.CommonErrorCode;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.MemberStatus;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.repository.StudyMemberRepository;
@@ -62,7 +63,8 @@ public class StudyQueryService {
     /**
      * 목록 조건. 형식(코드, 범위)은 웹 계층이 검사했다.
      *
-     * @param regionCode    시·도 코드. {@code null} 이면 전체
+     * @param regionCodes   권역 코드. 그 권역의 대면 스터디만. 비어 있으면 전체. 비대면은 이 조건과 관계없이 나온다 (PRD 4.3)
+     * @param kind          진행 방식 {@code OFFLINE}/{@code ONLINE}. {@code null} 이면 둘 다
      * @param jobCode       희망 직군에 이 대분류가 명시된 스터디만
      * @param myJob         내 직군이 신청할 수 있는 스터디만 (로그인 필요)
      * @param includeClosed 시작 전인 마감 스터디도 보여 준다
@@ -70,7 +72,8 @@ public class StudyQueryService {
      * @param sort          {@code latest}(최신순) 또는 {@code deadline}(마감임박순 = 시작이 빠른 순)
      */
     public record SearchQuery(
-            String regionCode,
+            Set<String> regionCodes,
+            String kind,
             String topicCode,
             String jobCode,
             boolean myJob,
@@ -95,7 +98,8 @@ public class StudyQueryService {
     public StudyViews.Page search(SearchQuery query, Long viewerId) {
         Instant now = time.now();
         StudySearchCondition condition = new StudySearchCondition(
-                query.regionCode() == null ? Set.of() : Set.of(query.regionCode()),
+                query.regionCodes(),
+                query.kind() == null ? null : StudyKind.valueOf(query.kind()),
                 query.topicCode(),
                 query.jobCode(),
                 query.myJob() ? myJobCategory(viewerId) : null,
