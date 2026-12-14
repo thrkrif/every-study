@@ -12,6 +12,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
+import { meetingServiceName, onlineLabel } from "@/lib/meeting";
 import { fetchStudy } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
@@ -66,6 +67,7 @@ export function StudyDetailView({
         : new Map<string, string>(),
     [meta.data],
   );
+  const meetingServices = meta.data?.online.meetingServices ?? [];
   const districtLabel = (code: string) =>
     (meta.data ? districtsOf(meta.data.regions) : []).find(
       (district) => district.code === code,
@@ -112,7 +114,9 @@ export function StudyDetailView({
               <StatusChip phase={phase} />
               <span className={styles.sub}>
                 {names.get(data.topicCode) ?? data.topicCode} ·{" "}
-                {districtLabel(data.districtCode)}
+                {data.kind === "ONLINE"
+                  ? onlineLabel(data.meetingService, meetingServices)
+                  : districtLabel(data.districtCode ?? "")}
               </span>
             </div>
             <h1 className={styles.title}>{data.title}</h1>
@@ -156,19 +160,42 @@ export function StudyDetailView({
             </ul>
           </Section>
 
-          <Section title="장소">
-            <p className={styles.placeName}>{data.place.name}</p>
-            <p className={styles.sub}>{data.place.address}</p>
-            <PlaceMap place={data.place} />
-            <a
-              className={styles.link}
-              href={kakaoMapLink(data.place)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              카카오맵에서 보기
-            </a>
-          </Section>
+          {data.place ? (
+            <Section title="장소">
+              <p className={styles.placeName}>{data.place.name}</p>
+              <p className={styles.sub}>{data.place.address}</p>
+              <PlaceMap place={data.place} />
+              <a
+                className={styles.link}
+                href={kakaoMapLink(data.place)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                카카오맵에서 보기
+              </a>
+            </Section>
+          ) : (
+            <Section title="회의">
+              <p className={styles.placeName}>
+                비대면 ·{" "}
+                {meetingServiceName(data.meetingService, meetingServices)}
+              </p>
+              {data.meetingUrl ? (
+                <a
+                  className={styles.link}
+                  href={data.meetingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  회의 들어가기
+                </a>
+              ) : (
+                <p className={styles.sub}>
+                  참여가 확정되면 회의 링크가 보여요.
+                </p>
+              )}
+            </Section>
+          )}
 
           <Section title={`참여자 ${data.memberCount}명`}>
             <ul className={styles.members}>

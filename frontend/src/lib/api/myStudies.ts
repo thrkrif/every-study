@@ -8,7 +8,9 @@ export type MyStudy = {
   id: number;
   title: string;
   topicCode: string;
-  districtCode: string;
+  kind: "OFFLINE" | "ONLINE";
+  /** 권역. 비대면이면 null */
+  districtCode: string | null;
   startAt: string;
   durationMin: number;
   capacity: number;
