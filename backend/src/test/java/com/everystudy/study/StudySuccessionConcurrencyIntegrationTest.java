@@ -179,7 +179,7 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
-    /** 주최자가 연 모집 중인 스터디와 주최자 참여 행. 입장 기준은 신규 허용, 희망 직군 없음. */
+    /** 주최자가 연 모집 중인 스터디와 주최자 참여 행. 입장 기준과 희망 직군 없음. */
     private long study(int capacity) {
         Instant startAt = now.plus(2, ChronoUnit.DAYS);
         jdbc.update("""

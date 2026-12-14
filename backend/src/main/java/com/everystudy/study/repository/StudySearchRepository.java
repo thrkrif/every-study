@@ -33,7 +33,7 @@ public class StudySearchRepository {
     public List<StudySummaryRow> search(StudySearchCondition condition) {
         StringBuilder sql = new StringBuilder("""
                 SELECT s.id, s.host_id, s.title, s.topic_code, s.district_code, s.start_at, s.duration_min,
-                       s.capacity, s.min_attendance_rate, s.allow_newcomer,
+                       s.capacity, s.min_attendance_rate,
                 """).append(ACTIVE_MEMBERS).append("""
                  AS member_count
                 FROM study s
@@ -103,7 +103,7 @@ public class StudySearchRepository {
         return rows.stream()
                 .map(r -> new StudySummaryRow(r.id(), r.hostId(), r.title(), r.topicCode(), r.districtCode(),
                         r.startAt(), r.durationMin(), r.capacity(), r.memberCount(), r.minAttendanceRate(),
-                        r.allowNewcomer(), jobs.getOrDefault(r.id(), List.of())))
+                        jobs.getOrDefault(r.id(), List.of())))
                 .toList();
     }
 
@@ -121,7 +121,6 @@ public class StudySearchRepository {
                 rs.getInt("capacity"),
                 rs.getInt("member_count"),
                 minAttendanceRate,
-                rs.getBoolean("allow_newcomer"),
                 List.of());
     }
 

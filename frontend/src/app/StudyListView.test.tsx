@@ -41,7 +41,7 @@ const study = (id: number, title: string) => ({
   memberCount: 1,
   recruiting: true,
   targetJobCodes: ["IT"],
-  entryCriteria: { minAttendanceRate: 70, allowNewcomer: true },
+  entryCriteria: { minAttendanceRate: 70 },
   host: {
     userId: 7,
     nickname: "주최자",

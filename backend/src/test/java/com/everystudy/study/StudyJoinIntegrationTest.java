@@ -191,19 +191,19 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("지표 데이터가 없으면 신규로 보고, 신규 불허 스터디는 409 ENTRY_CRITERIA_NOT_MET")
-        void newcomerNotAllowed() {
+        @DisplayName("지표 데이터가 없으면 신규로 보고, 최소 출석률이 있어도 참여할 수 있다")
+        void newcomerIgnoresMinimumRate() {
             long id = study(inHours(48), 4, List.of());
-            jdbc.update("UPDATE study SET allow_newcomer = FALSE, min_attendance_rate = NULL WHERE id = ?", id);
+            jdbc.update("UPDATE study SET min_attendance_rate = 90 WHERE id = ?", id);
 
-            assertCode(join(id, applicant), 409, "ENTRY_CRITERIA_NOT_MET");
+            assertThat(join(id, applicant)).hasStatus(201);
         }
 
         @Test
         @DisplayName("출석률이 최소 출석률보다 낮으면 409 ENTRY_CRITERIA_NOT_MET, 같거나 높으면 통과한다")
         void belowMinimumRate() {
             long id = study(inHours(48), 4, List.of());
-            jdbc.update("UPDATE study SET allow_newcomer = FALSE, min_attendance_rate = 70 WHERE id = ?", id);
+            jdbc.update("UPDATE study SET min_attendance_rate = 70 WHERE id = ?", id);
             trustSummary(applicantId, 10, "69.99");
 
             assertCode(join(id, applicant), 409, "ENTRY_CRITERIA_NOT_MET");
@@ -330,7 +330,7 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
                 nickname, jobCode, userId);
     }
 
-    /** 주최자가 연 스터디 하나와 주최자 참여 행을 넣는다. 입장 기준은 신규 허용, 최소 출석률 없음. */
+    /** 주최자가 연 스터디 하나와 주최자 참여 행을 넣는다. 입장 기준은 최소 출석률 없음. */
     private long study(Instant startAt, int capacity, List<String> targetJobs) {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,

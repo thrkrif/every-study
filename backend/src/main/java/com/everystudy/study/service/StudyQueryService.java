@@ -202,7 +202,7 @@ public class StudyQueryService {
                 StudyTimeline.isRecruiting(StudyStatus.ACTIVE, row.startAt(),
                         row.memberCount(), row.capacity(), now, properties),
                 row.targetJobCodes(),
-                new Study.EntryCriteria(row.minAttendanceRate(), row.allowNewcomer()),
+                new Study.EntryCriteria(row.minAttendanceRate()),
                 host(row.hostId(), hosts, hostStats));
     }
 

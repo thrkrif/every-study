@@ -81,9 +81,6 @@ public class Study {
     @Column(name = "min_attendance_rate")
     private Integer minAttendanceRate;
 
-    @Column(name = "allow_newcomer", nullable = false)
-    private boolean allowNewcomer;
-
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 10)
@@ -121,8 +118,11 @@ public class Study {
     public record Place(String name, String address, BigDecimal latitude, BigDecimal longitude) {
     }
 
-    /** 입장 기준 (PRD 4.7). 최소 출석률이 {@code null} 이면 기준이 없다. */
-    public record EntryCriteria(Integer minAttendanceRate, boolean allowNewcomer) {
+    /**
+     * 입장 기준 (PRD 4.7). 최소 출석률이 {@code null} 이면 기준이 없다.
+     * 신규는 기준과 관계없이 참여할 수 있어 신규 허용 여부는 없다. DB 의 allow_newcomer 열은 쓰지 않고 기본값으로 남는다.
+     */
+    public record EntryCriteria(Integer minAttendanceRate) {
     }
 
     /**
@@ -150,7 +150,6 @@ public class Study {
         study.sessionDate = sessionDate;
         study.capacity = capacity;
         study.minAttendanceRate = entryCriteria.minAttendanceRate();
-        study.allowNewcomer = entryCriteria.allowNewcomer();
         study.status = StudyStatus.ACTIVE;
         study.createdAt = now;
         study.updatedAt = now;
@@ -267,7 +266,7 @@ public class Study {
     }
 
     public EntryCriteria getEntryCriteria() {
-        return new EntryCriteria(minAttendanceRate, allowNewcomer);
+        return new EntryCriteria(minAttendanceRate);
     }
 
     public Instant getJudgedAt() {

@@ -186,7 +186,6 @@ describe("CreateStudyFlow", () => {
       durationMin: 120,
       capacity: 5,
       minAttendanceRate: 70,
-      allowNewcomer: true,
     });
   });
 

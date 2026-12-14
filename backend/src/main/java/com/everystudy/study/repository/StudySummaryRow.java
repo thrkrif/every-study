@@ -15,6 +15,5 @@ public record StudySummaryRow(
         int capacity,
         int memberCount,
         Integer minAttendanceRate,
-        boolean allowNewcomer,
         List<String> targetJobCodes) {
 }

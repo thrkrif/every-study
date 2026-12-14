@@ -22,7 +22,6 @@ import java.util.List;
  *
  * @param description    소개. 선택이고, 생략하거나 공백만 쓰면 빈 문자열로 저장한다 (PRD 4.2)
  * @param targetJobCodes 희망 직군 대분류. 생략하거나 비우면 직군 무관. 세부 직무 코드는 받지 않는다 (PRD 4.2)
- * @param allowNewcomer  신규 허용. 생략하면 허용 (PRD 4.7 기본값)
  */
 record CreateStudyRequest(
         @NotBlank(message = "필수 값입니다") @Size(min = 2, max = 40, message = "2~40자여야 합니다") String title,
@@ -34,8 +33,7 @@ record CreateStudyRequest(
         @NotNull(message = "필수 값입니다") Instant startAt,
         @NotNull(message = "필수 값입니다") Integer durationMin,
         @NotNull(message = "필수 값입니다") Integer capacity,
-        Integer minAttendanceRate,
-        Boolean allowNewcomer) {
+        Integer minAttendanceRate) {
 
     CreateStudyRequest {
         title = strip(title);
@@ -58,7 +56,7 @@ record CreateStudyRequest(
                         place.latitude().setScale(6, RoundingMode.HALF_UP),
                         place.longitude().setScale(6, RoundingMode.HALF_UP)),
                 startAt, durationMin, capacity,
-                new Study.EntryCriteria(minAttendanceRate, allowNewcomer == null || allowNewcomer));
+                new Study.EntryCriteria(minAttendanceRate));
     }
 
     private static String strip(String value) {

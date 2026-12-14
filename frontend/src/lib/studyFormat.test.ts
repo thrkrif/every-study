@@ -79,12 +79,10 @@ describe("스터디 표시 규칙", () => {
   });
 
   it("입장 기준과 출석 지표를 글로 쓴다", () => {
-    expect(
-      entryCriteriaTexts({ minAttendanceRate: null, allowNewcomer: true }),
-    ).toEqual(["누구나"]);
-    expect(
-      entryCriteriaTexts({ minAttendanceRate: 70, allowNewcomer: false }),
-    ).toEqual(["출석률 70% 이상", "신규 제외"]);
+    expect(entryCriteriaTexts({ minAttendanceRate: null })).toEqual(["누구나"]);
+    expect(entryCriteriaTexts({ minAttendanceRate: 70 })).toEqual([
+      "출석률 70% 이상",
+    ]);
     const base = { windowCount: 0, noShow: 0, late: 0, lateCancel: 0 };
     expect(trustText({ ...base, attendanceRate: null, isNewcomer: true })).toBe(
       "신규",

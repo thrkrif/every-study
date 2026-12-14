@@ -62,7 +62,7 @@ const DETAIL = {
   capacity: 4,
   memberCount: 2,
   targetJobCodes: [],
-  entryCriteria: { minAttendanceRate: null, allowNewcomer: true },
+  entryCriteria: { minAttendanceRate: null },
   host: {
     userId: 7,
     nickname: "주최자",
@@ -281,7 +281,7 @@ describe("StudyDetailView", () => {
     });
 
     it.each([
-      ["ENTRY_CRITERIA_NOT_MET", /입장 기준/],
+      ["ENTRY_CRITERIA_NOT_MET", /최소 출석률/],
       ["LOCK_TIMEOUT", /한 번 더 눌러/],
     ])("신청이 %s 로 거절되면 그 이유를 알려 준다", async (code, text) => {
       mockMember(DETAIL, (path, method) =>

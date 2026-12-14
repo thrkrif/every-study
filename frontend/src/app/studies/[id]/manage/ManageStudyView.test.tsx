@@ -68,7 +68,7 @@ const DETAIL = {
   capacity: 4,
   memberCount: 3,
   targetJobCodes: [],
-  entryCriteria: { minAttendanceRate: null, allowNewcomer: true },
+  entryCriteria: { minAttendanceRate: null },
   host: {
     userId: 7,
     nickname: "주최자",

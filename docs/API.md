@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.46"
+version: "0.47"
 based_on:
-  - docs/PRD.md@0.24
+  - docs/PRD.md@0.25
   - docs/ARCHITECTURE.md@0.24
-  - docs/DATA-MODEL.md@0.36
+  - docs/DATA-MODEL.md@0.37
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -73,7 +73,7 @@ covers:
 | 409 | `CHAT_CLOSED` | 채팅방이 닫혀(`CLOSED`) 이전 대화·공지·읽음을 쓸 수 없음 (방 상태 조회는 된다, PRD 4.14) |
 | 409 | `SESSION_STARTED` | 이미 시작했거나 종료·파투된 스터디라 참여자가 나갈 수 없음 (PRD 4.6) |
 | 409 | `STUDY_NOT_FULL` | 정원에 여유가 있어 대기할 수 없음 (참여 신청을 안내) |
-| 409 | `ENTRY_CRITERIA_NOT_MET` | 입장 기준(출석률·신규 불허) 미충족 |
+| 409 | `ENTRY_CRITERIA_NOT_MET` | 입장 기준(최소 출석률) 미충족. 신규는 해당하지 않는다 |
 | 409 | `JOB_NOT_ALLOWED` | 내 직군의 대분류가 스터디의 희망 직군에 없음 (PRD 4.4) |
 | 409 | `CAPACITY_BELOW_MEMBERS` | 정원을 현재 참여자 수 미만으로 줄이려 함 |
 | 409 | `SCHEDULE_LOCKED` | 참여자가 있거나 이미 시작해 일정·장소를 수정할 수 없음 (PRD 4.2). 새 스터디를 만들도록 안내 |
@@ -242,7 +242,7 @@ covers:
 { "title": "...", "description": "...", "topicCode": "...", "districtCode": "...",
   "targetJobCodes": ["IT"], "place": { "name": "...", "address": "...", "latitude": 37.26, "longitude": 127.03 },
   "startAt": "2026-11-25T05:00:00Z", "durationMin": 120, "capacity": 4,
-  "minAttendanceRate": 70, "allowNewcomer": true }
+  "minAttendanceRate": 70 }
 ```
 검증 (실패하면 `400 VALIDATION_FAILED`와 필드. 수치는 `/meta/options`의 `study`와 같은 설정값이다):
 
@@ -257,8 +257,7 @@ covers:
 | `startAt` | 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지). `startMinuteUnit`분 단위이고 초가 없다 |
 | `durationMin` | `durationMinMinutes`분 이상, `durationMinuteUnit`분 단위. 시작한 날(KST) 안에 끝난다. 자정(24:00)에 끝나는 것까지 받는다 |
 | `capacity` | `capacityMin`~`capacityMax` (주최자 포함, PRD 4.2) |
-| `minAttendanceRate` | `null`(기준 없음) 또는 `minAttendanceRates` 중 하나 |
-| `allowNewcomer` | 생략하면 `true` (PRD 4.7 기본값) |
+| `minAttendanceRate` | `null`(기준 없음) 또는 `minAttendanceRates` 중 하나. 신규는 이 기준과 관계없이 참여할 수 있다 (PRD 4.7) |
 
 개설하면 주최자가 `ACTIVE` 참여자로 들어가고 채팅방이 함께 만들어진다. 셋 중 하나라도 실패하면 아무것도 만들어지지 않는다.
 
@@ -281,7 +280,7 @@ covers:
 { "items": [{ "id": 1, "title": "모각코", "topicCode": "DEVELOPMENT", "districtCode": "GYEONGGI",
               "startAt": "2026-11-25T05:00:00Z", "durationMin": 120, "capacity": 4, "memberCount": 2,
               "recruiting": true, "targetJobCodes": ["IT"],
-              "entryCriteria": { "minAttendanceRate": 70, "allowNewcomer": true },
+              "entryCriteria": { "minAttendanceRate": 70 },
               "host": { "userId": 7, "nickname": "주최자",
                         "stats": { "hostedCount": 0, "leftWithinWindowCount": 0, "showCountOnly": true } } }],
   "nextCursor": null }
