@@ -281,7 +281,7 @@ describe("StudyDetailView", () => {
     });
 
     it.each([
-      ["ENTRY_CRITERIA_NOT_MET", /최소 출석률/],
+      ["ENTRY_CRITERIA_NOT_MET", /최소 출석률|출석률 .*% 이상/],
       ["LOCK_TIMEOUT", /한 번 더 눌러/],
     ])("신청이 %s 로 거절되면 그 이유를 알려 준다", async (code, text) => {
       mockMember(DETAIL, (path, method) =>

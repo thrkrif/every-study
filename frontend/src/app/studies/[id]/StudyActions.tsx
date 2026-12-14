@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { BottomBar } from "@/components/BottomBar";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
+import { fetchPublicProfile } from "@/lib/api/profile";
 import {
   cancelWaiting,
   fetchLeavePreview,
@@ -21,6 +22,7 @@ import {
   jobCategoryOf,
   leaveConfirmText,
   leftNotice,
+  ratedAttendance,
   shouldRefetchAfter,
 } from "@/lib/studyActions";
 import { useMetaOptions, useSession } from "@/lib/session";
@@ -46,13 +48,28 @@ export function StudyActions({ study, now, names }: Props) {
     tone: "ok" | "error";
   } | null>(null);
   const [preview, setPreview] = useState<LeavePreview | null>(null);
+  const me = session.status === "member" ? session.me : null;
+  const minRate = study.entryCriteria.minAttendanceRate;
+  // 출석률 기준이 있을 때만 내 지표를 읽는다. 마이페이지와 같은 키라 캐시를 함께 쓴다
+  const profile = useQuery({
+    queryKey: ["public-profile", me?.id],
+    queryFn: ({ signal }) => fetchPublicProfile(me!.id, signal),
+    enabled: me !== null && minRate !== null,
+  });
+  const myAttendance = profile.data?.attendance ?? null;
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["study", study.id] });
     await queryClient.invalidateQueries({ queryKey: ["studies"] });
   };
   const fail = (error: unknown) => {
-    setMessage({ text: actionErrorText(error), tone: "error" });
+    setMessage({
+      text: actionErrorText(error, {
+        minRate,
+        myRate: ratedAttendance(myAttendance),
+      }),
+      tone: "error",
+    });
     if (shouldRefetchAfter(error)) void refresh();
   };
   const succeed = (text: string) => {
@@ -93,7 +110,6 @@ export function StudyActions({ study, now, names }: Props) {
     },
   });
 
-  const me = session.status === "member" ? session.me : null;
   const action = actionOf({
     study,
     now,
@@ -101,6 +117,7 @@ export function StudyActions({ study, now, names }: Props) {
     onboarded: me?.onboarded ?? false,
     jobCategory: jobCategoryOf(meta.data?.jobs ?? [], me?.jobCode ?? null),
     jobNames: names,
+    myAttendance,
   });
   const busy =
     join.isPending ||
