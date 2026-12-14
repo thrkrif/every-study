@@ -70,3 +70,12 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* 최대 개수를 다 골라 잠긴 칩 (CheckChips 의 max) */
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.input:disabled + .face {
+  opacity: 0.45;
+}

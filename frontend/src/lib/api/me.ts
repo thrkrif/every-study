@@ -1,11 +1,12 @@
 import { apiFetch } from "./client";
 
-/** `GET /me`, `PUT /me/profile` 응답 (API 3장). 온보딩 전에는 세 값이 null 이다. */
+/** `GET /me`, `PUT /me/profile` 응답 (API 3장). 온보딩 전에는 닉네임·직군이 null, 내 지역이 빈 배열이다. */
 export type Me = {
   id: number;
   nickname: string | null;
   jobCode: string | null;
-  districtCode: string | null;
+  /** 내 지역(권역) 코드 1~3개, 화면 순서 (PRD 4.1) */
+  regionCodes: string[];
   role: "USER" | "ADMIN";
   onboarded: boolean;
   joinedAt: string;
@@ -14,7 +15,7 @@ export type Me = {
 export type ProfileInput = {
   nickname: string;
   jobCode: string;
-  districtCode: string;
+  regionCodes: string[];
 };
 
 export function fetchMe(signal?: AbortSignal): Promise<Me> {

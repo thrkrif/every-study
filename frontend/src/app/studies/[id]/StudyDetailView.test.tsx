@@ -17,9 +17,23 @@ const NOW = new Date("2026-11-18T01:00:00Z");
 const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
+  profile: { maxRegions: 3 },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {
     capacityMin: 2,
@@ -47,7 +61,7 @@ const DETAIL = {
   title: "면접 스터디",
   description: "모의 면접을 서로 해 줘요",
   topicCode: "JOB_PREP",
-  districtCode: "GYEONGGI",
+  districtCode: "GYEONGGI_SOUTH",
   place: {
     name: "예시 장소 (팔달구)",
     address: "경기 수원시 팔달구",
@@ -188,7 +202,7 @@ describe("StudyDetailView", () => {
       id: 9,
       nickname: "나",
       jobCode: "IT",
-      districtCode: "GYEONGGI",
+      regionCodes: ["GYEONGGI_SOUTH"],
       role: "USER",
       onboarded: true,
       joinedAt: "2026-11-01T00:00:00Z",

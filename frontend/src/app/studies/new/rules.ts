@@ -95,20 +95,36 @@ const FULL_PROVINCE_NAMES: Record<string, string> = {
 };
 
 /**
- * 장소 주소로 활동 지역(시·도)을 찾는다. 주소의 첫 낱말이 지역 이름으로 시작하면 그 지역이다.
- * "서울특별시", "강원특별자치도", "세종특별자치시"처럼 긴 이름도 앞부분으로 맞춘다. "대전/세종"은 둘 다 맞는다.
- * 찾지 못하면 undefined.
+ * 장소 주소로 권역을 찾는다 (서버 `RegionCode.fromAddress`와 같은 규칙, PRD 4.3). 화면에 미리 보여 주고 막는 용도이고,
+ * 저장하는 값은 서버가 정한다. 첫 낱말이 시·도이고, 묶음("경기")이면 둘째 낱말(끝의 "시"·"군"을 뗀 시·군)로 권역을 고른다.
+ * "서울특별시", "세종특별자치시"처럼 긴 이름도 앞부분으로 맞춘다. "대전/세종"은 둘 다 맞는다. 찾지 못하면 undefined.
  */
 export function districtOfAddress(
   address: string,
   districts: readonly District[],
 ): string | undefined {
-  const first = address.trim().split(/\s+/)[0] ?? "";
+  const words = address.trim().split(/\s+/);
+  const first = words[0] ?? "";
   const word = FULL_PROVINCE_NAMES[first] ?? first;
   if (!word) return undefined;
-  return districts.find((district) =>
-    district.label.split("/").some((name) => word.startsWith(name)),
+  const grouped = districts.filter(
+    (district) => district.group && word.startsWith(district.group),
+  );
+  if (grouped.length > 0) {
+    const city = cityName(words[1] ?? "");
+    return grouped.find((district) => district.cities.includes(city))?.code;
+  }
+  return districts.find(
+    (district) =>
+      !district.group &&
+      district.label.split("/").some((name) => word.startsWith(name)),
   )?.code;
+}
+
+function cityName(word: string): string {
+  return word.length > 1 && (word.endsWith("시") || word.endsWith("군"))
+    ? word.slice(0, -1)
+    : word;
 }
 
 export function titleProblem(raw: string): string | undefined {
@@ -153,7 +169,6 @@ export function fieldTarget(
     case "durationMin":
       return { step: "schedule", key: root };
     case "place":
-    case "districtCode":
       return { step: "place", key: "place" };
     case "capacity":
     case "minAttendanceRate":

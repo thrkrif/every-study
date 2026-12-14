@@ -1,11 +1,10 @@
 import { apiFetch } from "./client";
 
-/** `POST /studies` 요청 (API 4장 개설 요청). */
+/** `POST /studies` 요청 (API 4장 개설 요청). 지역(권역)은 보내지 않는다. 서버가 장소 주소로 정한다. */
 export type CreateStudyInput = {
   title: string;
   description: string;
   topicCode: string;
-  districtCode: string;
   /** 직군 대분류. 비우면 직군 무관 */
   targetJobCodes: string[];
   place: { name: string; address: string; latitude: number; longitude: number };

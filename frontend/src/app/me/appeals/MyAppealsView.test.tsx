@@ -9,7 +9,7 @@ const ME = {
   id: 7,
   nickname: "나",
   jobCode: "IT",
-  districtCode: "X",
+  regionCodes: ["X"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",

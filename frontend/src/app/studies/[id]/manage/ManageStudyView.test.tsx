@@ -16,6 +16,7 @@ const NOW = new Date("2026-11-18T01:00:00Z");
 const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
+  profile: { maxRegions: 3 },
   regions: [],
   study: {
     capacityMin: 2,
@@ -33,7 +34,7 @@ const ME = {
   id: 7,
   nickname: "주최자",
   jobCode: "IT",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",
@@ -53,7 +54,7 @@ const DETAIL = {
   title: "면접 스터디",
   description: "소개",
   topicCode: "JOB_PREP",
-  districtCode: "GYEONGGI",
+  districtCode: "GYEONGGI_SOUTH",
   place: {
     name: "예시 장소",
     address: "경기 수원시 팔달구",

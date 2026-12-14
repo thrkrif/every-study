@@ -1,5 +1,6 @@
 "use client";
 
+import { districtsOf, regionLabels } from "@/lib/api/meta";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/Button";
@@ -49,12 +50,13 @@ export function ProfileView({ id }: { id: number }) {
 
   const data = profile.data;
   const jobs = meta.data ? codeNames(meta.data.jobs) : undefined;
-  const regions = meta.data ? codeNames(meta.data.regions) : undefined;
+  const regions = regionLabels(
+    data.regionCodes,
+    meta.data ? districtsOf(meta.data.regions) : [],
+  );
   const facts = [
     data.jobCode ? (jobs?.get(data.jobCode) ?? data.jobCode) : null,
-    data.districtCode
-      ? (regions?.get(data.districtCode) ?? data.districtCode)
-      : null,
+    regions.length > 0 ? regions.join(" · ") : null,
     `${formatDay(data.joinedAt)} 가입`,
   ].filter((fact): fact is string => fact !== null);
 

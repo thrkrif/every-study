@@ -7,6 +7,7 @@ export function CheckChips({
   hideLegend = false,
   choices,
   values,
+  max,
   onChange,
 }: {
   legend: string;
@@ -14,6 +15,8 @@ export function CheckChips({
   hideLegend?: boolean;
   choices: readonly Choice[];
   values: readonly string[];
+  /** 고를 수 있는 최대 개수. 다 고르면 나머지 칩을 잠근다 */
+  max?: number;
   onChange: (values: string[]) => void;
 }) {
   return (
@@ -24,12 +27,14 @@ export function CheckChips({
       <div className={styles.chips}>
         {choices.map((choice) => {
           const checked = values.includes(choice.value);
+          const full = max !== undefined && values.length >= max;
           return (
             <label key={choice.value} className={styles.chip}>
               <input
                 type="checkbox"
                 value={choice.value}
                 checked={checked}
+                disabled={!checked && full}
                 onChange={() =>
                   onChange(
                     checked

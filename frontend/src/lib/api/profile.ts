@@ -1,12 +1,12 @@
 import { apiFetch } from "./client";
 import type { HostStats, Trust } from "./studies";
 
-/** 공개 프로필 (`GET /users/{id}`, API 3장). 탈퇴한 회원은 세 값이 null 이다 */
+/** 공개 프로필 (`GET /users/{id}`, API 3장). 탈퇴한 회원은 닉네임·직군이 null, 내 지역이 빈 배열이다 */
 export type PublicProfile = {
   id: number;
   nickname: string | null;
   jobCode: string | null;
-  districtCode: string | null;
+  regionCodes: string[];
   joinedAt: string;
   attendance: Trust;
   hostStats: HostStats;

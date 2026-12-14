@@ -10,7 +10,7 @@ const me = (role: "USER" | "ADMIN") => ({
   id: 1,
   nickname: "운영자",
   jobCode: "IT",
-  districtCode: "X",
+  regionCodes: ["X"],
   role,
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",

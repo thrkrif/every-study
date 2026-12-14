@@ -21,9 +21,23 @@ const META = {
     },
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
+  profile: { maxRegions: 3 },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {},
   checkin: {},
@@ -33,7 +47,7 @@ const NEW_MEMBER = {
   id: 7,
   nickname: null,
   jobCode: null,
-  districtCode: null,
+  regionCodes: [],
   role: "USER",
   onboarded: false,
   joinedAt: "2026-11-18T00:00:00Z",
@@ -153,15 +167,18 @@ describe("OnboardingFlow", () => {
 
     const start = screen.getByRole("button", { name: "시작하기" });
     expect(start).toBeDisabled();
-    expect(screen.getByText("활동 지역을 골라 주세요.")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "경기" }));
+    expect(
+      screen.getByText("지역을 하나 이상 골라 주세요."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "경기 남부" }));
+    await user.click(screen.getByRole("checkbox", { name: "서울" }));
     await user.click(start);
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(saved).toEqual({
       nickname: "준비생",
       jobCode: "IT_BACKEND",
-      districtCode: "GYEONGGI",
+      regionCodes: ["GYEONGGI_SOUTH", "SEOUL"],
     });
   });
 
@@ -183,7 +200,7 @@ describe("OnboardingFlow", () => {
     await user.click(await screen.findByRole("radio", { name: "IT·개발" }));
     expect(screen.getByRole("radio", { name: "고르지 않음" })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "다음" }));
-    await user.click(screen.getByRole("radio", { name: "서울" }));
+    await user.click(screen.getByRole("checkbox", { name: "서울" }));
     await user.click(screen.getByRole("button", { name: "시작하기" }));
 
     await waitFor(() => expect(saved.jobCode).toBe("IT"));
@@ -221,7 +238,7 @@ describe("OnboardingFlow", () => {
     await user.click(screen.getByRole("button", { name: "다음" }));
     await user.click(await screen.findByRole("radio", { name: "공무원·공공" }));
     await user.click(screen.getByRole("button", { name: "다음" }));
-    await user.click(screen.getByRole("radio", { name: "서울" }));
+    await user.click(screen.getByRole("checkbox", { name: "서울" }));
     await user.click(screen.getByRole("button", { name: "시작하기" }));
 
     expect(
