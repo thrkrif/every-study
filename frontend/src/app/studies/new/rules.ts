@@ -169,7 +169,10 @@ export function fieldTarget(
     case "durationMin":
       return { step: "schedule", key: root };
     case "place":
+    case "kind":
       return { step: "place", key: "place" };
+    case "meetingUrl":
+      return { step: "place", key: "meetingUrl" };
     case "capacity":
     case "minAttendanceRate":
       return { step: "people", key: root };

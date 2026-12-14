@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import type { MeetingService } from "./api/meta";
+import { meetingServiceOf, onlineLabel } from "./meeting";
+
+const SERVICES: MeetingService[] = [
+  { code: "DISCORD", name: "디스코드", hosts: ["discord.gg", "discord.com"] },
+  { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+];
+
+describe("meetingServiceOf", () => {
+  it("https 이고 호스트가 목록에 있거나 그 하위 도메인이면 서비스 코드를 준다", () => {
+    expect(meetingServiceOf("https://discord.gg/abc", SERVICES)).toBe(
+      "DISCORD",
+    );
+    expect(
+      meetingServiceOf(" https://us02web.zoom.us/j/1?pwd=x ", SERVICES),
+    ).toBe("ZOOM");
+  });
+
+  it("http, 다른 호스트, 비슷하게 꾸민 호스트, 계정 정보, 주소가 아닌 값은 받지 않는다", () => {
+    for (const url of [
+      "http://discord.gg/abc",
+      "https://evil-discord.gg/abc",
+      "https://discord.gg.evil.com/abc",
+      "https://user@zoom.us/j/1",
+      "discord.gg/abc",
+      "",
+    ]) {
+      expect(meetingServiceOf(url, SERVICES)).toBeUndefined();
+    }
+  });
+});
+
+describe("onlineLabel", () => {
+  it("서비스 이름을 붙이고, 모르면 비대면만 쓴다", () => {
+    expect(onlineLabel("DISCORD", SERVICES)).toBe("비대면 · 디스코드");
+    expect(onlineLabel(null, SERVICES)).toBe("비대면");
+  });
+});

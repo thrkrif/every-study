@@ -14,6 +14,8 @@ type StudyCardProps = {
   names: ReadonlyMap<string, string>;
   /** 지역 코드 → "서울" 같은 표시 이름 */
   districtLabel: (code: string) => string;
+  /** 비대면 카드의 지역 자리 글자. 회의 서비스 코드를 받는다 (예: "비대면 · 디스코드") */
+  onlineLabel?: (meetingService: string | null) => string;
 };
 
 /**
@@ -26,6 +28,7 @@ export function StudyCard({
   now,
   names,
   districtLabel,
+  onlineLabel = () => "비대면",
 }: StudyCardProps) {
   const jobs = study.targetJobCodes.map((code) => names.get(code) ?? code);
   const conditions = [
@@ -41,8 +44,10 @@ export function StudyCard({
         <p className={`${styles.when} num`}>{formatWhen(study.startAt, now)}</p>
         <h2 className={styles.title}>{study.title}</h2>
         <p className={styles.meta}>
-          {districtLabel(study.districtCode)} ·{" "}
-          {names.get(study.topicCode) ?? study.topicCode} ·{" "}
+          {study.kind === "ONLINE"
+            ? onlineLabel(study.meetingService)
+            : districtLabel(study.districtCode ?? "")}{" "}
+          · {names.get(study.topicCode) ?? study.topicCode} ·{" "}
           {formatDuration(study.durationMin)}
         </p>
         <ul className={styles.tags} aria-label="참여 조건">

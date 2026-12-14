@@ -22,6 +22,16 @@ const META = {
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
   profile: { maxRegions: 3 },
+  online: {
+    meetingServices: [
+      {
+        code: "DISCORD",
+        name: "디스코드",
+        hosts: ["discord.gg", "discord.com"],
+      },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+    ],
+  },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
     {

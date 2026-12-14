@@ -13,9 +13,14 @@ import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
 import { isApiError } from "@/lib/api/errors";
-import { districtsOf } from "@/lib/api/meta";
-import { createStudy } from "@/lib/api/studies";
+import { districtsOf, type MeetingService } from "@/lib/api/meta";
+import { createStudy, type StudyKind } from "@/lib/api/studies";
 import type { PlaceResult } from "@/lib/kakaoMap";
+import {
+  meetingServiceName,
+  meetingServiceNames,
+  meetingServiceOf,
+} from "@/lib/meeting";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
   CREATE_STEPS,
@@ -81,6 +86,7 @@ export function CreateStudyFlow(props: Props) {
       topics={meta.data.topics}
       jobs={meta.data.jobs}
       regions={meta.data.regions}
+      meetingServices={meta.data.online.meetingServices}
     />
   );
 }
@@ -90,6 +96,7 @@ type FormProps = Props & {
   topics: { code: string; name: string }[];
   jobs: { code: string; name: string }[];
   regions: Parameters<typeof districtsOf>[0];
+  meetingServices: MeetingService[];
 };
 
 type Errors = Partial<Record<string, string>>;
@@ -99,6 +106,7 @@ function CreateStudyForm({
   topics,
   jobs,
   regions,
+  meetingServices,
   searchPlaces,
   now = () => new Date(),
 }: FormProps) {
@@ -124,7 +132,9 @@ function CreateStudyForm({
   const [hour12, setHour12] = useState<number>();
   const [minute, setMinute] = useState<number>(0);
   const [duration, setDuration] = useState(120);
+  const [kind, setKind] = useState<StudyKind>("OFFLINE");
   const [place, setPlace] = useState<PlaceResult>();
+  const [meetingUrl, setMeetingUrl] = useState("");
   const [capacity, setCapacity] = useState(
     Math.min(Math.max(4, rules.capacityMin), rules.capacityMax),
   );
@@ -140,6 +150,7 @@ function CreateStudyForm({
   const district = place
     ? districtOfAddress(place.address, districts)
     : undefined;
+  const meetingService = meetingServiceOf(meetingUrl, meetingServices);
 
   const clear = (key: string) =>
     setServerErrors((errors) => ({ ...errors, [key]: undefined }));
@@ -166,6 +177,15 @@ function CreateStudyForm({
           };
         return {};
       case "place":
+        if (kind === "ONLINE") {
+          if (!meetingUrl.trim())
+            return { meetingUrl: "회의 링크를 넣어 주세요." };
+          if (!meetingService)
+            return {
+              meetingUrl: `${meetingServiceNames(meetingServices)}의 https 링크만 넣을 수 있어요.`,
+            };
+          return {};
+        }
         if (!place) return { place: "장소를 골라 주세요." };
         if (!district)
           return {
@@ -185,16 +205,21 @@ function CreateStudyForm({
   const save = useMutation({
     mutationFn: () =>
       createStudy({
+        kind,
         title: title.trim(),
         description: description.trim(),
         topicCode: topic!,
         targetJobCodes: targetJobs,
-        place: {
-          name: place!.name,
-          address: place!.roadAddress || place!.address,
-          latitude: place!.latitude,
-          longitude: place!.longitude,
-        },
+        ...(kind === "ONLINE"
+          ? { meetingUrl: meetingUrl.trim() }
+          : {
+              place: {
+                name: place!.name,
+                address: place!.roadAddress || place!.address,
+                latitude: place!.latitude,
+                longitude: place!.longitude,
+              },
+            }),
         startAt: toStartAt(date!, minuteOfDay!),
         durationMin: effectiveDuration,
         capacity,
@@ -430,17 +455,56 @@ function CreateStudyForm({
             <h1 id="step-title" className={styles.question}>
               어디서 만날까요?
             </h1>
-            <PlacePicker
-              value={place}
+            <ChoiceChips
+              legend="진행 방식"
+              choices={[
+                { value: "OFFLINE", label: "대면" },
+                { value: "ONLINE", label: "비대면" },
+              ]}
+              value={kind}
               onChange={(value) => {
-                setPlace(value);
+                setKind(value as StudyKind);
+                setTouched(false);
                 clear("place");
+                clear("meetingUrl");
               }}
-              search={searchPlaces}
-              error={errorOf("place")}
             />
-            {districtLabel && (
-              <p className={styles.help}>지역: {districtLabel}</p>
+            {kind === "OFFLINE" ? (
+              <>
+                <PlacePicker
+                  value={place}
+                  onChange={(value) => {
+                    setPlace(value);
+                    clear("place");
+                  }}
+                  search={searchPlaces}
+                  error={errorOf("place")}
+                />
+                {districtLabel && (
+                  <p className={styles.help}>지역: {districtLabel}</p>
+                )}
+              </>
+            ) : (
+              <>
+                <TextField
+                  label="회의 링크"
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://discord.gg/..."
+                  value={meetingUrl}
+                  onChange={(value) => {
+                    setMeetingUrl(value);
+                    clear("meetingUrl");
+                  }}
+                  hint={`${meetingServiceNames(meetingServices)} 링크를 넣어 주세요. 어떤 서비스인지는 누구나 보고, 링크는 참여가 확정된 사람에게만 보여요.`}
+                  error={errorOf("meetingUrl")}
+                />
+                {meetingService && (
+                  <p className={styles.help}>
+                    회의: {meetingServiceName(meetingService, meetingServices)}
+                  </p>
+                )}
+              </>
             )}
           </section>
         )}
@@ -516,10 +580,17 @@ function CreateStudyForm({
                 term="일시"
                 value={`${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}`}
               />
-              <SummaryRow
-                term="장소"
-                value={`${place!.name} (${districtLabel})`}
-              />
+              {kind === "ONLINE" ? (
+                <SummaryRow
+                  term="진행"
+                  value={`비대면 · ${meetingServiceName(meetingService ?? null, meetingServices)}`}
+                />
+              ) : (
+                <SummaryRow
+                  term="장소"
+                  value={`${place!.name} (${districtLabel})`}
+                />
+              )}
               <SummaryRow term="정원" value={`${capacity}명`} />
               <SummaryRow
                 term="입장 기준"
@@ -531,8 +602,9 @@ function CreateStudyForm({
               />
             </dl>
             <p className={styles.band}>
-              참여자가 생기면 일정과 장소는 바꿀 수 없어요.{"\n"}
-              제목·소개·정원은 언제든 바꿀 수 있어요.
+              {kind === "ONLINE"
+                ? "참여자가 생기면 일정은 바꿀 수 없어요.\n제목·소개·회의 링크·정원은 언제든 바꿀 수 있어요."
+                : "참여자가 생기면 일정과 장소는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."}
             </p>
           </section>
         )}

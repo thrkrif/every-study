@@ -34,7 +34,12 @@ export type MetaOptions = {
     minAttendanceRates: number[];
   };
   checkin: { radiusMeters: number };
+  /** 비대면 회의 링크로 받는 서비스 (PRD 4.2) */
+  online: { meetingServices: MeetingService[] };
 };
+
+/** 회의 서비스 하나. 링크 호스트가 `hosts` 중 하나이거나 그 하위 도메인이면 이 서비스다 */
+export type MeetingService = { code: string; name: string; hosts: string[] };
 
 export function fetchMetaOptions(signal?: AbortSignal): Promise<MetaOptions> {
   return apiFetch<MetaOptions>("/meta/options", { signal });

@@ -18,6 +18,16 @@ const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   profile: { maxRegions: 3 },
+  online: {
+    meetingServices: [
+      {
+        code: "DISCORD",
+        name: "디스코드",
+        hosts: ["discord.gg", "discord.com"],
+      },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+    ],
+  },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
     {
@@ -58,6 +68,9 @@ const newcomer = {
 
 const DETAIL = {
   id: 1,
+  kind: "OFFLINE",
+  meetingService: null,
+  meetingUrl: null,
   title: "면접 스터디",
   description: "모의 면접을 서로 해 줘요",
   topicCode: "JOB_PREP",
@@ -174,6 +187,65 @@ describe("StudyDetailView", () => {
     expect(
       await screen.findByRole("link", { name: "로그인하고 참여하기" }),
     ).toHaveAttribute("href", "/login");
+  });
+
+  it("비대면은 회의 서비스를 보여 주고, 링크가 없으면(참여 전) 참여 뒤에 보인다고 안내한다", async () => {
+    const online = {
+      ...DETAIL,
+      kind: "ONLINE",
+      districtCode: null,
+      place: null,
+      meetingService: "DISCORD",
+      meetingUrl: null,
+    };
+    fetchMock.mockImplementation(async (url) => {
+      const path = new URL(String(url)).pathname.replace("/api/v1", "");
+      if (path === "/me" || path === "/auth/refresh")
+        return json(401, { status: 401, code: "UNAUTHENTICATED" });
+      if (path === "/meta/options") return json(200, META);
+      if (path === "/studies/1") return json(200, online);
+      return json(404, { status: 404, code: "NOT_FOUND" });
+    });
+    renderDetail("1");
+
+    expect(
+      await screen.findByRole("heading", { name: "회의" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/비대면 · 디스코드/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("참여가 확정되면 회의 링크가 보여요."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "회의 들어가기" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "카카오맵에서 보기" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("비대면 링크를 받은 참여자는 새 창으로 회의에 들어간다", async () => {
+    fetchMock.mockImplementation(async (url) => {
+      const path = new URL(String(url)).pathname.replace("/api/v1", "");
+      if (path === "/me" || path === "/auth/refresh")
+        return json(401, { status: 401, code: "UNAUTHENTICATED" });
+      if (path === "/meta/options") return json(200, META);
+      if (path === "/studies/1")
+        return json(200, {
+          ...DETAIL,
+          kind: "ONLINE",
+          districtCode: null,
+          place: null,
+          meetingService: "ZOOM",
+          meetingUrl: "https://zoom.us/j/1",
+        });
+      return json(404, { status: 404, code: "NOT_FOUND" });
+    });
+    renderDetail("1");
+
+    const link = await screen.findByRole("link", { name: "회의 들어가기" });
+    expect(link).toHaveAttribute("href", "https://zoom.us/j/1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("없는 스터디면 목록으로 돌아가는 안내를 보여 준다", async () => {

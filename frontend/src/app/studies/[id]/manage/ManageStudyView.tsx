@@ -1,5 +1,6 @@
 "use client";
 
+import { meetingServiceNames, meetingServiceOf } from "@/lib/meeting";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
@@ -139,6 +140,9 @@ function ManageForm({
       </header>
 
       <TextSection study={study} onSaved={refresh} />
+      {study.kind === "ONLINE" && (
+        <MeetingSection study={study} onSaved={refresh} />
+      )}
       <ScheduleSection
         study={study}
         rules={rules}
@@ -279,6 +283,61 @@ function TextSection({
   );
 }
 
+/** 비대면 회의 링크: 참여자가 있어도 언제든 바꿀 수 있다 (PRD 4.2) */
+function MeetingSection({
+  study,
+  onSaved,
+}: {
+  study: StudyDetail;
+  onSaved: (data: StudyDetail) => void;
+}) {
+  const meta = useMetaOptions();
+  const services = meta.data?.online.meetingServices ?? [];
+  const [url, setUrl] = useState(study.meetingUrl ?? "");
+  const [touched, setTouched] = useState(false);
+  const { saved, setSaved, mutation } = useSave(
+    study.memberCount,
+    (meetingUrl: string) => updateStudy(study.id, { meetingUrl }),
+    onSaved,
+    "회의 링크를 바꿨어요.",
+  );
+  const problem = !url.trim()
+    ? "회의 링크를 넣어 주세요."
+    : meetingServiceOf(url, services)
+      ? undefined
+      : `${meetingServiceNames(services)}의 https 링크만 넣을 수 있어요.`;
+  return (
+    <Section title="회의 링크">
+      <TextField
+        label="회의 링크"
+        type="url"
+        inputMode="url"
+        value={url}
+        onChange={(value) => {
+          setUrl(value);
+          setSaved(null);
+        }}
+        hint="참여가 확정된 사람에게만 보여요. 바꾸면 바로 반영돼요."
+        error={touched ? problem : undefined}
+      />
+      <ResultLine saved={saved} />
+      <Button
+        variant="primary"
+        disabled={url.trim() === (study.meetingUrl ?? "")}
+        pending={mutation.isPending}
+        pendingLabel="저장하는 중…"
+        onClick={() => {
+          setTouched(true);
+          if (problem) return;
+          mutation.mutate(url.trim());
+        }}
+      >
+        저장
+      </Button>
+    </Section>
+  );
+}
+
 /** KST 날짜·시각을 화면 입력값(날짜, 오전/오후, 시, 분)으로 나눈다 */
 function startParts(startAt: string) {
   const kst = new Date(new Date(startAt).getTime() + 9 * 60 * 60 * 1000);
@@ -320,15 +379,21 @@ function ScheduleSection({
   const [hour12, setHour12] = useState(initial.hour12);
   const [minute, setMinute] = useState(initial.minute);
   const [duration, setDuration] = useState(study.durationMin);
-  // 지금 장소를 처음 값으로 둔다. 새로 고르기 전까지는 같은 값을 다시 보낸다
-  const [place, setPlace] = useState<PlaceResult>({
-    id: "current",
-    name: study.place.name,
-    address: study.place.address,
-    roadAddress: "",
-    latitude: study.place.latitude,
-    longitude: study.place.longitude,
-  });
+  // 지금 장소를 처음 값으로 둔다. 새로 고르기 전까지는 같은 값을 다시 보낸다. 비대면은 장소가 없다
+  const [place, setPlace] = useState<PlaceResult | undefined>(
+    study.place
+      ? {
+          id: "current",
+          name: study.place.name,
+          address: study.place.address,
+          roadAddress: "",
+          latitude: study.place.latitude,
+          longitude: study.place.longitude,
+        }
+      : undefined,
+  );
+  const online = study.kind === "ONLINE";
+  const sectionTitle = online ? "일정" : "일정·장소";
   const [problem, setProblem] = useState<string>();
   const { saved, setSaved, mutation } = useSave(
     study.memberCount,
@@ -339,14 +404,13 @@ function ScheduleSection({
 
   if (!study.scheduleEditable) {
     return (
-      <Section title="일정·장소">
+      <Section title={sectionTitle}>
         <p className={`${styles.locked} num`}>
           {formatLongWhen(study.startAt)} · {formatDuration(study.durationMin)}
         </p>
-        <p className={styles.sub}>{study.place.name}</p>
+        {study.place && <p className={styles.sub}>{study.place.name}</p>}
         <p className={styles.band} role="note">
-          참여자가 있거나 이미 시작해서 일정·장소는 바꿀 수 없어요.{"\n"}일정을
-          바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.
+          {`참여자가 있거나 이미 시작해서 ${online ? "일정은" : "일정·장소는"} 바꿀 수 없어요.\n일정을 바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.`}
         </p>
         <Link
           href="/studies/new"
@@ -377,12 +441,14 @@ function ScheduleSection({
     mutation.mutate({
       startAt: toStartAt(date, minuteOfDay),
       durationMin: effectiveDuration,
-      place: {
-        name: place.name,
-        address: place.roadAddress || place.address,
-        latitude: place.latitude,
-        longitude: place.longitude,
-      },
+      ...(place && {
+        place: {
+          name: place.name,
+          address: place.roadAddress || place.address,
+          latitude: place.latitude,
+          longitude: place.longitude,
+        },
+      }),
     });
   };
   const edit =
@@ -394,9 +460,10 @@ function ScheduleSection({
     };
 
   return (
-    <Section title="일정·장소">
+    <Section title={sectionTitle}>
       <p className={styles.band}>
-        참여자가 한 명이라도 생기면 일정과 장소는 바꿀 수 없어요.
+        참여자가 한 명이라도 생기면 {online ? "일정은" : "일정과 장소는"} 바꿀
+        수 없어요.
       </p>
       <ChoiceChips
         legend="날짜"
@@ -446,11 +513,13 @@ function ScheduleSection({
         format={formatDuration}
         onChange={edit(setDuration)}
       />
-      <PlacePicker
-        value={place}
-        onChange={edit(setPlace)}
-        search={searchPlaces}
-      />
+      {!online && (
+        <PlacePicker
+          value={place}
+          onChange={edit(setPlace)}
+          search={searchPlaces}
+        />
+      )}
       {problem && (
         <p className={styles.result} role="alert" data-tone="error">
           {problem}
@@ -463,7 +532,7 @@ function ScheduleSection({
         pendingLabel="저장하는 중…"
         onClick={save}
       >
-        일정·장소 저장
+        {sectionTitle} 저장
       </Button>
     </Section>
   );
