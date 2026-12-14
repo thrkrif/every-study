@@ -1,7 +1,7 @@
 // 스터디 목록·상세의 표시 규칙. 시각은 서버가 UTC 로 주고 화면은 KST 로 쓴다 (API 1장).
 import { formatClock } from "@/app/studies/new/rules";
 import type { StudyPhase } from "@/components/StatusChip";
-import type { CodeOption } from "./api/meta";
+import { districtsOf, type CodeOption, type RegionOption } from "./api/meta";
 import type { AttendanceVerdict } from "./api/profile";
 import type {
   EntryCriteria,
@@ -157,7 +157,12 @@ export function codeNames(options: readonly CodeOption[]): Map<string, string> {
 
 export type RegionChoice = { code: string; label: string };
 
-/** 지역 필터 선택지: 시·도를 화면 순서대로 */
-export function regionChoices(regions: readonly CodeOption[]): RegionChoice[] {
-  return regions.map((region) => ({ code: region.code, label: region.name }));
+/** 지역 필터 선택지: 고를 수 있는 권역을 화면 순서대로 (묶음 "경기"는 고를 수 없어 빠진다) */
+export function regionChoices(
+  regions: readonly RegionOption[],
+): RegionChoice[] {
+  return districtsOf(regions).map((region) => ({
+    code: region.code,
+    label: region.label,
+  }));
 }

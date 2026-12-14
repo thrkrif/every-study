@@ -7,6 +7,7 @@ import { BottomBar } from "@/components/BottomBar";
 import { Button } from "@/components/Button";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { ProgressSteps } from "@/components/ProgressSteps";
+import { RegionPicker } from "@/components/RegionPicker";
 import { TextField } from "@/components/TextField";
 import { isApiError } from "@/lib/api/errors";
 import { updateProfile, type Me } from "@/lib/api/me";
@@ -68,7 +69,7 @@ function OnboardingForm() {
   const [nicknameTouched, setNicknameTouched] = useState(false);
   const [category, setCategory] = useState<string>();
   const [detail, setDetail] = useState(NO_DETAIL);
-  const [district, setDistrict] = useState<string>();
+  const [regions, setRegions] = useState<string[]>([]);
   const [serverErrors, setServerErrors] = useState<
     Partial<Record<OnboardingStep, string>>
   >({});
@@ -84,7 +85,7 @@ function OnboardingForm() {
       updateProfile({
         nickname: nickname.trim(),
         jobCode: detail || category!,
-        districtCode: district!,
+        regionCodes: regions,
       }),
     onSuccess: (me: Me) => {
       queryClient.setQueryData(ME_QUERY_KEY, me);
@@ -128,9 +129,9 @@ function OnboardingForm() {
         ? category
           ? undefined
           : "직군을 골라 주세요."
-        : district
+        : regions.length > 0
           ? undefined
-          : "활동 지역을 골라 주세요.";
+          : "지역을 하나 이상 골라 주세요.";
 
   const index = STEPS.indexOf(step);
   const isLast = index === STEPS.length - 1;
@@ -240,18 +241,17 @@ function OnboardingForm() {
               주로 어디서 스터디하나요?
             </h1>
             <p className={styles.help}>
-              다른 지역의 스터디도 찾아보고 신청할 수 있어요.
+              {meta.data
+                ? `집·학교·회사 근처처럼 ${meta.data.profile.maxRegions}곳까지 고를 수 있어요. 다른 지역의 스터디도 찾아보고 신청할 수 있어요.`
+                : "다른 지역의 스터디도 찾아보고 신청할 수 있어요."}
             </p>
             {meta.data && (
-              <ChoiceChips
-                legend="활동 지역"
-                choices={districts.map((item) => ({
-                  value: item.code,
-                  label: item.label,
-                }))}
-                value={district}
-                onChange={(value) => {
-                  setDistrict(value);
+              <RegionPicker
+                districts={districts}
+                values={regions}
+                max={meta.data.profile.maxRegions}
+                onChange={(values) => {
+                  setRegions(values);
                   clearServerError("region");
                 }}
               />

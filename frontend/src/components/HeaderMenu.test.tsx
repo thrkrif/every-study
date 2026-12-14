@@ -14,7 +14,7 @@ const ME = {
   id: 1,
   nickname: "준비생",
   jobCode: "IT",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-17T00:00:00Z",

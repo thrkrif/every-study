@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
 import { ChoiceChips } from "@/components/ChoiceChips";
+import { RegionPicker } from "@/components/RegionPicker";
 import { TextField } from "@/components/TextField";
 import { isApiError } from "@/lib/api/errors";
 import { updateProfile, type Me } from "@/lib/api/me";
@@ -69,7 +70,7 @@ function EditProfileForm({ me }: { me: Me }) {
   const [nicknameError, setNicknameError] = useState<string>();
   // 직군은 목록을 받은 뒤에야 대분류·세부 직무로 나눌 수 있다. 고르기 전까지는 저장된 값에서 꺼낸다
   const [picked, setPicked] = useState<{ category?: string; detail: string }>();
-  const [district, setDistrict] = useState(me.districtCode ?? undefined);
+  const [regions, setRegions] = useState<string[]>(me.regionCodes);
   const [fieldErrors, setFieldErrors] = useState<{
     job?: string;
     region?: string;
@@ -91,7 +92,7 @@ function EditProfileForm({ me }: { me: Me }) {
       updateProfile({
         nickname: nickname.trim(),
         jobCode: job.detail || job.category!,
-        districtCode: district!,
+        regionCodes: regions,
       }),
     onSuccess: (saved: Me) => {
       queryClient.setQueryData(ME_QUERY_KEY, saved);
@@ -112,7 +113,7 @@ function EditProfileForm({ me }: { me: Me }) {
             setNicknameError("이 닉네임은 쓸 수 없어요.\n다시 확인해 주세요.");
           if (fieldError.field === "jobCode")
             errors.job = "직군을 다시 골라 주세요.";
-          if (fieldError.field === "districtCode")
+          if (fieldError.field.startsWith("regionCodes"))
             errors.region = "지역을 다시 골라 주세요.";
         }
         setFieldErrors(errors);
@@ -131,7 +132,14 @@ function EditProfileForm({ me }: { me: Me }) {
       setNicknameError(problem);
       return;
     }
-    if (!job.category || !district) return;
+    if (regions.length === 0) {
+      setFieldErrors((errors) => ({
+        ...errors,
+        region: "지역을 하나 이상 골라 주세요.",
+      }));
+      return;
+    }
+    if (!job.category) return;
     save.mutate();
   }
 
@@ -203,15 +211,12 @@ function EditProfileForm({ me }: { me: Me }) {
               </p>
             )}
 
-            <ChoiceChips
-              legend="활동 지역"
-              choices={districts.map((item) => ({
-                value: item.code,
-                label: item.label,
-              }))}
-              value={district}
-              onChange={(value) => {
-                setDistrict(value);
+            <RegionPicker
+              districts={districts}
+              values={regions}
+              max={meta.data.profile.maxRegions}
+              onChange={(values) => {
+                setRegions(values);
                 setFieldErrors((errors) => ({ ...errors, region: undefined }));
               }}
             />

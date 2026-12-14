@@ -8,9 +8,23 @@ const BASE_URL = "http://api.test";
 const META = {
   topics: [],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
+  profile: { maxRegions: 3 },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {},
   checkin: { radiusMeters: 150 },
@@ -20,7 +34,7 @@ const PROFILE = {
   id: 9,
   nickname: "준비생",
   jobCode: "IT",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   joinedAt: "2026-11-17T05:00:00Z",
   attendance: {
     attendanceRate: 92,
@@ -94,7 +108,7 @@ describe("ProfileView", () => {
         ...PROFILE,
         nickname: null,
         jobCode: null,
-        districtCode: null,
+        regionCodes: [],
       }),
     );
     renderView(9);

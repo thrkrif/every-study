@@ -56,8 +56,8 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
   const [date, setDate] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // "내 지역"은 회원의 활동 지역(시·도) 그대로다 (PRD 4.3)
-  const myRegion = me?.districtCode ?? undefined;
+  // "내 지역"은 아직 회원의 첫 번째 권역이다. 내 지역 여러 개와 켜기·끄기는 T-087 에서 바꾼다 (PRD 4.3)
+  const myRegion = me?.regionCodes[0];
 
   const filters: StudyFilters = {
     regionCode: region === MY_REGION ? myRegion : region || undefined,

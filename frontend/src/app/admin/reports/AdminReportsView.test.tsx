@@ -10,7 +10,7 @@ const ME = {
   id: 1,
   nickname: "운영자",
   jobCode: "IT",
-  districtCode: "X",
+  regionCodes: ["X"],
   role: "ADMIN",
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",

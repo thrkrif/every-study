@@ -81,7 +81,6 @@ export function CreateStudyFlow(props: Props) {
       topics={meta.data.topics}
       jobs={meta.data.jobs}
       regions={meta.data.regions}
-      myDistrict={session.me.districtCode ?? undefined}
     />
   );
 }
@@ -91,7 +90,6 @@ type FormProps = Props & {
   topics: { code: string; name: string }[];
   jobs: { code: string; name: string }[];
   regions: Parameters<typeof districtsOf>[0];
-  myDistrict?: string;
 };
 
 type Errors = Partial<Record<string, string>>;
@@ -190,7 +188,6 @@ function CreateStudyForm({
         title: title.trim(),
         description: description.trim(),
         topicCode: topic!,
-        districtCode: district!,
         targetJobCodes: targetJobs,
         place: {
           name: place!.name,
@@ -443,7 +440,7 @@ function CreateStudyForm({
               error={errorOf("place")}
             />
             {districtLabel && (
-              <p className={styles.help}>활동 지역: {districtLabel}</p>
+              <p className={styles.help}>지역: {districtLabel}</p>
             )}
           </section>
         )}

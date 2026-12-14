@@ -1,3 +1,4 @@
+import type { RegionOption } from "./api/meta";
 import { describe, expect, it } from "vitest";
 import {
   entryCriteriaTexts,
@@ -15,9 +16,23 @@ import {
 // KST 2026-11-18(수) 10:00
 const NOW = new Date("2026-11-18T01:00:00Z");
 
-const REGIONS = [
-  { code: "SEOUL", name: "서울", children: [] },
-  { code: "DAEJEON_SEJONG", name: "대전/세종", children: [] },
+const REGIONS: RegionOption[] = [
+  { code: "SEOUL", name: "서울", selectable: true, children: [] },
+  {
+    code: "GYEONGGI",
+    name: "경기",
+    selectable: false,
+    children: [
+      {
+        code: "GYEONGGI_SOUTH",
+        name: "경기 남부",
+        selectable: true,
+        description: "수원·용인",
+        children: [],
+      },
+    ],
+  },
+  { code: "DAEJEON_SEJONG", name: "대전/세종", selectable: true, children: [] },
 ];
 
 describe("스터디 표시 규칙", () => {
@@ -92,9 +107,10 @@ describe("스터디 표시 규칙", () => {
     );
   });
 
-  it("지역 선택지는 시·도를 화면 순서대로 만든다", () => {
+  it("지역 선택지는 고를 수 있는 권역을 화면 순서대로 만들고, 묶음(경기)은 빼고 그 권역을 넣는다", () => {
     expect(regionChoices(REGIONS)).toEqual([
       { code: "SEOUL", label: "서울" },
+      { code: "GYEONGGI_SOUTH", label: "경기 남부" },
       { code: "DAEJEON_SEJONG", label: "대전/세종" },
     ]);
   });

@@ -29,9 +29,23 @@ const META = {
     { code: "IT", name: "IT·개발", children: [] },
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
+  profile: { maxRegions: 3 },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {
     capacityMin: 2,
@@ -49,7 +63,7 @@ const ME = {
   id: 1,
   nickname: "준비생",
   jobCode: "IT",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-17T00:00:00Z",
@@ -174,7 +188,6 @@ describe("CreateStudyFlow", () => {
       title: "면접 스터디",
       description: "모의 면접을 서로 해 주고 피드백해요",
       topicCode: "JOB_PREP",
-      districtCode: "GYEONGGI",
       targetJobCodes: ["IT"],
       place: {
         name: "수원역 스터디카페",
