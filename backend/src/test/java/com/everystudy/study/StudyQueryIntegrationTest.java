@@ -375,9 +375,9 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', ?, '같이 공부해요. 조용히 집중하는 모임입니다.', 'DEVELOPMENT', ?, '스터디 카페',
-                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, 70, TRUE, 'ACTIVE', ?, ?)
+                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, 70, 'ACTIVE', ?, ?)
                 """, hostId, title, district, start,
                 startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity, created, created);
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);

@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.37"
+version: "0.38"
 based_on:
   - docs/PRD.md@0.25
   - docs/ARCHITECTURE.md@0.24
@@ -31,6 +31,7 @@ covers:
 | 열거형 | `VARCHAR`에 대문자 코드 저장 (MySQL `ENUM` 미사용: 값 추가가 마이그레이션이 되는 것을 피함). 허용 값은 코드의 enum과 `CHECK` 제약으로 맞춘다 |
 | 고정 목록 | 주제, 직군, 지역은 테이블이 아니라 **코드 값**이다. 원본은 백엔드 `common/code`의 enum이고, 목록 자체는 `GET /meta/options`로 내려준다 (API 4장). 값 추가는 코드 변경이다. 이미 저장된 코드는 지우거나 이름을 바꾸지 않는다 |
 | 계층 코드 | **직군**은 대분류 → 세부 직무 2단계(예: `IT` → `IT_BACKEND`), **지역**은 전국 시·도 한 단계 16개다(예: `SEOUL`, `GYEONGGI`, `DAEJEON_SEJONG`. 대전과 세종은 하나). 컬럼에는 코드 하나만 저장하고, 상위 단계는 코드가 안다(상위 코드 컬럼을 따로 두지 않는다) |
+| 신규 허용 열 삭제 (2026-12-14) | 입장 기준의 신규 허용/불허를 없애면서(PRD 4.7 v0.25) `study.allow_newcomer` 열을 `V22` 마이그레이션으로 지웠다 |
 | 지역 단위 변경 (2026-11-26) | 지역은 처음에 시·도 → 시 → 구(수원 4개 구)였다. 출시 전에 시·도 한 단계로 바꾸면서 구 코드(`SUWON_*`)를 지웠고, 이미 저장된 값은 `V21` 마이그레이션이 `GYEONGGI`로 옮긴다. 컬럼 이름 `district_code`와 API 필드 `districtCode`는 바꾸지 않았다(값은 시·도 코드) |
 | 삭제 | 기본은 물리 삭제 없이 상태 컬럼을 바꾼다. 예외는 각 테이블에 적는다 |
 | 낙관적 잠금 | 쓰지 않는다. 멤버 구성은 `study` 행 비관적 락으로 직렬화한다 (ADR-0004) |
@@ -116,7 +117,6 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 | session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다 |
 | capacity | TINYINT | 정원 (주최자 포함). 범위는 PRD 4.14 |
 | min_attendance_rate | TINYINT NULL | 입장 기준: 최소 출석률(%). `NULL`이면 기준 없음 |
-| allow_newcomer | BOOLEAN | 쓰지 않음. 신규 허용/불허가 없어져(PRD 4.7 v0.25) 앱이 읽거나 쓰지 않고 기본 `TRUE` 로 남는다. 열을 지우는 것은 별도 마이그레이션으로 한다 |
 | status | VARCHAR(10) | `ACTIVE` / `ENDED` / `CANCELLED` (PRD 4.14) |
 | cancel_reason | VARCHAR(20) NULL | `HOST_LEFT`(주최자만 남고 포기), `OPERATOR`(강제 종료, T-054) |
 | judged_at | DATETIME(6) NULL | 출석 판정 완료 시각. 노쇼 후보 판정 작업의 멱등 표시 |
