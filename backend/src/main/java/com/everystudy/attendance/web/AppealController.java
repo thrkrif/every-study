@@ -32,13 +32,17 @@ class AppealController {
 
     @PostMapping("/api/v1/attendance-events/{eventId}/appeals")
     @ResponseStatus(HttpStatus.CREATED)
-    AppealService.View file(@AuthenticationPrincipal LoginUser user, @PathVariable long eventId,
+    AppealService.View file(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long eventId,
             @Valid @RequestBody AppealRequest request) {
         return appeals.file(user.userId(), eventId, request.reason().strip());
     }
 
     @PutMapping("/api/v1/appeals/{id}/host-opinion")
-    AppealService.View hostOpinion(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    AppealService.View hostOpinion(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody HostOpinionRequest request) {
         return appeals.writeHostOpinion(user.userId(), id, request.opinion().strip());
     }
@@ -49,13 +53,16 @@ class AppealController {
     }
 
     @GetMapping("/api/v1/me/appeals")
-    AppealService.Page myAppeals(@AuthenticationPrincipal LoginUser user, @RequestParam(required = false) String cursor,
+    AppealService.Page myAppeals(
+            @AuthenticationPrincipal LoginUser user,
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return appeals.mine(user.userId(), cursor, size);
     }
 
     @GetMapping("/api/v1/me/attendance")
-    MyAttendanceService.Page myAttendance(@AuthenticationPrincipal LoginUser user,
+    MyAttendanceService.Page myAttendance(
+            @AuthenticationPrincipal LoginUser user,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return attendance.mine(user.userId(), cursor, size);

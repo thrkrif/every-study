@@ -38,8 +38,12 @@ class StudyScheduleNotifier {
     private final ReminderProperties reminders;
     private final TimeProvider time;
 
-    StudyScheduleNotifier(StudyRepository studies, NotificationRecorder notifications,
-            ScheduledNotificationCanceller canceller, StudyProperties properties, ReminderProperties reminders,
+    StudyScheduleNotifier(
+            StudyRepository studies,
+            NotificationRecorder notifications,
+            ScheduledNotificationCanceller canceller,
+            StudyProperties properties,
+            ReminderProperties reminders,
             TimeProvider time) {
         this.studies = studies;
         this.notifications = notifications;
@@ -89,20 +93,55 @@ class StudyScheduleNotifier {
         String title = WaitingNotifier.abbreviate(study.getTitle());
         String when = WHEN.format(start);
 
-        record(userId, study, NotificationType.CHECKIN_REMINDER_DAY, "모임 하루 전 알림이에요",
-                "'" + title + "' 모임이 " + when + "에 시작돼요.", dayAt, hourAt, now);
-        record(userId, study, NotificationType.CHECKIN_REMINDER_HOUR, "모임 1시간 전 알림이에요",
-                "'" + title + "' 모임이 " + when + "에 시작돼요.", hourAt, openAt, now);
-        record(userId, study, NotificationType.CHECKIN_OPEN, "체크인이 열렸어요",
-                "'" + title + "' 모임 체크인을 할 수 있어요. 장소에 도착하면 체크인해 주세요.", openAt, closeAt, now);
+        record(
+                userId,
+                study,
+                NotificationType.CHECKIN_REMINDER_DAY,
+                "모임 하루 전 알림이에요",
+                "'" + title + "' 모임이 " + when + "에 시작돼요.",
+                dayAt,
+                hourAt,
+                now);
+        record(
+                userId,
+                study,
+                NotificationType.CHECKIN_REMINDER_HOUR,
+                "모임 1시간 전 알림이에요",
+                "'" + title + "' 모임이 " + when + "에 시작돼요.",
+                hourAt,
+                openAt,
+                now);
+        record(
+                userId,
+                study,
+                NotificationType.CHECKIN_OPEN,
+                "체크인이 열렸어요",
+                "'" + title + "' 모임 체크인을 할 수 있어요. 장소에 도착하면 체크인해 주세요.",
+                openAt,
+                closeAt,
+                now);
     }
 
-    private void record(long userId, Study study, NotificationType type, String title, String body, Instant at,
-            Instant expiresAt, Instant now) {
+    private void record(
+            long userId,
+            Study study,
+            NotificationType type,
+            String title,
+            String body,
+            Instant at,
+            Instant expiresAt,
+            Instant now) {
         if (!at.isAfter(now)) {
             return;
         }
-        notifications.record(NotificationRequest.allChannels(userId, type, study.getId(), title, body,
-                type.name() + ":" + study.getId() + ":" + userId, at, expiresAt));
+        notifications.record(NotificationRequest.allChannels(
+                userId,
+                type,
+                study.getId(),
+                title,
+                body,
+                type.name() + ":" + study.getId() + ":" + userId,
+                at,
+                expiresAt));
     }
 }

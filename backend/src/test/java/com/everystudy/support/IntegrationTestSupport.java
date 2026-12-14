@@ -44,9 +44,8 @@ public abstract class IntegrationTestSupport {
         jdbc.execute((ConnectionCallback<Void>) connection -> {
             try (Statement statement = connection.createStatement()) {
                 List<String> tables = new ArrayList<>();
-                try (ResultSet rs = statement.executeQuery(
-                        "SELECT table_name FROM information_schema.tables "
-                                + "WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")) {
+                try (ResultSet rs = statement.executeQuery("SELECT table_name FROM information_schema.tables "
+                        + "WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")) {
                     while (rs.next()) {
                         tables.add(rs.getString(1));
                     }

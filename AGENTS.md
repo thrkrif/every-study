@@ -147,7 +147,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 
 ## 11. 코드 컨벤션
 
-확정된 규칙만 적는다. 그 밖에는 `.editorconfig` 를 따른다.
+확정된 규칙만 적는다. 그 밖에는 `.editorconfig` 를 따른다. 백엔드 Java 포맷은 Spotless(palantir-java-format)가 정하므로 커밋 전에 `./gradlew spotlessApply` 를 실행한다 (CI 가 `spotlessCheck` 로 검사한다).
 
 ### 모듈과 패키지
 - 원본은 [ARCHITECTURE 3장](docs/ARCHITECTURE.md)이다. 요약: 패키지는 `com.everystudy.<모듈>.<계층>`, 계층은 `web`, `service`, `domain`, `repository`, `event`.

@@ -55,8 +55,7 @@ public class UserSanction {
     @Column(name = "review_required", nullable = false)
     private boolean reviewRequired;
 
-    protected UserSanction() {
-    }
+    protected UserSanction() {}
 
     public static UserSanction auto(long userId, SanctionKind kind, String reason, Instant startsAt, Instant endsAt) {
         UserSanction sanction = new UserSanction();
@@ -70,8 +69,8 @@ public class UserSanction {
     }
 
     /** 운영자가 건 이용 정지 (PRD 4.11 조치 4). */
-    public static UserSanction operatorSuspend(long userId, String reason, Instant startsAt, Instant endsAt,
-            long operatorId) {
+    public static UserSanction operatorSuspend(
+            long userId, String reason, Instant startsAt, Instant endsAt, long operatorId) {
         UserSanction sanction = auto(userId, SanctionKind.SUSPEND, reason, startsAt, endsAt);
         sanction.source = SanctionSource.OPERATOR;
         sanction.createdBy = operatorId;
@@ -79,8 +78,8 @@ public class UserSanction {
     }
 
     /** 주최자 개설 제한. {@code reviewRequired} 면 운영자 검토 대상이다 (PRD 4.13C). */
-    public static UserSanction autoHostRestrict(long userId, String reason, Instant startsAt, Instant endsAt,
-            boolean reviewRequired) {
+    public static UserSanction autoHostRestrict(
+            long userId, String reason, Instant startsAt, Instant endsAt, boolean reviewRequired) {
         UserSanction sanction = auto(userId, SanctionKind.HOST_RESTRICT, reason, startsAt, endsAt);
         sanction.reviewRequired = reviewRequired;
         return sanction;

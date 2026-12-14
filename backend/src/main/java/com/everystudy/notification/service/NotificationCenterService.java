@@ -26,12 +26,16 @@ public class NotificationCenterService {
         this.time = time;
     }
 
-    public record Item(long id, NotificationType type, Long studyId, String title, String body, boolean read,
-            Instant notifiedAt) {
-    }
+    public record Item(
+            long id,
+            NotificationType type,
+            Long studyId,
+            String title,
+            String body,
+            boolean read,
+            Instant notifiedAt) {}
 
-    public record Page(List<Item> items, String nextCursor) {
-    }
+    public record Page(List<Item> items, String nextCursor) {}
 
     @Transactional(readOnly = true)
     public Page list(long userId, String cursor, int size) {
@@ -60,7 +64,8 @@ public class NotificationCenterService {
     @Transactional
     public void markRead(long userId, long notificationId) {
         Instant now = time.now();
-        Notification notification = notifications.findById(notificationId)
+        Notification notification = notifications
+                .findById(notificationId)
                 .filter(n -> n.getUserId() == userId && n.isVisibleAt(now))
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         notification.markRead(now);
@@ -73,7 +78,13 @@ public class NotificationCenterService {
     }
 
     private static Item item(Notification n) {
-        return new Item(n.getId(), NotificationType.valueOf(n.getType()), n.getStudyId(), n.getTitle(), n.getBody(),
-                n.getReadAt() != null, n.getVisibleAt());
+        return new Item(
+                n.getId(),
+                NotificationType.valueOf(n.getType()),
+                n.getStudyId(),
+                n.getTitle(),
+                n.getBody(),
+                n.getReadAt() != null,
+                n.getVisibleAt());
     }
 }

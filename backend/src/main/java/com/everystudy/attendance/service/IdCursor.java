@@ -9,11 +9,12 @@ import java.util.List;
 /** id 내림차순 목록의 커서 (API 1장). 클라이언트에게는 뜻 없는 문자열이다. 망가진 값은 {@code VALIDATION_FAILED}. */
 final class IdCursor {
 
-    private IdCursor() {
-    }
+    private IdCursor() {}
 
     static String encode(long lastId) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(Long.toString(lastId).getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(Long.toString(lastId).getBytes(StandardCharsets.UTF_8));
     }
 
     /** @return 커서가 없으면 {@link Long#MAX_VALUE} (처음부터) */

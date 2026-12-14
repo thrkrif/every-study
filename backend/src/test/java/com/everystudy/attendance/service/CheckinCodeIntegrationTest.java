@@ -62,7 +62,12 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
         onboard(hostId, "주최자");
         onboard(memberId, "참여자");
         onboard(otherId, "다른참여자");
-        csrf = mvc.get().uri("/api/v1/me").cookie(member).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(member)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     @Test
@@ -78,18 +83,25 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
             assertThat(json).extractingPath("$.code").asString().matches("\\d{6}");
             assertThat(json).extractingPath("$.expiresAt").isNotNull();
         });
-        assertThat(jdbc.queryForObject("SELECT expires_at FROM checkin_code WHERE study_id = ?",
-                LocalDateTime.class, id)).isEqualTo(utc(now.plus(Duration.ofMinutes(35))));
+        assertThat(jdbc.queryForObject(
+                        "SELECT expires_at FROM checkin_code WHERE study_id = ?", LocalDateTime.class, id))
+                .isEqualTo(utc(now.plus(Duration.ofMinutes(35))));
 
-        assertThat(checkInByCode(id, member, codeOf(id))).hasStatusOk().bodyJson().satisfies(json -> {
-            assertThat(json).extractingPath("$.result").isEqualTo("ATTENDED");
-            assertThat(json).doesNotHavePath("$.distanceM");
-        });
+        assertThat(checkInByCode(id, member, codeOf(id)))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    assertThat(json).extractingPath("$.result").isEqualTo("ATTENDED");
+                    assertThat(json).doesNotHavePath("$.distanceM");
+                });
         assertThat(jdbc.queryForMap(
-                "SELECT method, result, distance_m, accuracy_m FROM checkin WHERE study_id = ? AND user_id = ?",
-                id, memberId))
-                .containsEntry("method", "CODE").containsEntry("result", "ATTENDED")
-                .containsEntry("distance_m", null).containsEntry("accuracy_m", null);
+                        "SELECT method, result, distance_m, accuracy_m FROM checkin WHERE study_id = ? AND user_id = ?",
+                        id,
+                        memberId))
+                .containsEntry("method", "CODE")
+                .containsEntry("result", "ATTENDED")
+                .containsEntry("distance_m", null)
+                .containsEntry("accuracy_m", null);
         assertThat(events(id, memberId)).containsExactly("ATTENDED");
     }
 
@@ -101,8 +113,11 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
         hostChecksIn(id);
         issue(id, host);
 
-        assertThat(checkInByCode(id, member, codeOf(id))).hasStatusOk().bodyJson()
-                .extractingPath("$.result").isEqualTo("LATE");
+        assertThat(checkInByCode(id, member, codeOf(id)))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.result")
+                .isEqualTo("LATE");
         assertThat(events(id, memberId)).containsExactly("LATE");
     }
 
@@ -114,7 +129,8 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
 
         assertCode(issue(id, host), 422, "HOST_NOT_CHECKED_IN");
         assertCode(checkInByCode(id, member, "123456"), 422, "HOST_NOT_CHECKED_IN");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM checkin_code", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM checkin_code", Integer.class))
+                .isZero();
         assertThat(checkinCount(id)).isZero();
     }
 
@@ -205,8 +221,11 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
         String right = codeOf(id);
         checkInByCode(id, member, right);
 
-        assertThat(checkInByCode(id, member, wrongOf(right))).hasStatusOk().bodyJson()
-                .extractingPath("$.result").isEqualTo("ATTENDED");
+        assertThat(checkInByCode(id, member, wrongOf(right)))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.result")
+                .isEqualTo("ATTENDED");
         assertThat(checkinCount(id)).isEqualTo(2);
         assertThat(events(id, memberId)).containsExactly("ATTENDED");
     }
@@ -219,8 +238,11 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
         hostChecksIn(id);
         long over = study(now.minus(Duration.ofHours(1)));
         addMember(over, memberId);
-        jdbc.update("INSERT INTO checkin (study_id, user_id, checked_in_at, method, result) VALUES (?, ?, ?, 'LOCATION', 'ATTENDED')",
-                over, hostId, utc(now.minus(Duration.ofHours(1))));
+        jdbc.update(
+                "INSERT INTO checkin (study_id, user_id, checked_in_at, method, result) VALUES (?, ?, ?, 'LOCATION', 'ATTENDED')",
+                over,
+                hostId,
+                utc(now.minus(Duration.ofHours(1))));
         issue(id, host);
 
         assertCode(issue(id, member), 403, "FORBIDDEN");
@@ -244,27 +266,43 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
         issue(id, host);
 
         for (int i = 0; i < 6; i++) {
-            assertThat(checkInByCode(id, member, "12ab")).hasStatus(400).bodyJson()
-                    .extractingPath("$.errors[*].field").asArray().contains("code");
+            assertThat(checkInByCode(id, member, "12ab"))
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .contains("code");
         }
         assertThat(checkInByCode(id, member, codeOf(id))).hasStatusOk();
     }
 
     private MvcTestResult issue(long studyId, Cookie user) {
-        return mvc.put().uri("/api/v1/studies/{id}/checkin-code", studyId).cookie(user, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).exchange();
+        return mvc.put()
+                .uri("/api/v1/studies/{id}/checkin-code", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private MvcTestResult checkInByCode(long studyId, Cookie user, String code) {
-        return mvc.post().uri("/api/v1/studies/{id}/checkins/code", studyId).cookie(user, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"code\": \"" + code + "\"}").exchange();
+        return mvc.post()
+                .uri("/api/v1/studies/{id}/checkins/code", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\": \"" + code + "\"}")
+                .exchange();
     }
 
     private void hostChecksIn(long studyId) {
-        assertThat(mvc.post().uri("/api/v1/studies/{id}/checkins", studyId).cookie(host, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"latitude\": 37.3, \"longitude\": 127.01, \"accuracyM\": 5}").exchange()).hasStatusOk();
+        assertThat(mvc.post()
+                        .uri("/api/v1/studies/{id}/checkins", studyId)
+                        .cookie(host, csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"latitude\": 37.3, \"longitude\": 127.01, \"accuracyM\": 5}")
+                        .exchange())
+                .hasStatusOk();
     }
 
     private String codeOf(long studyId) {
@@ -281,8 +319,10 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
 
     private List<String> events(long studyId, long userId) {
         return jdbc.queryForList(
-                "SELECT type FROM attendance_event WHERE study_id = ? AND user_id = ? ORDER BY id", String.class,
-                studyId, userId);
+                "SELECT type FROM attendance_event WHERE study_id = ? AND user_id = ? ORDER BY id",
+                String.class,
+                studyId,
+                userId);
     }
 
     private static void assertCode(MvcTestResult result, int status, String code) {
@@ -298,17 +338,20 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private long study(Instant startAt) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
@@ -321,7 +364,10 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 }

@@ -184,6 +184,10 @@ jobs:
           distribution: temurin
           java-version: '21'   # ADR-0001 확정값. 변경 시 함께 수정
       - uses: gradle/actions/setup-gradle@v4
+      # 포맷이 어긋나면 테스트를 돌리기 전에 바로 실패한다 (palantir-java-format, ADR-0001).
+      - name: 포맷 검사 (Spotless)
+        working-directory: backend
+        run: ./gradlew spotlessCheck
       # 단위·통합 테스트를 따로 실행해 어느 층이 실패했는지 바로 보이게 한다 (ARCHITECTURE 8.1).
       - name: 단위·슬라이스 테스트
         working-directory: backend

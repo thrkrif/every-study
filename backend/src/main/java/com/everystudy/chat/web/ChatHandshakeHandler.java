@@ -15,8 +15,8 @@ import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 class ChatHandshakeHandler extends DefaultHandshakeHandler {
 
     @Override
-    protected Principal determineUser(ServerHttpRequest request, WebSocketHandler handler,
-            Map<String, Object> attributes) {
+    protected Principal determineUser(
+            ServerHttpRequest request, WebSocketHandler handler, Map<String, Object> attributes) {
         if (request.getPrincipal() instanceof Authentication authentication
                 && authentication.getPrincipal() instanceof LoginUser user) {
             return new ChatPrincipal(user.userId());

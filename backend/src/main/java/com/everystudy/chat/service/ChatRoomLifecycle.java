@@ -28,8 +28,8 @@ class ChatRoomLifecycle {
     private final TimeProvider time;
     private final ApplicationEventPublisher events;
 
-    ChatRoomLifecycle(ChatRoomRepository rooms, ChatProperties properties, TimeProvider time,
-            ApplicationEventPublisher events) {
+    ChatRoomLifecycle(
+            ChatRoomRepository rooms, ChatProperties properties, TimeProvider time, ApplicationEventPublisher events) {
         this.rooms = rooms;
         this.properties = properties;
         this.time = time;

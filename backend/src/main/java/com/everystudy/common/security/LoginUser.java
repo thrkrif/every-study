@@ -7,5 +7,4 @@ package com.everystudy.common.security;
  * @param userId 회원 ID
  * @param role   역할 이름 ({@code USER}, {@code ADMIN}). 토큰을 발급한 시점의 값이다
  */
-public record LoginUser(long userId, String role) {
-}
+public record LoginUser(long userId, String role) {}

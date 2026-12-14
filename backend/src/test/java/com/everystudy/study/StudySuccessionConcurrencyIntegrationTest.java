@@ -37,6 +37,7 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
 
     /** 시나리오마다 반복 횟수. */
     private static final int REPETITIONS = 10;
+
     private static final String LEFT = "LEFT";
 
     @Autowired
@@ -64,8 +65,8 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
         addMember(studyId, leaver);
         addMember(studyId, stayer);
 
-        Map<String, Long> outcomes = runTogether(List.of(
-                () -> attempt(studyId, hostId), () -> attempt(studyId, leaver)));
+        Map<String, Long> outcomes =
+                runTogether(List.of(() -> attempt(studyId, hostId), () -> attempt(studyId, leaver)));
 
         assertThat(outcomes).containsOnlyKeys("OK").containsEntry("OK", 2L);
         assertThat(hostOf(studyId)).isEqualTo(stayer);
@@ -83,8 +84,8 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
         long participant = user("참여자");
         addMember(studyId, participant);
 
-        Map<String, Long> outcomes = runTogether(List.of(
-                () -> attempt(studyId, hostId), () -> attempt(studyId, participant)));
+        Map<String, Long> outcomes =
+                runTogether(List.of(() -> attempt(studyId, hostId), () -> attempt(studyId, participant)));
 
         assertThat(outcomes).containsOnlyKeys("OK").containsEntry("OK", 2L);
         assertThat(status(studyId)).isEqualTo("CANCELLED");
@@ -92,8 +93,8 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
                 .isEqualTo("HOST_LEFT");
         assertThat(activeMembers(studyId)).isZero();
         // 승계가 있었다면(주최자가 먼저 나간 경우) 한 번뿐이다. 파투와 승계가 겹쳐 둘 다 일어나지 않는다.
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer WHERE study_id = ?", Integer.class,
-                studyId)).isLessThanOrEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer WHERE study_id = ?", Integer.class, studyId))
+                .isLessThanOrEqualTo(1);
     }
 
     @RepeatedTest(REPETITIONS)
@@ -107,8 +108,8 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
         addMember(studyId, b);
         addMember(studyId, stayer);
 
-        Map<String, Long> outcomes = runTogether(List.of(
-                () -> attempt(studyId, hostId), () -> attempt(studyId, a), () -> attempt(studyId, b)));
+        Map<String, Long> outcomes = runTogether(
+                List.of(() -> attempt(studyId, hostId), () -> attempt(studyId, a), () -> attempt(studyId, b)));
 
         assertThat(outcomes).containsOnlyKeys("OK").containsEntry("OK", 3L);
         assertThat(hostOf(studyId)).isEqualTo(stayer);
@@ -182,27 +183,36 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
     /** 주최자가 연 모집 중인 스터디와 주최자 참여 행. 입장 기준과 희망 직군 없음. */
     private long study(int capacity) {
         Instant startAt = now.plus(2, ChronoUnit.DAYS);
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, 'ACTIVE', ?, ?)
-                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity,
-                utc(now), utc(now));
+                """,
+                hostId,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 
     private int activeMembers(long studyId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM study_member WHERE study_id = ? AND status = 'ACTIVE'",
-                Integer.class, studyId);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM study_member WHERE study_id = ? AND status = 'ACTIVE'", Integer.class, studyId);
     }
 
     private long hostOf(long studyId) {
@@ -210,8 +220,8 @@ class StudySuccessionConcurrencyIntegrationTest extends IntegrationTestSupport {
     }
 
     private String memberStatus(long studyId, long userId) {
-        return jdbc.queryForObject("SELECT status FROM study_member WHERE study_id = ? AND user_id = ?",
-                String.class, studyId, userId);
+        return jdbc.queryForObject(
+                "SELECT status FROM study_member WHERE study_id = ? AND user_id = ?", String.class, studyId, userId);
     }
 
     private static LocalDateTime utc(Instant instant) {

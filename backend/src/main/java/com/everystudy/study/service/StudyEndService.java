@@ -36,8 +36,13 @@ public class StudyEndService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    StudyEndService(StudyRepository studies, StudyWaitingRepository waiting, StudyLockProperties lockProperties,
-            SchedulerProperties scheduler, TimeProvider time, ApplicationEventPublisher events,
+    StudyEndService(
+            StudyRepository studies,
+            StudyWaitingRepository waiting,
+            StudyLockProperties lockProperties,
+            SchedulerProperties scheduler,
+            TimeProvider time,
+            ApplicationEventPublisher events,
             TransactionTemplate tx) {
         this.studies = studies;
         this.waiting = waiting;
@@ -51,8 +56,8 @@ public class StudyEndService {
     /** @return 이번에 종료한 스터디 수. 한 번에 {@code batchLimit} 건까지만 처리한다 */
     public int endDueStudies() {
         LocalDate today = time.todayInKorea();
-        List<Long> due = studies.findIdsByStatusAndSessionDateBefore(StudyStatus.ACTIVE, today,
-                PageRequest.of(0, scheduler.batchLimit()));
+        List<Long> due = studies.findIdsByStatusAndSessionDateBefore(
+                StudyStatus.ACTIVE, today, PageRequest.of(0, scheduler.batchLimit()));
         int ended = 0;
         for (long id : due) {
             try {
@@ -69,7 +74,9 @@ public class StudyEndService {
     private boolean endOne(long id, LocalDate today) {
         Study study = studies.findByIdForUpdate(id, lockProperties.timeout()).orElse(null);
         // 락을 기다리는 사이 다른 처리(파투 등)가 끝냈을 수 있어 조건을 다시 확인한다.
-        if (study == null || study.getStatus() != StudyStatus.ACTIVE || !study.getSessionDate().isBefore(today)) {
+        if (study == null
+                || study.getStatus() != StudyStatus.ACTIVE
+                || !study.getSessionDate().isBefore(today)) {
             return false;
         }
         study.end(time.now());

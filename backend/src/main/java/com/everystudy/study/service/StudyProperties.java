@@ -30,8 +30,10 @@ public record StudyProperties(
         @Min(1) @DefaultValue("10") int startMinuteUnit,
         @Min(1) @DefaultValue("10") int durationMinuteUnit,
         @Min(1) @DefaultValue("30") int durationMinMinutes,
-        @NotEmpty @DefaultValue({"50", "60", "70", "80", "90", "100"}) List<Integer> minAttendanceRateOptions,
+
+        @NotEmpty @DefaultValue({"50", "60", "70", "80", "90", "100"})
+        List<Integer> minAttendanceRateOptions,
+
         @Min(0) @DefaultValue("10") int checkinOpensBeforeMinutes,
         @Min(1) @DefaultValue("30") int checkinClosesAfterMinutes,
-        @Min(1) @DefaultValue("180") int lateCancelWithinMinutes) {
-}
+        @Min(1) @DefaultValue("180") int lateCancelWithinMinutes) {}

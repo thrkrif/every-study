@@ -11,15 +11,17 @@ class RegionCodeTest {
     @Test
     @DisplayName("전국 시·도 16개를 한 단계로 둔다. 대전과 세종은 하나로 묶는다")
     void provincesOfKorea() {
-        assertThat(Arrays.stream(RegionCode.values()).map(RegionCode::label)).containsExactly(
-                "서울", "경기", "인천", "강원", "대전/세종", "충남", "충북", "대구",
-                "경북", "부산", "울산", "경남", "광주", "전남", "전북", "제주");
+        assertThat(Arrays.stream(RegionCode.values()).map(RegionCode::label))
+                .containsExactly(
+                        "서울", "경기", "인천", "강원", "대전/세종", "충남", "충북", "대구", "경북", "부산", "울산", "경남", "광주", "전남", "전북",
+                        "제주");
     }
 
     @Test
     @DisplayName("코드는 DB 컬럼 길이(20자) 안이다")
     void everyCodeFitsColumn() {
-        assertThat(RegionCode.values()).allSatisfy(region -> assertThat(region.name()).hasSizeLessThanOrEqualTo(20));
+        assertThat(RegionCode.values())
+                .allSatisfy(region -> assertThat(region.name()).hasSizeLessThanOrEqualTo(20));
     }
 
     @Test

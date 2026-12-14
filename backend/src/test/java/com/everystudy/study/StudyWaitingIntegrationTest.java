@@ -48,7 +48,12 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
         waiterId = userIdOf(1002L);
         onboard(hostId, "주최자");
         onboard(waiterId, "대기자");
-        csrf = mvc.get().uri("/api/v1/me").cookie(waiter).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(waiter)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     @Test
@@ -60,7 +65,10 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
 
         assertThat(waitingRows(id)).isEqualTo(1);
         assertThat(mvc.get().uri("/api/v1/studies/{id}", id).cookie(waiter).exchange())
-                .hasStatusOk().bodyJson().extractingPath("$.myState").isEqualTo("WAITING");
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.myState")
+                .isEqualTo("WAITING");
     }
 
     @Test
@@ -103,8 +111,11 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
     @DisplayName("없는 스터디는 404, 로그인하지 않으면 401")
     void notFoundAndUnauthenticated() {
         assertCode(wait(999_999L, waiter), 404, "NOT_FOUND");
-        assertThat(mvc.post().uri("/api/v1/studies/{id}/waiting", 1L)
-                .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())).hasStatus(401);
+        assertThat(mvc.post()
+                        .uri("/api/v1/studies/{id}/waiting", 1L)
+                        .cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()))
+                .hasStatus(401);
     }
 
     @Test
@@ -117,7 +128,10 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
 
         assertThat(waitingRows(id)).isZero();
         assertThat(mvc.get().uri("/api/v1/studies/{id}", id).cookie(waiter).exchange())
-                .hasStatusOk().bodyJson().extractingPath("$.myState").isEqualTo("NONE");
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.myState")
+                .isEqualTo("NONE");
     }
 
     @Test
@@ -191,34 +205,56 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
         wait(id, waiter);
 
         assertThat(mvc.get().uri("/api/v1/studies/{id}", id).cookie(host).exchange())
-                .hasStatusOk().bodyJson().extractingPath("$.waitingCount").isEqualTo(1);
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.waitingCount")
+                .isEqualTo(1);
         assertThat(mvc.get().uri("/api/v1/studies/{id}", id).cookie(waiter).exchange())
-                .hasStatusOk().bodyJson().doesNotHavePath("$.waitingCount");
+                .hasStatusOk()
+                .bodyJson()
+                .doesNotHavePath("$.waitingCount");
         assertThat(mvc.get().uri("/api/v1/studies/{id}", id).exchange())
-                .hasStatusOk().bodyJson().doesNotHavePath("$.waitingCount");
+                .hasStatusOk()
+                .bodyJson()
+                .doesNotHavePath("$.waitingCount");
     }
 
     @Test
     @DisplayName("체크인이 열린 뒤에는 남은 대기 행이 myState 와 waitingCount 에서 빠진다 (X-16)")
     void leftoverRowsAreHiddenAfterCheckinOpens() {
         long id = fullStudy(now.plus(Duration.ofMinutes(5)));
-        jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
-                id, waiterId, utc(now.minus(Duration.ofHours(1))));
+        jdbc.update(
+                "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
+                id,
+                waiterId,
+                utc(now.minus(Duration.ofHours(1))));
 
         assertThat(mvc.get().uri("/api/v1/studies/{id}", id).cookie(waiter).exchange())
-                .hasStatusOk().bodyJson().extractingPath("$.myState").isEqualTo("NONE");
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.myState")
+                .isEqualTo("NONE");
         assertThat(mvc.get().uri("/api/v1/studies/{id}", id).cookie(host).exchange())
-                .hasStatusOk().bodyJson().extractingPath("$.waitingCount").isEqualTo(0);
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.waitingCount")
+                .isEqualTo(0);
     }
 
     private MvcTestResult wait(long studyId, Cookie user) {
-        return mvc.post().uri("/api/v1/studies/{id}/waiting", studyId)
-                .cookie(user, csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange();
+        return mvc.post()
+                .uri("/api/v1/studies/{id}/waiting", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private MvcTestResult cancel(long studyId, Cookie user) {
-        return mvc.delete().uri("/api/v1/studies/{id}/waiting/me", studyId)
-                .cookie(user, csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange();
+        return mvc.delete()
+                .uri("/api/v1/studies/{id}/waiting/me", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private static void assertCode(MvcTestResult result, int status, String code) {
@@ -238,13 +274,15 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private int waitingRows(long studyId) {
@@ -260,21 +298,30 @@ class StudyWaitingIntegrationTest extends IntegrationTestSupport {
     }
 
     private long study(Instant startAt, int capacity) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, 'ACTIVE', ?, ?)
-                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity,
-                utc(now), utc(now));
+                """,
+                hostId,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 }

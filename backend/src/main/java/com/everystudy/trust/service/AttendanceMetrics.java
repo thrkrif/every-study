@@ -7,8 +7,8 @@ package com.everystudy.trust.service;
  *                       N 이상으로 보이게 하려는 것이다
  * @param windowCount    집계 대상 세션 수 (최근 N회)
  */
-public record AttendanceMetrics(Integer attendanceRate, int windowCount, int noShow, int late, int lateCancel,
-        boolean isNewcomer) {
+public record AttendanceMetrics(
+        Integer attendanceRate, int windowCount, int noShow, int late, int lateCancel, boolean isNewcomer) {
 
     /** 출석 기록이 아직 없는 사용자. */
     public static final AttendanceMetrics NEWCOMER = new AttendanceMetrics(null, 0, 0, 0, 0, true);

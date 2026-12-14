@@ -4,7 +4,6 @@ import static com.everystudy.auth.FakeSocialProvider.kakaoUser;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.everystudy.auth.FakeSocialProvider;
-import com.everystudy.common.random.RandomSource;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.support.FixedRandomSource;
 import com.everystudy.support.IntegrationTestSupport;
@@ -71,7 +70,12 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
         memberId = userIdOf(1002L);
         onboard(hostId, "주최자");
         onboard(memberId, "참여자");
-        csrf = mvc.get().uri("/api/v1/me").cookie(member).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(member)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     @Nested
@@ -86,15 +90,22 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
 
             MvcTestResult result = leave(id, member);
 
-            assertThat(result).hasStatusOk().bodyJson().extractingPath("$.cancelType").isEqualTo("EARLY");
+            assertThat(result)
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.cancelType")
+                    .isEqualTo("EARLY");
             Map<String, Object> row = jdbc.queryForMap(
                     "SELECT status, left_at, cancel_type FROM study_member WHERE study_id = ? AND user_id = ?",
-                    id, memberId);
+                    id,
+                    memberId);
             assertThat(row).containsEntry("status", "LEFT").containsEntry("cancel_type", "EARLY");
             assertThat(row.get("left_at")).isNotNull();
             assertThat(events(id, memberId)).containsExactly("EARLY_CANCEL");
             assertThat(mvc.get().uri("/api/v1/studies/{id}", id).cookie(member).exchange())
-                    .hasStatusOk().bodyJson().satisfies(json -> {
+                    .hasStatusOk()
+                    .bodyJson()
+                    .satisfies(json -> {
                         assertThat(json).extractingPath("$.myState").isEqualTo("NONE");
                         assertThat(json).extractingPath("$.memberCount").isEqualTo(1);
                     });
@@ -106,7 +117,11 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
             long id = study(inHours(2), 4);
             addMember(id, memberId);
 
-            assertThat(leave(id, member)).hasStatusOk().bodyJson().extractingPath("$.cancelType").isEqualTo("LATE");
+            assertThat(leave(id, member))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.cancelType")
+                    .isEqualTo("LATE");
             assertThat(events(id, memberId)).containsExactly("LATE_CANCEL");
         }
 
@@ -121,8 +136,12 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
             assertThat(leave(id, member)).hasStatusOk();
 
             assertThat(events(id, memberId)).containsExactly("EARLY_CANCEL", "EARLY_CANCEL");
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_member WHERE study_id = ? AND user_id = ?",
-                    Integer.class, id, memberId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM study_member WHERE study_id = ? AND user_id = ?",
+                            Integer.class,
+                            id,
+                            memberId))
+                    .isEqualTo(1);
         }
 
         @Test
@@ -157,8 +176,11 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
         @DisplayName("없는 스터디는 404, 로그인하지 않으면 401")
         void notFoundAndUnauthenticated() {
             assertCode(leave(999_999L, member), 404, "NOT_FOUND");
-            assertThat(mvc.delete().uri("/api/v1/studies/{id}/members/me", 1L)
-                    .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())).hasStatus(401);
+            assertThat(mvc.delete()
+                            .uri("/api/v1/studies/{id}/members/me", 1L)
+                            .cookie(csrf)
+                            .header("X-XSRF-TOKEN", csrf.getValue()))
+                    .hasStatus(401);
         }
     }
 
@@ -237,9 +259,11 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
 
             assertThat(noticeCount(waiterId)).isEqualTo(1);
             assertThat(noticeCount(restrictedId)).isZero();
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
+                    .isEqualTo(2);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_waiting WHERE study_id = ?", Integer.class, id))
-                    .as("자격을 잃은 대기자의 행도 지우지 않는다").isEqualTo(2);
+                    .as("자격을 잃은 대기자의 행도 지우지 않는다")
+                    .isEqualTo(2);
         }
 
         @Test
@@ -272,13 +296,18 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
         }
 
         private void wait(long studyId, long userId) {
-            jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
-                    studyId, userId, utc(now.minus(Duration.ofHours(1))));
+            jdbc.update(
+                    "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
+                    studyId,
+                    userId,
+                    utc(now.minus(Duration.ofHours(1))));
         }
 
         private int noticeCount(long userId) {
-            return jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE user_id = ? AND type = 'WAITING_OPENED'",
-                    Integer.class, userId);
+            return jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM notification WHERE user_id = ? AND type = 'WAITING_OPENED'",
+                    Integer.class,
+                    userId);
         }
     }
 
@@ -316,11 +345,13 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
                     .isEqualTo("ACTIVE");
             Map<String, Object> hostRow = jdbc.queryForMap(
                     "SELECT status, left_at, cancel_type FROM study_member WHERE study_id = ? AND user_id = ?",
-                    id, hostId);
+                    id,
+                    hostId);
             assertThat(hostRow).containsEntry("status", "LEFT").containsEntry("cancel_type", null);
             assertThat(hostRow.get("left_at")).isNotNull();
             assertThat(jdbc.queryForMap("SELECT from_user_id, to_user_id FROM host_transfer WHERE study_id = ?", id))
-                    .containsEntry("from_user_id", hostId).containsEntry("to_user_id", thirdId);
+                    .containsEntry("from_user_id", hostId)
+                    .containsEntry("to_user_id", thirdId);
             assertThat(notices(thirdId, "HOST_ASSIGNED")).isEqualTo(1);
             assertThat(notices(memberId, "HOST_ASSIGNED")).isZero();
             assertThat(events(id, hostId)).isEmpty();
@@ -349,14 +380,22 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
             long id = study(inHours(2), 4);
             addMember(id, memberId);
 
-            assertThat(leave(id, host)).hasStatusOk().bodyJson().extractingPath("$.outcome").isEqualTo("TRANSFERRED");
+            assertThat(leave(id, host))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.outcome")
+                    .isEqualTo("TRANSFERRED");
 
             assertThat(jdbc.queryForMap("SELECT host_id, study_id, points, reason FROM host_penalty_event"))
-                    .containsEntry("host_id", hostId).containsEntry("study_id", id)
-                    .containsEntry("points", 1).containsEntry("reason", "LEFT_WITHIN_WINDOW");
+                    .containsEntry("host_id", hostId)
+                    .containsEntry("study_id", id)
+                    .containsEntry("points", 1)
+                    .containsEntry("reason", "LEFT_WITHIN_WINDOW");
             assertThat(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM audit_log WHERE action = 'HOST_PENALTY' AND target_id = ? AND actor_id IS NULL",
-                    Integer.class, id)).isEqualTo(1);
+                            "SELECT COUNT(*) FROM audit_log WHERE action = 'HOST_PENALTY' AND target_id = ? AND actor_id IS NULL",
+                            Integer.class,
+                            id))
+                    .isEqualTo(1);
         }
 
         @Test
@@ -368,25 +407,35 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
             assertThat(leave(id, host)).hasStatusOk();
 
             assertThat(penaltyCount(id)).isZero();
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class))
+                    .isZero();
         }
 
         @Test
         @DisplayName("주최자만 남았으면 파투한다: CANCELLED·HOST_LEFT, 감점 없음, 대기자는 알리고 대기 행 삭제")
         void cancelsWhenAlone() {
             long id = study(inHours(2), 4);
-            jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
-                    id, thirdId, utc(now));
+            jdbc.update(
+                    "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
+                    id,
+                    thirdId,
+                    utc(now));
 
-            assertThat(leave(id, host)).hasStatusOk().bodyJson().extractingPath("$.outcome").isEqualTo("CANCELLED");
+            assertThat(leave(id, host))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.outcome")
+                    .isEqualTo("CANCELLED");
 
             assertThat(jdbc.queryForMap("SELECT status, cancel_reason, host_id FROM study WHERE id = ?", id))
-                    .containsEntry("status", "CANCELLED").containsEntry("cancel_reason", "HOST_LEFT")
+                    .containsEntry("status", "CANCELLED")
+                    .containsEntry("cancel_reason", "HOST_LEFT")
                     .containsEntry("host_id", hostId);
             assertThat(memberStatus(id, hostId)).isEqualTo("LEFT");
             assertThat(penaltyCount(id)).as("영향받는 참여자가 없으므로 3시간 이내라도 감점 없음").isZero();
             assertThat(events(id, hostId)).isEmpty();
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer", Integer.class))
+                    .isZero();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_waiting WHERE study_id = ?", Integer.class, id))
                     .isZero();
             assertThat(notices(thirdId, "STUDY_CANCELLED")).isEqualTo(1);
@@ -408,16 +457,21 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
             long id = study(now.minus(Duration.ofMinutes(5)), 4);
             addMember(id, memberId);
 
-            assertThat(leave(id, host)).hasStatusOk().bodyJson().extractingPath("$.outcome")
+            assertThat(leave(id, host))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.outcome")
                     .isEqualTo("LEFT_AFTER_START");
 
             assertThat(memberStatus(id, hostId)).isEqualTo("LEFT");
             assertThat(jdbc.queryForMap("SELECT status, host_id FROM study WHERE id = ?", id))
-                    .containsEntry("status", "ACTIVE").containsEntry("host_id", hostId);
+                    .containsEntry("status", "ACTIVE")
+                    .containsEntry("host_id", hostId);
             assertThat(memberStatus(id, memberId)).isEqualTo("ACTIVE");
             assertThat(events(id, hostId)).isEmpty();
             assertThat(penaltyCount(id)).isZero();
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer", Integer.class))
+                    .isZero();
             assertCode(leave(id, host), 403, "FORBIDDEN");
         }
 
@@ -436,14 +490,18 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
         void notifiesWaitersOnTransfer() {
             long id = study(inHours(48), 2);
             addMember(id, memberId);
-            jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
-                    id, thirdId, utc(now));
+            jdbc.update(
+                    "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
+                    id,
+                    thirdId,
+                    utc(now));
 
             assertThat(leave(id, host)).hasStatusOk();
 
             assertThat(notices(thirdId, "WAITING_OPENED")).isEqualTo(1);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_waiting WHERE study_id = ?", Integer.class, id))
-                    .as("승계 후 스터디는 계속되므로 대기 행은 남는다").isEqualTo(1);
+                    .as("승계 후 스터디는 계속되므로 대기 행은 남는다")
+                    .isEqualTo(1);
         }
 
         @Test
@@ -454,51 +512,71 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
             long alone = study(inHours(2), 4);
             long started = study(now.minus(Duration.ofMinutes(5)), 4);
 
-            assertThat(StudyLeaveIntegrationTest.this.preview(withMember, host)).hasStatusOk().bodyJson()
+            assertThat(StudyLeaveIntegrationTest.this.preview(withMember, host))
+                    .hasStatusOk()
+                    .bodyJson()
                     .satisfies(json -> {
                         assertThat(json).extractingPath("$.hostOutcome").isEqualTo("TRANSFERRED");
                         assertThat(json).extractingPath("$.penaltyApplies").isEqualTo(true);
                         assertThat(json).doesNotHavePath("$.cancelType");
                     });
-            assertThat(StudyLeaveIntegrationTest.this.preview(alone, host)).hasStatusOk().bodyJson()
+            assertThat(StudyLeaveIntegrationTest.this.preview(alone, host))
+                    .hasStatusOk()
+                    .bodyJson()
                     .satisfies(json -> {
                         assertThat(json).extractingPath("$.hostOutcome").isEqualTo("CANCELLED");
                         assertThat(json).extractingPath("$.penaltyApplies").isEqualTo(false);
                     });
-            assertThat(StudyLeaveIntegrationTest.this.preview(started, host)).hasStatusOk().bodyJson()
-                    .extractingPath("$.hostOutcome").isEqualTo("LEFT_AFTER_START");
+            assertThat(StudyLeaveIntegrationTest.this.preview(started, host))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.hostOutcome")
+                    .isEqualTo("LEFT_AFTER_START");
             assertThat(memberStatus(withMember, hostId)).isEqualTo("ACTIVE");
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer", Integer.class))
+                    .isZero();
         }
 
         private int penaltyCount(long studyId) {
-            return jdbc.queryForObject("SELECT COUNT(*) FROM host_penalty_event WHERE study_id = ?", Integer.class,
-                    studyId);
+            return jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM host_penalty_event WHERE study_id = ?", Integer.class, studyId);
         }
 
         private int notices(long userId, String type) {
-            return jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE user_id = ? AND type = ?",
-                    Integer.class, userId, type);
+            return jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM notification WHERE user_id = ? AND type = ?", Integer.class, userId, type);
         }
     }
 
     private MvcTestResult leave(long studyId, Cookie user) {
-        return mvc.delete().uri("/api/v1/studies/{id}/members/me", studyId)
-                .cookie(user, csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange();
+        return mvc.delete()
+                .uri("/api/v1/studies/{id}/members/me", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private MvcTestResult post(String uri, long studyId, Cookie user) {
-        return mvc.post().uri(uri, studyId).cookie(user, csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange();
+        return mvc.post()
+                .uri(uri, studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private MvcTestResult preview(long studyId, Cookie user) {
-        return mvc.get().uri("/api/v1/studies/{id}/leave-preview", studyId).cookie(user).exchange();
+        return mvc.get()
+                .uri("/api/v1/studies/{id}/leave-preview", studyId)
+                .cookie(user)
+                .exchange();
     }
 
     private List<String> events(long studyId, long userId) {
         return jdbc.queryForList(
-                "SELECT type FROM attendance_event WHERE study_id = ? AND user_id = ? ORDER BY id", String.class,
-                studyId, userId);
+                "SELECT type FROM attendance_event WHERE study_id = ? AND user_id = ? ORDER BY id",
+                String.class,
+                studyId,
+                userId);
     }
 
     private static void assertCode(MvcTestResult result, int status, String code) {
@@ -518,36 +596,47 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private String memberStatus(long studyId, long userId) {
-        return jdbc.queryForObject("SELECT status FROM study_member WHERE study_id = ? AND user_id = ?", String.class,
-                studyId, userId);
+        return jdbc.queryForObject(
+                "SELECT status FROM study_member WHERE study_id = ? AND user_id = ?", String.class, studyId, userId);
     }
 
     private long study(Instant startAt, int capacity) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, 'ACTIVE', ?, ?)
-                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity,
-                utc(now), utc(now));
+                """,
+                hostId,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 }

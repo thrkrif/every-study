@@ -17,18 +17,29 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuditLogQueryService {
 
     /** 감사 로그 한 줄. */
-    public record Item(long id, Long actorId, String action, String targetType, long targetId,
-            Map<String, Object> detail, Instant createdAt) {
+    public record Item(
+            long id,
+            Long actorId,
+            String action,
+            String targetType,
+            long targetId,
+            Map<String, Object> detail,
+            Instant createdAt) {
 
         static Item of(AuditLog log) {
-            return new Item(log.getId(), log.getActorId(), log.getAction(), log.getTargetType(), log.getTargetId(),
-                    log.getDetail(), log.getCreatedAt());
+            return new Item(
+                    log.getId(),
+                    log.getActorId(),
+                    log.getAction(),
+                    log.getTargetType(),
+                    log.getTargetId(),
+                    log.getDetail(),
+                    log.getCreatedAt());
         }
     }
 
     /** @param nextCursor 다음 쪽이 없으면 {@code null} */
-    public record Page(List<Item> items, String nextCursor) {
-    }
+    public record Page(List<Item> items, String nextCursor) {}
 
     private final AuditLogRepository logs;
 
@@ -42,12 +53,14 @@ public class AuditLogQueryService {
      */
     @Transactional(readOnly = true)
     public Page list(String cursor, int size, String action, String targetType) {
-        if (action != null && !action.isBlank() && Arrays.stream(AuditAction.values())
-                .noneMatch(known -> known.name().equals(action))) {
+        if (action != null
+                && !action.isBlank()
+                && Arrays.stream(AuditAction.values())
+                        .noneMatch(known -> known.name().equals(action))) {
             throw new InvalidInputException(List.of(new FieldViolation("action", "알 수 없는 행위입니다")));
         }
-        List<AuditLog> rows = logs.findPage(decode(cursor), blankToNull(action), blankToNull(targetType),
-                Limit.of(size + 1));
+        List<AuditLog> rows =
+                logs.findPage(decode(cursor), blankToNull(action), blankToNull(targetType), Limit.of(size + 1));
         boolean more = rows.size() > size;
         List<AuditLog> page = more ? rows.subList(0, size) : rows;
         String next = more ? encode(page.get(page.size() - 1).getId()) : null;
@@ -59,7 +72,9 @@ public class AuditLogQueryService {
     }
 
     private static String encode(long lastId) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(Long.toString(lastId).getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(Long.toString(lastId).getBytes(StandardCharsets.UTF_8));
     }
 
     private static long decode(String cursor) {

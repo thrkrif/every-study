@@ -19,17 +19,23 @@ import org.springframework.stereotype.Repository;
 public class MyStudyRepository {
 
     /** @param upcoming {@code true} 면 진행 중({@code ACTIVE}), {@code false} 면 끝난 것(종료·파투) */
-    public record Condition(long userId, MyRole role, boolean upcoming, Cursor cursor, int size) {
-    }
+    public record Condition(long userId, MyRole role, boolean upcoming, Cursor cursor, int size) {}
 
     /** 직전 페이지의 마지막 항목. */
-    public record Cursor(Instant startAt, long id) {
-    }
+    public record Cursor(Instant startAt, long id) {}
 
     /** @param role 이 스터디에서 내 역할 */
-    public record Row(long id, String title, String topicCode, String districtCode, Instant startAt, int durationMin,
-            int capacity, int memberCount, String status, MyRole role) {
-    }
+    public record Row(
+            long id,
+            String title,
+            String topicCode,
+            String districtCode,
+            Instant startAt,
+            int durationMin,
+            int capacity,
+            int memberCount,
+            String status,
+            MyRole role) {}
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -64,11 +70,15 @@ public class MyStudyRepository {
         Cursor cursor = condition.cursor();
         String comparison = condition.upcoming() ? ">" : "<";
         if (cursor != null) {
-            sql.append(" AND (s.start_at ").append(comparison).append(" :cursorStart OR (s.start_at = :cursorStart AND s.id ")
-                    .append(comparison).append(" :cursorId))");
+            sql.append(" AND (s.start_at ")
+                    .append(comparison)
+                    .append(" :cursorStart OR (s.start_at = :cursorStart AND s.id ")
+                    .append(comparison)
+                    .append(" :cursorId))");
             params.addValue("cursorStart", utc(cursor.startAt())).addValue("cursorId", cursor.id());
         }
-        sql.append(condition.upcoming() ? " ORDER BY s.start_at ASC, s.id ASC" : " ORDER BY s.start_at DESC, s.id DESC");
+        sql.append(
+                condition.upcoming() ? " ORDER BY s.start_at ASC, s.id ASC" : " ORDER BY s.start_at DESC, s.id DESC");
         sql.append(" LIMIT :limit");
         return jdbc.query(sql.toString(), params, MyStudyRepository::row);
     }

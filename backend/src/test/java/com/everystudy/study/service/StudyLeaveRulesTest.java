@@ -21,14 +21,16 @@ class StudyLeaveRulesTest {
 
     @ParameterizedTest(name = "{0} → {1}")
     @CsvSource({
-            "2026-11-19T10:00:00Z, EARLY",
-            "2026-11-20T06:59:59Z, EARLY",
-            "2026-11-20T07:00:00Z, EARLY",
-            "2026-11-20T07:00:01Z, LATE",
-            "2026-11-20T09:59:59Z, LATE"})
+        "2026-11-19T10:00:00Z, EARLY",
+        "2026-11-20T06:59:59Z, EARLY",
+        "2026-11-20T07:00:00Z, EARLY",
+        "2026-11-20T07:00:01Z, LATE",
+        "2026-11-20T09:59:59Z, LATE"
+    })
     @DisplayName("시작 3시간 전까지는 사전 취소, 그 뒤부터 시작 전까지는 직전 취소다 (PRD 4.6)")
     void cancelType(String now, CancelType expected) {
-        assertThat(StudyLeaveRules.cancelType(START, Instant.parse(now), PROPERTIES)).isEqualTo(expected);
+        assertThat(StudyLeaveRules.cancelType(START, Instant.parse(now), PROPERTIES))
+                .isEqualTo(expected);
     }
 
     @Test
@@ -39,10 +41,11 @@ class StudyLeaveRulesTest {
 
     @ParameterizedTest(name = "{0}, {1} → SESSION_STARTED")
     @CsvSource({
-            "ACTIVE, 2026-11-20T10:00:00Z",
-            "ACTIVE, 2026-11-20T11:00:00Z",
-            "ENDED, 2026-11-19T10:00:00Z",
-            "CANCELLED, 2026-11-19T10:00:00Z"})
+        "ACTIVE, 2026-11-20T10:00:00Z",
+        "ACTIVE, 2026-11-20T11:00:00Z",
+        "ENDED, 2026-11-19T10:00:00Z",
+        "CANCELLED, 2026-11-19T10:00:00Z"
+    })
     @DisplayName("시작했거나 종료·파투된 스터디는 나갈 수 없다")
     void notLeavable(StudyStatus status, String now) {
         assertThatThrownBy(() -> StudyLeaveRules.requireLeavable(status, START, Instant.parse(now)))

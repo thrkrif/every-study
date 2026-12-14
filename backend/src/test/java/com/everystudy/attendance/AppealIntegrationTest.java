@@ -58,7 +58,12 @@ class AppealIntegrationTest extends IntegrationTestSupport {
         onboard(hostId, "주최자");
         onboard(memberId, "참여자");
         onboard(otherId, "타인");
-        csrf = mvc.get().uri("/api/v1/me").cookie(member).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(member)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
         studyId = study();
     }
 
@@ -76,8 +81,9 @@ class AppealIntegrationTest extends IntegrationTestSupport {
             assertThat(json).extractingPath("$.verdictType").isEqualTo("NO_SHOW_CANDIDATE");
             assertThat(json).extractingPath("$.studyTitle").isEqualTo("모각코");
         });
-        assertThat(jdbc.queryForObject("SELECT TIMESTAMPDIFF(HOUR, ?, due_at) FROM appeal", Integer.class,
-                utc(occurredAt))).isEqualTo(48);
+        assertThat(jdbc.queryForObject(
+                        "SELECT TIMESTAMPDIFF(HOUR, ?, due_at) FROM appeal", Integer.class, utc(occurredAt)))
+                .isEqualTo(48);
     }
 
     @Test
@@ -94,9 +100,17 @@ class AppealIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("기한(48시간) 정각까지는 되고 1초만 지나도 409 APPEAL_CLOSED 다")
     void deadline() {
-        long onTime = event(studyId, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(48)).plusSeconds(30));
+        long onTime = event(
+                studyId,
+                memberId,
+                "NO_SHOW_CANDIDATE",
+                now.minus(Duration.ofHours(48)).plusSeconds(30));
         long lateStudy = study();
-        long over = event(lateStudy, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(48)).minusSeconds(1));
+        long over = event(
+                lateStudy,
+                memberId,
+                "NO_SHOW_CANDIDATE",
+                now.minus(Duration.ofHours(48)).minusSeconds(1));
 
         assertThat(file(onTime, member, "{\"reason\":\"x\"}")).hasStatus(201);
         assertCode(file(over, member, "{\"reason\":\"x\"}"), 409, "APPEAL_CLOSED");
@@ -177,8 +191,11 @@ class AppealIntegrationTest extends IntegrationTestSupport {
         assertCode(opinion(appealId, host, "{\"opinion\":\"\"}"), 400, "VALIDATION_FAILED");
 
         assertThat(opinion(appealId, host, "{\"opinion\":\"처음 의견\"}")).hasStatusOk();
-        assertThat(opinion(appealId, host, "{\"opinion\":\"고친 의견\"}")).hasStatusOk().bodyJson()
-                .extractingPath("$.hostOpinion").isEqualTo("고친 의견");
+        assertThat(opinion(appealId, host, "{\"opinion\":\"고친 의견\"}"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.hostOpinion")
+                .isEqualTo("고친 의견");
 
         jdbc.update("UPDATE appeal SET status = 'REJECTED' WHERE id = ?", appealId);
         assertCode(opinion(appealId, host, "{\"opinion\":\"늦은 의견\"}"), 409, "APPEAL_CLOSED");
@@ -188,20 +205,32 @@ class AppealIntegrationTest extends IntegrationTestSupport {
     @DisplayName("주최자는 자기 스터디의 이의를 닉네임·사유와 함께 최근 것부터 보고, 다른 사람은 403, 없는 스터디는 404")
     void studyAppeals() {
         long second = study();
-        file(event(studyId, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(2))), member,
+        file(
+                event(studyId, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(2))),
+                member,
                 "{\"reason\":\"첫째\"}");
         file(event(studyId, otherId, "LATE", now.minus(Duration.ofHours(1))), member, "{\"reason\":\"무시됨\"}");
         file(event(second, memberId, "LATE", now.minus(Duration.ofHours(1))), member, "{\"reason\":\"다른 스터디\"}");
 
-        assertThat(mvc.get().uri("/api/v1/studies/" + studyId + "/appeals").cookie(host).exchange()).hasStatusOk()
-                .bodyJson().satisfies(json -> {
+        assertThat(mvc.get()
+                        .uri("/api/v1/studies/" + studyId + "/appeals")
+                        .cookie(host)
+                        .exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
                     assertThat(json).extractingPath("$.length()").isEqualTo(1);
                     assertThat(json).extractingPath("$[0].reason").isEqualTo("첫째");
                     assertThat(json).extractingPath("$[0].applicantNickname").isEqualTo("참여자");
                     assertThat(json).extractingPath("$[0].verdictType").isEqualTo("NO_SHOW_CANDIDATE");
                     assertThat(json).extractingPath("$[0].status").isEqualTo("OPEN");
                 });
-        assertCode(mvc.get().uri("/api/v1/studies/" + studyId + "/appeals").cookie(member).exchange(), 403,
+        assertCode(
+                mvc.get()
+                        .uri("/api/v1/studies/" + studyId + "/appeals")
+                        .cookie(member)
+                        .exchange(),
+                403,
                 "FORBIDDEN");
         assertCode(mvc.get().uri("/api/v1/studies/999999/appeals").cookie(host).exchange(), 404, "NOT_FOUND");
     }
@@ -211,32 +240,50 @@ class AppealIntegrationTest extends IntegrationTestSupport {
     void myAppeals() throws Exception {
         for (int i = 0; i < 3; i++) {
             long id = study();
-            file(event(id, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(1))), member,
+            file(
+                    event(id, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(1))),
+                    member,
                     "{\"reason\":\"사유" + i + "\"}");
         }
         long otherEvent = event(study(), otherId, "LATE", now.minus(Duration.ofHours(1)));
-        Cookie otherCsrf = mvc.get().uri("/api/v1/me").cookie(other).exchange().getResponse().getCookie("XSRF-TOKEN");
-        mvc.post().uri("/api/v1/attendance-events/" + otherEvent + "/appeals").cookie(other, otherCsrf)
-                .header("X-XSRF-TOKEN", otherCsrf.getValue()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"reason\":\"남\"}").exchange();
+        Cookie otherCsrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(other)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
+        mvc.post()
+                .uri("/api/v1/attendance-events/" + otherEvent + "/appeals")
+                .cookie(other, otherCsrf)
+                .header("X-XSRF-TOKEN", otherCsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"남\"}")
+                .exchange();
 
-        MvcTestResult first = mvc.get().uri("/api/v1/me/appeals?size=2").cookie(member).exchange();
+        MvcTestResult first =
+                mvc.get().uri("/api/v1/me/appeals?size=2").cookie(member).exchange();
         assertThat(first).hasStatusOk().bodyJson().satisfies(json -> {
             assertThat(json).extractingPath("$.items.length()").isEqualTo(2);
             assertThat(json).extractingPath("$.items[0].reason").isEqualTo("사유2");
             assertThat(json).extractingPath("$.nextCursor").isNotNull();
         });
         String cursor = (String) new com.fasterxml.jackson.databind.ObjectMapper()
-                .readValue(first.getResponse().getContentAsString(), java.util.Map.class).get("nextCursor");
+                .readValue(first.getResponse().getContentAsString(), java.util.Map.class)
+                .get("nextCursor");
 
-        assertThat(mvc.get().uri("/api/v1/me/appeals?size=2&cursor=" + cursor).cookie(member).exchange())
-                .hasStatusOk().bodyJson().satisfies(json -> {
+        assertThat(mvc.get()
+                        .uri("/api/v1/me/appeals?size=2&cursor=" + cursor)
+                        .cookie(member)
+                        .exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
                     assertThat(json).extractingPath("$.items.length()").isEqualTo(1);
                     assertThat(json).extractingPath("$.items[0].reason").isEqualTo("사유0");
                     assertThat(json).extractingPath("$.nextCursor").isNull();
                 });
-        assertCode(mvc.get().uri("/api/v1/me/appeals?cursor=%25%25").cookie(member).exchange(), 400,
-                "VALIDATION_FAILED");
+        assertCode(
+                mvc.get().uri("/api/v1/me/appeals?cursor=%25%25").cookie(member).exchange(), 400, "VALIDATION_FAILED");
     }
 
     @Test
@@ -255,7 +302,9 @@ class AppealIntegrationTest extends IntegrationTestSupport {
         long closed = event(closedStudy, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(60)));
         event(study(), otherId, "ATTENDED", now.minus(Duration.ofHours(1)));
 
-        assertThat(mvc.get().uri("/api/v1/me/attendance").cookie(member).exchange()).hasStatusOk().bodyJson()
+        assertThat(mvc.get().uri("/api/v1/me/attendance").cookie(member).exchange())
+                .hasStatusOk()
+                .bodyJson()
                 .satisfies(json -> {
                     // 최근 쌓인 이벤트부터: closed, cleared, filed, candidate, attended
                     assertThat(json).extractingPath("$.items.length()").isEqualTo(5);
@@ -282,8 +331,7 @@ class AppealIntegrationTest extends IntegrationTestSupport {
     void authAndSize() {
         assertThat(mvc.get().uri("/api/v1/me/attendance").exchange()).hasStatus(401);
         assertThat(mvc.get().uri("/api/v1/me/appeals").exchange()).hasStatus(401);
-        assertCode(mvc.get().uri("/api/v1/me/attendance?size=0").cookie(member).exchange(), 400,
-                "VALIDATION_FAILED");
+        assertCode(mvc.get().uri("/api/v1/me/attendance?size=0").cookie(member).exchange(), 400, "VALIDATION_FAILED");
     }
 
     private MvcTestResult file(long eventId, Cookie user, String json) {
@@ -296,8 +344,12 @@ class AppealIntegrationTest extends IntegrationTestSupport {
 
     private MvcTestResult send(String uri, Cookie user, String json, boolean post) {
         var request = post ? mvc.post() : mvc.put();
-        return request.uri(uri).cookie(user, csrf).header("X-XSRF-TOKEN", csrf.getValue())
-                .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+        return request.uri(uri)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
+                .exchange();
     }
 
     private int count(String table) {
@@ -317,27 +369,37 @@ class AppealIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private long study() {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, 4, NULL, 'ENDED', ?, ?)
-                """, hostId, utc(now.minus(Duration.ofDays(1))),
-                now.minus(Duration.ofDays(1)).atZone(TimeProvider.KOREA).toLocalDate(), utc(now), utc(now));
+                """,
+                hostId,
+                utc(now.minus(Duration.ofDays(1))),
+                now.minus(Duration.ofDays(1)).atZone(TimeProvider.KOREA).toLocalDate(),
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)", id,
-                hostId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                id,
+                hostId,
+                utc(now));
         return id;
     }
 
@@ -345,16 +407,26 @@ class AppealIntegrationTest extends IntegrationTestSupport {
     private void rejected(Instant decidedAt) {
         long other = study();
         long eventId = event(other, memberId, "LATE", decidedAt.minus(Duration.ofHours(60)));
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO appeal (attendance_event_id, study_id, user_id, reason, status, due_at, created_at, decided_at)
                 VALUES (?, ?, ?, '이유', 'REJECTED', ?, ?, ?)
-                """, eventId, other, memberId, utc(decidedAt), utc(decidedAt.minus(Duration.ofHours(50))),
+                """,
+                eventId,
+                other,
+                memberId,
+                utc(decidedAt),
+                utc(decidedAt.minus(Duration.ofHours(50))),
                 utc(decidedAt));
     }
 
     private long event(long studyId, long userId, String type, Instant occurredAt) {
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, ?, ?)",
-                studyId, userId, type, utc(occurredAt));
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, ?, ?)",
+                studyId,
+                userId,
+                type,
+                utc(occurredAt));
         return jdbc.queryForObject("SELECT MAX(id) FROM attendance_event", Long.class);
     }
 }

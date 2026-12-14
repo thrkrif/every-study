@@ -2,7 +2,6 @@ package com.everystudy.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.everystudy.notification.service.ChannelSender.ChannelSendException;
 import com.everystudy.notification.service.NotificationChannel;
 import com.everystudy.notification.service.NotificationDispatchService;
 import com.everystudy.support.IntegrationTestSupport;
@@ -65,8 +64,7 @@ class NotificationDispatchIntegrationTest extends IntegrationTestSupport {
         cleanDatabase(jdbc);
         at(T0);
         push.reset();
-        jdbc.update("INSERT INTO user (role, status, created_at) VALUES ('USER', 'ACTIVE', ?)",
-                utc(Instant.parse(T0)));
+        jdbc.update("INSERT INTO user (role, status, created_at) VALUES ('USER', 'ACTIVE', ?)", utc(Instant.parse(T0)));
         userId = jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -91,8 +89,10 @@ class NotificationDispatchIntegrationTest extends IntegrationTestSupport {
     @DisplayName("예약해 둔 알림도 발송 시점에 그 채널 수신 설정이 꺼져 있으면 보내지 않고 SKIPPED 로 남긴다. 다시 켜도 되살아나지 않는다")
     void skipsWhenChannelDisabled() {
         long id = outbox("PUSH", "2026-11-23T03:00:00Z", "2026-11-23T05:00:00Z");
-        jdbc.update("INSERT INTO notification_setting (user_id, channel, enabled, updated_at) VALUES (?, 'PUSH', FALSE, ?)",
-                userId, utc(Instant.parse(T0)));
+        jdbc.update(
+                "INSERT INTO notification_setting (user_id, channel, enabled, updated_at) VALUES (?, 'PUSH', FALSE, ?)",
+                userId,
+                utc(Instant.parse(T0)));
 
         assertThat(dispatch.dispatchDue()).isEqualTo(1);
 
@@ -107,8 +107,10 @@ class NotificationDispatchIntegrationTest extends IntegrationTestSupport {
     @DisplayName("다른 채널을 꺼도 푸시는 나가고, 설정 행이 없으면 켜짐이다")
     void otherChannelDisabledDoesNotAffect() {
         long id = outbox("PUSH", "2026-11-23T03:00:00Z", "2026-11-23T05:00:00Z");
-        jdbc.update("INSERT INTO notification_setting (user_id, channel, enabled, updated_at) VALUES (?, 'EMAIL', FALSE, ?)",
-                userId, utc(Instant.parse(T0)));
+        jdbc.update(
+                "INSERT INTO notification_setting (user_id, channel, enabled, updated_at) VALUES (?, 'EMAIL', FALSE, ?)",
+                userId,
+                utc(Instant.parse(T0)));
 
         assertThat(dispatch.dispatchDue()).isEqualTo(1);
 
@@ -149,10 +151,12 @@ class NotificationDispatchIntegrationTest extends IntegrationTestSupport {
         long id = outbox("PUSH", "2026-11-23T03:00:00Z", "2026-11-23T09:00:00Z");
         push.failNext(5, true);
 
-        String[] attemptAt = {T0, "2026-11-23T03:01:00Z", "2026-11-23T03:03:00Z", "2026-11-23T03:07:00Z",
-                "2026-11-23T03:15:00Z"};
-        String[] nextAt = {"2026-11-23T03:01:00Z", "2026-11-23T03:03:00Z", "2026-11-23T03:07:00Z",
-                "2026-11-23T03:15:00Z"};
+        String[] attemptAt = {
+            T0, "2026-11-23T03:01:00Z", "2026-11-23T03:03:00Z", "2026-11-23T03:07:00Z", "2026-11-23T03:15:00Z"
+        };
+        String[] nextAt = {
+            "2026-11-23T03:01:00Z", "2026-11-23T03:03:00Z", "2026-11-23T03:07:00Z", "2026-11-23T03:15:00Z"
+        };
         for (int i = 0; i < 4; i++) {
             at(attemptAt[i]);
             assertThat(dispatch.dispatchDue()).isEqualTo(1);
@@ -207,7 +211,8 @@ class NotificationDispatchIntegrationTest extends IntegrationTestSupport {
         assertThat(dispatch.dispatchDue()).isEqualTo(2);
 
         assertThat(row(first)).containsEntry("status", "PENDING").containsEntry("attempts", 1);
-        assertThat((String) row(first).get("last_error")).contains("IllegalStateException")
+        assertThat((String) row(first).get("last_error"))
+                .contains("IllegalStateException")
                 .doesNotContain("example.com");
         assertThat(status(second)).isEqualTo("SENT");
     }
@@ -242,12 +247,19 @@ class NotificationDispatchIntegrationTest extends IntegrationTestSupport {
                 VALUES (?, 'CHECKIN_OPEN', NULL, '제목', '내용', ?, ?, ?)
                 """, userId, key, utc(Instant.parse(T0)), utc(Instant.parse(T0)));
         long notificationId = jdbc.queryForObject("SELECT MAX(id) FROM notification", Long.class);
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO notification_outbox (notification_id, channel, dedupe_key, status, scheduled_at, attempts,
                     next_attempt_at, expires_at, created_at)
                 VALUES (?, ?, ?, 'PENDING', ?, 0, ?, ?, ?)
-                """, notificationId, channel, key + ":" + channel, utc(Instant.parse(nextAttemptAt)),
-                utc(Instant.parse(nextAttemptAt)), utc(Instant.parse(expiresAt)), utc(Instant.parse(T0)));
+                """,
+                notificationId,
+                channel,
+                key + ":" + channel,
+                utc(Instant.parse(nextAttemptAt)),
+                utc(Instant.parse(nextAttemptAt)),
+                utc(Instant.parse(expiresAt)),
+                utc(Instant.parse(T0)));
         return jdbc.queryForObject("SELECT MAX(id) FROM notification_outbox", Long.class);
     }
 

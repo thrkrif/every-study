@@ -25,12 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
 class AdminSanctionController {
 
     /** 이용 정지 부여 본문. 기간은 1~365일. */
-    record SuspendRequest(@NotNull @Min(1) @Max(365) Integer days, @NotBlank @Size(max = 200) String note) {
-    }
+    record SuspendRequest(
+            @NotNull @Min(1) @Max(365) Integer days,
+            @NotBlank @Size(max = 200) String note) {}
 
     /** 해제 사유. 필수다. */
-    record NoteRequest(@NotBlank @Size(max = 200) String note) {
-    }
+    record NoteRequest(@NotBlank @Size(max = 200) String note) {}
 
     private final SanctionAdminService sanctions;
 
@@ -39,7 +39,8 @@ class AdminSanctionController {
     }
 
     @GetMapping("/api/v1/admin/sanctions")
-    SanctionAdminService.Page list(@RequestParam(defaultValue = "0") long userId,
+    SanctionAdminService.Page list(
+            @RequestParam(defaultValue = "0") long userId,
             @RequestParam(defaultValue = "false") boolean activeOnly,
             @RequestParam(defaultValue = "false") boolean reviewRequired,
             @RequestParam(required = false) String cursor,
@@ -48,20 +49,28 @@ class AdminSanctionController {
     }
 
     @PostMapping("/api/v1/admin/users/{id}/suspensions")
-    SanctionAdminService.View suspend(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    SanctionAdminService.View suspend(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody SuspendRequest request) {
-        return sanctions.suspend(user.userId(), id, request.days(), request.note().strip());
+        return sanctions.suspend(
+                user.userId(), id, request.days(), request.note().strip());
     }
 
     @DeleteMapping("/api/v1/admin/users/{id}/suspensions/{sanctionId}")
-    ResponseEntity<Void> revokeSuspension(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
-            @PathVariable long sanctionId, @Valid @RequestBody NoteRequest request) {
+    ResponseEntity<Void> revokeSuspension(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
+            @PathVariable long sanctionId,
+            @Valid @RequestBody NoteRequest request) {
         sanctions.revoke(user.userId(), id, sanctionId, request.note().strip());
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/api/v1/admin/sanctions/{sanctionId}")
-    ResponseEntity<Void> revoke(@AuthenticationPrincipal LoginUser user, @PathVariable long sanctionId,
+    ResponseEntity<Void> revoke(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long sanctionId,
             @Valid @RequestBody NoteRequest request) {
         sanctions.revoke(user.userId(), 0, sanctionId, request.note().strip());
         return ResponseEntity.noContent().build();

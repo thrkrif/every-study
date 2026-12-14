@@ -28,11 +28,10 @@ public final class LogMasker {
             "(?i)(\\b(?:lat|lng|lon|latitude|longitude)[\"']?\\s*[=:]\\s*[\"']?)-?\\d{1,3}(?:\\.\\d+)?");
 
     // "37.263573, 127.028601" 처럼 소수 넷째 자리 이상인 숫자 쌍.
-    private static final Pattern COORDINATE_PAIR = Pattern.compile(
-            "-?\\d{1,3}\\.\\d{4,}(\\s*,\\s*)-?\\d{1,3}\\.\\d{4,}");
+    private static final Pattern COORDINATE_PAIR =
+            Pattern.compile("-?\\d{1,3}\\.\\d{4,}(\\s*,\\s*)-?\\d{1,3}\\.\\d{4,}");
 
-    private LogMasker() {
-    }
+    private LogMasker() {}
 
     public static String mask(String line) {
         if (line == null || line.isEmpty()) {

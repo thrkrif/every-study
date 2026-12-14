@@ -19,7 +19,8 @@ class CheckinRulesTest {
 
     private static void assertClosed(Instant now) {
         assertThatThrownBy(() -> CheckinRules.requireWindowOpen(now, OPENS, CLOSES))
-                .isInstanceOfSatisfying(BusinessException.class,
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
                         e -> assertThat(e.errorCode().name()).isEqualTo("CHECKIN_WINDOW_CLOSED"));
     }
 
@@ -73,13 +74,17 @@ class CheckinRulesTest {
     @DisplayName("반경 150m: 안쪽과 경계는 통과하고 반경을 넘으면 CHECKIN_OUT_OF_RANGE")
     void radiusBoundary() {
         // 위도 0.001도 = 약 111.2m (반경 안), 0.0014도 = 약 155.7m (반경 밖)
-        assertThat(CheckinRules.requireWithinRadius(37.301, 127.01, 37.3, 127.01, 150)).isBetween(111, 112);
-        assertThat(CheckinRules.requireWithinRadius(37.3, 127.01, 37.3, 127.01, 150)).isZero();
+        assertThat(CheckinRules.requireWithinRadius(37.301, 127.01, 37.3, 127.01, 150))
+                .isBetween(111, 112);
+        assertThat(CheckinRules.requireWithinRadius(37.3, 127.01, 37.3, 127.01, 150))
+                .isZero();
         assertThatThrownBy(() -> CheckinRules.requireWithinRadius(37.3014, 127.01, 37.3, 127.01, 150))
-                .isInstanceOfSatisfying(BusinessException.class,
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
                         e -> assertThat(e.errorCode().name()).isEqualTo("CHECKIN_OUT_OF_RANGE"));
         // 반올림한 거리가 반경과 같으면 안이다: 반경 112m 에서 111.2m(→111)는 통과, 반경 111m 에서도 통과, 110m 는 밖
-        assertThat(CheckinRules.requireWithinRadius(37.301, 127.01, 37.3, 127.01, 111)).isEqualTo(111);
+        assertThat(CheckinRules.requireWithinRadius(37.301, 127.01, 37.3, 127.01, 111))
+                .isEqualTo(111);
         assertThatThrownBy(() -> CheckinRules.requireWithinRadius(37.301, 127.01, 37.3, 127.01, 110))
                 .isInstanceOf(BusinessException.class);
     }

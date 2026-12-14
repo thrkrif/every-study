@@ -31,7 +31,8 @@ class NotificationCatalogTest {
                     .filter(path -> read(path).contains("NotificationRequest"))
                     .flatMap(path -> {
                         String code = withoutComments(read(path));
-                        return RELATIVE_WORDS.stream().filter(code::contains)
+                        return RELATIVE_WORDS.stream()
+                                .filter(code::contains)
                                 .map(word -> path.getFileName() + ": " + word);
                     })
                     .toList();

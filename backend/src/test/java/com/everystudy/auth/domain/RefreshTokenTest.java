@@ -38,8 +38,7 @@ class RefreshTokenTest {
         RefreshToken current = token();
         current.rotate("hash-2", EXPIRES_AT, NOW);
 
-        assertThatThrownBy(() -> current.rotate("hash-3", EXPIRES_AT, NOW))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> current.rotate("hash-3", EXPIRES_AT, NOW)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

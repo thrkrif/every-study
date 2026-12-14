@@ -24,7 +24,9 @@ import java.util.List;
  * @param targetJobCodes 희망 직군 대분류. 생략하거나 비우면 직군 무관. 세부 직무 코드는 받지 않는다 (PRD 4.2)
  */
 record CreateStudyRequest(
-        @NotBlank(message = "필수 값입니다") @Size(min = 2, max = 40, message = "2~40자여야 합니다") String title,
+        @NotBlank(message = "필수 값입니다") @Size(min = 2, max = 40, message = "2~40자여야 합니다")
+        String title,
+
         @Size(max = 2000, message = "2000자 이하여야 합니다") String description,
         @NotBlank(message = "필수 값입니다") @KnownTopicCode String topicCode,
         @NotBlank(message = "필수 값입니다") @DistrictCode String districtCode,
@@ -42,20 +44,34 @@ record CreateStudyRequest(
     }
 
     record PlaceRequest(
-            @NotBlank(message = "필수 값입니다") @Size(max = 100, message = "100자 이하여야 합니다") String name,
-            @NotBlank(message = "필수 값입니다") @Size(max = 200, message = "200자 이하여야 합니다") String address,
-            @NotNull(message = "필수 값입니다") @DecimalMin("-90") @DecimalMax("90") BigDecimal latitude,
-            @NotNull(message = "필수 값입니다") @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude) {
-    }
+            @NotBlank(message = "필수 값입니다") @Size(max = 100, message = "100자 이하여야 합니다")
+            String name,
+
+            @NotBlank(message = "필수 값입니다") @Size(max = 200, message = "200자 이하여야 합니다")
+            String address,
+
+            @NotNull(message = "필수 값입니다") @DecimalMin("-90") @DecimalMax("90")
+            BigDecimal latitude,
+
+            @NotNull(message = "필수 값입니다") @DecimalMin("-180") @DecimalMax("180")
+            BigDecimal longitude) {}
 
     CreateStudyCommand toCommand() {
-        return new CreateStudyCommand(title, description, topicCode, districtCode,
+        return new CreateStudyCommand(
+                title,
+                description,
+                topicCode,
+                districtCode,
                 new LinkedHashSet<>(targetJobCodes),
-                new Study.Place(place.name().strip(), place.address().strip(),
+                new Study.Place(
+                        place.name().strip(),
+                        place.address().strip(),
                         // DB 는 소수점 6자리(약 10cm)까지 저장한다 (DATA-MODEL 1장).
                         place.latitude().setScale(6, RoundingMode.HALF_UP),
                         place.longitude().setScale(6, RoundingMode.HALF_UP)),
-                startAt, durationMin, capacity,
+                startAt,
+                durationMin,
+                capacity,
                 new Study.EntryCriteria(minAttendanceRate));
     }
 

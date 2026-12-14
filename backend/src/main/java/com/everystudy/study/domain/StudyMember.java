@@ -46,8 +46,7 @@ public class StudyMember {
     @Column(name = "cancel_type", length = 10)
     private CancelType cancelType;
 
-    protected StudyMember() {
-    }
+    protected StudyMember() {}
 
     public Long getUserId() {
         return userId;

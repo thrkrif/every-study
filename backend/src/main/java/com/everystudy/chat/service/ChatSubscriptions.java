@@ -37,11 +37,13 @@ public class ChatSubscriptions {
      * 내장 단순 브로커는 선언된 반환 형이 {@code AbstractBrokerMessageHandler} 라서 구체 형으로는 주입되지 않는다. 이름으로 받아
      * 내장 브로커인지 확인한다 (외부 브로커 릴레이로 바꾸면 이 클래스를 함께 바꾼다).
      */
-    ChatSubscriptions(SimpUserRegistry users,
+    ChatSubscriptions(
+            SimpUserRegistry users,
             @Qualifier("simpleBrokerMessageHandler") AbstractBrokerMessageHandler broker,
             SimpMessagingTemplate template) {
         if (!(broker instanceof SimpleBrokerMessageHandler simple)) {
-            throw new IllegalStateException("내장 단순 브로커가 아닙니다: " + broker.getClass().getName());
+            throw new IllegalStateException(
+                    "내장 단순 브로커가 아닙니다: " + broker.getClass().getName());
         }
         this.users = users;
         this.broker = simple;
@@ -79,10 +81,12 @@ public class ChatSubscriptions {
 
     /** {@code userName} 이 {@code null} 이면 그 주제의 모든 구독을 끊는다. */
     private void unsubscribe(String topic, String userName) {
-        Set<SimpSubscription> subscriptions = users.findSubscriptions(subscription ->
-                topic.equals(subscription.getDestination())
-                        && (userName == null || subscription.getSession().getUser() != null
-                                && userName.equals(subscription.getSession().getUser().getName())));
+        Set<SimpSubscription> subscriptions = users.findSubscriptions(subscription -> topic.equals(
+                        subscription.getDestination())
+                && (userName == null
+                        || subscription.getSession().getUser() != null
+                                && userName.equals(
+                                        subscription.getSession().getUser().getName())));
         for (SimpSubscription subscription : subscriptions) {
             SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.UNSUBSCRIBE);
             accessor.setSessionId(subscription.getSession().getId());

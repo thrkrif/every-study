@@ -22,8 +22,11 @@ class AdminAttendanceController {
     }
 
     @PostMapping("/{eventId}/corrections")
-    AttendanceCorrectionService.Corrected correct(@AuthenticationPrincipal LoginUser user,
-            @PathVariable long eventId, @Valid @RequestBody CorrectionRequest request) {
-        return corrections.correct(user.userId(), eventId, request.result(), request.note().strip());
+    AttendanceCorrectionService.Corrected correct(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long eventId,
+            @Valid @RequestBody CorrectionRequest request) {
+        return corrections.correct(
+                user.userId(), eventId, request.result(), request.note().strip());
     }
 }

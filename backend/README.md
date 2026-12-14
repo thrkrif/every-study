@@ -33,6 +33,7 @@ Spring Boot REST API. 구조와 규칙은 [ARCHITECTURE](../docs/ARCHITECTURE.md
 | 단위·슬라이스 테스트와 모듈 경계 검사 (Docker 불필요) | `./gradlew test` |
 | 통합 테스트 (Testcontainers MySQL) | `./gradlew integrationTest` |
 | 전체 빌드와 모든 테스트 | `./gradlew build` |
+| 포맷 검사 / 적용 (Spotless, palantir-java-format) | `./gradlew spotlessCheck` / `./gradlew spotlessApply` |
 | 의존성을 바꾼 뒤 잠금 파일 갱신 | `./gradlew dependencies --write-locks` |
 | 마이그레이션 파일명·번호 검사 | `bash ../tools/flyway-check.sh` |
 

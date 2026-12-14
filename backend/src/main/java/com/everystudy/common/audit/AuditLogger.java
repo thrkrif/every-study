@@ -31,8 +31,7 @@ public class AuditLogger {
      * @param detail 변경 전후 값. 없으면 {@code null}. 개인정보·토큰은 넣지 않는다
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(Long actorId, AuditAction action, String targetType, long targetId,
-            Map<String, Object> detail) {
+    public void record(Long actorId, AuditAction action, String targetType, long targetId, Map<String, Object> detail) {
         logs.save(AuditLog.of(actorId, action, targetType, targetId, detail, time.now()));
     }
 }

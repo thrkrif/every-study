@@ -15,8 +15,8 @@ import org.springframework.security.oauth2.jwt.JwtException;
 class AccessTokenDecoderConfigTest {
 
     // 테스트에서만 쓰는 지어낸 키다.
-    private static final TokenProperties PROPERTIES = new TokenProperties(
-            "unit-test-signing-key-0123456789abcdef", Duration.ofMinutes(15), Duration.ofDays(14));
+    private static final TokenProperties PROPERTIES =
+            new TokenProperties("unit-test-signing-key-0123456789abcdef", Duration.ofMinutes(15), Duration.ofDays(14));
     private static final String ISSUED_AT = "2026-11-24T05:00:00Z";
 
     private final String token =
@@ -48,7 +48,8 @@ class AccessTokenDecoderConfigTest {
     void rejectsTokenSignedWithAnotherKey() {
         TokenProperties other = new TokenProperties(
                 "another-signing-key-0123456789abcdefgh", Duration.ofMinutes(15), Duration.ofDays(14));
-        String forged = new AccessTokenIssuer(other, new TimeProvider(TestClocks.fixedAt(ISSUED_AT))).issue(42L, "ADMIN");
+        String forged =
+                new AccessTokenIssuer(other, new TimeProvider(TestClocks.fixedAt(ISSUED_AT))).issue(42L, "ADMIN");
 
         assertThatThrownBy(() -> decoderAt(ISSUED_AT).decode(forged)).isInstanceOf(JwtException.class);
     }

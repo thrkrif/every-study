@@ -29,8 +29,8 @@ public class NotificationSettingService {
         for (NotificationChannel channel : NotificationChannel.values()) {
             result.put(channel, true);
         }
-        settings.findByUserId(userId).forEach(row -> result.put(NotificationChannel.valueOf(row.getChannel()),
-                row.isEnabled()));
+        settings.findByUserId(userId)
+                .forEach(row -> result.put(NotificationChannel.valueOf(row.getChannel()), row.isEnabled()));
         return result;
     }
 
@@ -46,9 +46,10 @@ public class NotificationSettingService {
             if (enabled == null) {
                 return;
             }
-            settings.findById(new NotificationSettingId(userId, channel.name())).ifPresentOrElse(
-                    row -> row.change(enabled, now),
-                    () -> settings.save(NotificationSetting.of(userId, channel.name(), enabled, now)));
+            settings.findById(new NotificationSettingId(userId, channel.name()))
+                    .ifPresentOrElse(
+                            row -> row.change(enabled, now),
+                            () -> settings.save(NotificationSetting.of(userId, channel.name(), enabled, now)));
         });
         settings.flush();
         return get(userId);
@@ -58,6 +59,7 @@ public class NotificationSettingService {
     @Transactional(readOnly = true)
     public boolean isEnabled(long userId, NotificationChannel channel) {
         return settings.findById(new NotificationSettingId(userId, channel.name()))
-                .map(NotificationSetting::isEnabled).orElse(true);
+                .map(NotificationSetting::isEnabled)
+                .orElse(true);
     }
 }

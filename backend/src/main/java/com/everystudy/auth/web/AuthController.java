@@ -52,7 +52,8 @@ class AuthController {
     @PostMapping("/logout")
     ResponseEntity<Void> logout(
             @CookieValue(name = AuthCookies.REFRESH, required = false) String refreshToken,
-            HttpServletRequest request, HttpServletResponse response) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
         sessions.logout(refreshToken);
         cookies.clear(response);
         // 로그아웃 뒤에는 새 CSRF 토큰을 받게 한다 (ADR-0002 결정 3).

@@ -26,17 +26,28 @@ public class MetaOptionsService {
 
     public MetaOptions options() {
         return new MetaOptions(
-                Arrays.stream(TopicCode.values()).map(t -> new MetaOptions.Option(t.name(), t.label(), List.of())).toList(),
+                Arrays.stream(TopicCode.values())
+                        .map(t -> new MetaOptions.Option(t.name(), t.label(), List.of()))
+                        .toList(),
                 JobCode.categories().stream().map(MetaOptionsService::job).toList(),
-                Arrays.stream(RegionCode.values()).map(r -> new MetaOptions.Option(r.name(), r.label(), List.of())).toList(),
-                new MetaOptions.Study(study.capacityMin(), study.capacityMax(), study.openableDays(),
-                        study.startMinuteUnit(), study.durationMinuteUnit(), study.durationMinMinutes(),
+                Arrays.stream(RegionCode.values())
+                        .map(r -> new MetaOptions.Option(r.name(), r.label(), List.of()))
+                        .toList(),
+                new MetaOptions.Study(
+                        study.capacityMin(),
+                        study.capacityMax(),
+                        study.openableDays(),
+                        study.startMinuteUnit(),
+                        study.durationMinuteUnit(),
+                        study.durationMinMinutes(),
                         List.copyOf(study.minAttendanceRateOptions())),
                 new MetaOptions.Checkin(attendance.checkinRadiusMeters()));
     }
 
     private static MetaOptions.Option job(JobCode job) {
-        return new MetaOptions.Option(job.name(), job.label(), job.details().stream().map(MetaOptionsService::job).toList());
+        return new MetaOptions.Option(
+                job.name(),
+                job.label(),
+                job.details().stream().map(MetaOptionsService::job).toList());
     }
-
 }

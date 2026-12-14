@@ -50,7 +50,12 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
         memberId = userIdOf(1002L);
         onboard(hostId, "주최자");
         onboard(memberId, "참여자");
-        csrf = mvc.get().uri("/api/v1/me").cookie(member).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(member)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     @Test
@@ -60,7 +65,7 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
         long mine = study(memberId, inHours(24), 4, "ACTIVE");
         addMember(mine, hostId);
         addMember(later, memberId);
-        study(memberId, inHours(5), 4, "ACTIVE");   // 내가 참여하지 않은 스터디
+        study(memberId, inHours(5), 4, "ACTIVE"); // 내가 참여하지 않은 스터디
 
         assertThat(list(host, "")).hasStatusOk().bodyJson().satisfies(json -> {
             assertThat(json).extractingPath("$.items[*].id").asArray().containsExactly((int) mine, (int) later);
@@ -79,9 +84,15 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
         long joined = study(memberId, inHours(24), 4, "ACTIVE");
         addMember(joined, hostId);
 
-        assertThat(list(host, "?role=host")).bodyJson().extractingPath("$.items[*].id").asArray()
+        assertThat(list(host, "?role=host"))
+                .bodyJson()
+                .extractingPath("$.items[*].id")
+                .asArray()
                 .containsExactly((int) hosted);
-        assertThat(list(host, "?role=member")).bodyJson().extractingPath("$.items[*].id").asArray()
+        assertThat(list(host, "?role=member"))
+                .bodyJson()
+                .extractingPath("$.items[*].id")
+                .asArray()
                 .containsExactly((int) joined);
     }
 
@@ -92,11 +103,20 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
         long cancelled = study(hostId, inHours(-24), 4, "CANCELLED");
         long active = study(hostId, inHours(24), 4, "ACTIVE");
 
-        assertThat(list(host, "?state=past")).bodyJson().extractingPath("$.items[*].id").asArray()
+        assertThat(list(host, "?state=past"))
+                .bodyJson()
+                .extractingPath("$.items[*].id")
+                .asArray()
                 .containsExactly((int) cancelled, (int) ended);
-        assertThat(list(host, "?state=upcoming")).bodyJson().extractingPath("$.items[*].id").asArray()
+        assertThat(list(host, "?state=upcoming"))
+                .bodyJson()
+                .extractingPath("$.items[*].id")
+                .asArray()
                 .containsExactly((int) active);
-        assertThat(list(host, "?state=past")).bodyJson().extractingPath("$.items[0].status").isEqualTo("CANCELLED");
+        assertThat(list(host, "?state=past"))
+                .bodyJson()
+                .extractingPath("$.items[0].status")
+                .isEqualTo("CANCELLED");
     }
 
     @Test
@@ -106,10 +126,17 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
         addMember(left, memberId);
         jdbc.update("UPDATE study_member SET status = 'LEFT' WHERE study_id = ? AND user_id = ?", left, memberId);
         long waited = study(hostId, inHours(48), 2, "ACTIVE");
-        jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
-                waited, memberId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
+                waited,
+                memberId,
+                utc(now));
 
-        assertThat(list(member, "")).bodyJson().extractingPath("$.items").asArray().isEmpty();
+        assertThat(list(member, ""))
+                .bodyJson()
+                .extractingPath("$.items")
+                .asArray()
+                .isEmpty();
     }
 
     @Test
@@ -118,12 +145,23 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
         long id = study(hostId, inHours(48), 4, "ACTIVE");
         addMember(id, memberId);
 
-        assertThat(mvc.delete().uri("/api/v1/studies/{id}/members/me", id)
-                .cookie(host, csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange()).hasStatusOk();
+        assertThat(mvc.delete()
+                        .uri("/api/v1/studies/{id}/members/me", id)
+                        .cookie(host, csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .exchange())
+                .hasStatusOk();
 
-        assertThat(list(member, "?role=host")).bodyJson().extractingPath("$.items[*].id").asArray()
+        assertThat(list(member, "?role=host"))
+                .bodyJson()
+                .extractingPath("$.items[*].id")
+                .asArray()
                 .containsExactly((int) id);
-        assertThat(list(host, "")).bodyJson().extractingPath("$.items").asArray().isEmpty();
+        assertThat(list(host, ""))
+                .bodyJson()
+                .extractingPath("$.items")
+                .asArray()
+                .isEmpty();
     }
 
     @Test
@@ -149,7 +187,9 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
     void invalidInput() throws Exception {
         study(hostId, inHours(48), 4, "ACTIVE");
         study(hostId, inHours(72), 4, "ACTIVE");
-        String cursor = list(host, "?size=1").getResponse().getContentAsString()
+        String cursor = list(host, "?size=1")
+                .getResponse()
+                .getContentAsString()
                 .replaceAll(".*\"nextCursor\":\"([^\"]+)\".*", "$1");
 
         assertThat(list(host, "?role=admin")).hasStatus(400);
@@ -170,11 +210,13 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
             MvcTestResult result = list(user, query);
             assertThat(result).hasStatusOk();
             String body = result.getResponse().getContentAsString();
-            java.util.regex.Matcher id = java.util.regex.Pattern.compile("\"id\":(\\d+)").matcher(body);
+            java.util.regex.Matcher id =
+                    java.util.regex.Pattern.compile("\"id\":(\\d+)").matcher(body);
             while (id.find()) {
                 ids.add(Integer.parseInt(id.group(1)));
             }
-            java.util.regex.Matcher next = java.util.regex.Pattern.compile("\"nextCursor\":\"([^\"]+)\"").matcher(body);
+            java.util.regex.Matcher next = java.util.regex.Pattern.compile("\"nextCursor\":\"([^\"]+)\"")
+                    .matcher(body);
             if (!next.find()) {
                 return ids;
             }
@@ -196,14 +238,21 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
     }
 
     private long study(long host, Instant startAt, int capacity, String status) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, ?, ?, ?)
-                """, host, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity, status,
-                utc(now), utc(now));
+                """,
+                host,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                status,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, host);
         return id;
@@ -214,17 +263,22 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 }

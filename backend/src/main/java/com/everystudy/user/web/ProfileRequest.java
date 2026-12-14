@@ -14,9 +14,9 @@ import jakarta.validation.constraints.Pattern;
  */
 record ProfileRequest(
         @NotBlank(message = "필수 값입니다")
-        @Pattern(regexp = "^[가-힣A-Za-z0-9_]{2,20}$",
-                message = "2~20자의 한글, 영문, 숫자, 밑줄(_)만 쓸 수 있습니다")
+        @Pattern(regexp = "^[가-힣A-Za-z0-9_]{2,20}$", message = "2~20자의 한글, 영문, 숫자, 밑줄(_)만 쓸 수 있습니다")
         String nickname,
+
         @NotBlank(message = "필수 값입니다") @KnownJobCode String jobCode,
         @NotBlank(message = "필수 값입니다") @DistrictCode String districtCode) {
 

@@ -24,7 +24,9 @@ public class AccessTokenIssuer {
     private final TimeProvider time;
 
     AccessTokenIssuer(TokenProperties properties, TimeProvider time) {
-        this.encoder = NimbusJwtEncoder.withSecretKey(properties.secretKey()).algorithm(MacAlgorithm.HS256).build();
+        this.encoder = NimbusJwtEncoder.withSecretKey(properties.secretKey())
+                .algorithm(MacAlgorithm.HS256)
+                .build();
         this.properties = properties;
         this.time = time;
     }

@@ -36,27 +36,32 @@ class ReportController {
     @PostMapping("/api/v1/reports")
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Long> file(@AuthenticationPrincipal LoginUser user, @Valid @RequestBody ReportRequest request) {
-        long id = reports.file(user.userId(), request.targetType(), request.targetId(), request.reason(),
-                request.detail());
+        long id = reports.file(
+                user.userId(), request.targetType(), request.targetId(), request.reason(), request.detail());
         return Map.of("id", id);
     }
 
     /** {@code status} 는 {@code open}(기본)·{@code dismissed}·{@code resolved}·{@code all}. */
     @GetMapping("/api/v1/admin/reports")
-    ReportService.Page queue(@RequestParam(defaultValue = "open") String status,
+    ReportService.Page queue(
+            @RequestParam(defaultValue = "open") String status,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return reports.list(parse(status), cursor, size);
     }
 
     @PostMapping("/api/v1/admin/reports/{id}/dismiss")
-    ReportService.AdminView dismiss(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    ReportService.AdminView dismiss(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody ReportNoteRequest request) {
         return reports.handle(user.userId(), id, false, request.note().strip());
     }
 
     @PostMapping("/api/v1/admin/reports/{id}/resolve")
-    ReportService.AdminView resolve(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    ReportService.AdminView resolve(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody ReportNoteRequest request) {
         return reports.handle(user.userId(), id, true, request.note().strip());
     }
@@ -67,8 +72,9 @@ class ReportController {
             case "dismissed" -> ReportStatus.DISMISSED;
             case "resolved" -> ReportStatus.RESOLVED;
             case "all" -> null;
-            default -> throw new InvalidInputException(List.of(new FieldViolation("status",
-                    "open, dismissed, resolved, all 중 하나여야 합니다")));
+            default ->
+                throw new InvalidInputException(
+                        List.of(new FieldViolation("status", "open, dismissed, resolved, all 중 하나여야 합니다")));
         };
     }
 }

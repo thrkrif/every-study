@@ -30,8 +30,12 @@ public class WithdrawalService {
     private final RefreshTokenRepository refreshTokens;
     private final TimeProvider time;
 
-    WithdrawalService(StudyWithdrawalCleanup studies, ScheduledNotificationCanceller notifications,
-            UserWithdrawal accounts, RefreshTokenRepository refreshTokens, TimeProvider time) {
+    WithdrawalService(
+            StudyWithdrawalCleanup studies,
+            ScheduledNotificationCanceller notifications,
+            UserWithdrawal accounts,
+            RefreshTokenRepository refreshTokens,
+            TimeProvider time) {
         this.studies = studies;
         this.notifications = notifications;
         this.accounts = accounts;

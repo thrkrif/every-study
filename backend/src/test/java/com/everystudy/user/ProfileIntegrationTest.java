@@ -44,14 +44,15 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("온보딩 전에는 닉네임·직군·지역이 비어 있고 onboarded 가 false 다")
     void meBeforeOnboarding() {
-        assertThat(mvc.get().uri(ME).cookie(access))
-                .hasStatusOk()
-                .bodyJson()
-                .isLenientlyEqualTo("""
+        assertThat(mvc.get().uri(ME).cookie(access)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                         {"nickname": null, "jobCode": null, "districtCode": null,
                          "role": "USER", "onboarded": false}
                         """);
-        assertThat(mvc.get().uri(ME).cookie(access)).bodyJson().extractingPath("$.joinedAt").asString().isNotBlank();
+        assertThat(mvc.get().uri(ME).cookie(access))
+                .bodyJson()
+                .extractingPath("$.joinedAt")
+                .asString()
+                .isNotBlank();
     }
 
     @Test
@@ -66,7 +67,10 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
                 .containsEntry("nickname", "준비생")
                 .containsEntry("job_code", "IT_BACKEND")
                 .containsEntry("district_code", "BUSAN");
-        assertThat(mvc.get().uri(ME).cookie(access)).bodyJson().extractingPath("$.onboarded").isEqualTo(true);
+        assertThat(mvc.get().uri(ME).cookie(access))
+                .bodyJson()
+                .extractingPath("$.onboarded")
+                .isEqualTo(true);
 
         MockHttpServletResponse login = FakeSocialProvider.login(mvc, "kakao", kakaoUser(1001L, null));
         assertThat(login.getRedirectedUrl()).isEqualTo("http://localhost:3000/");
@@ -76,7 +80,10 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     @DisplayName("직군은 세부 직무 없이 대분류만 골라도 된다")
     void categoryOnlyJob() {
         assertThat(putProfile(access, "준비생", "PUBLIC", "SEOUL"))
-                .hasStatusOk().bodyJson().extractingPath("$.jobCode").isEqualTo("PUBLIC");
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.jobCode")
+                .isEqualTo("PUBLIC");
     }
 
     @Test
@@ -90,7 +97,8 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
 
         assertThat(sameCase).hasStatus(409).bodyJson().extractingPath("$.code").isEqualTo("NICKNAME_TAKEN");
         assertThat(otherCase).hasStatus(409).bodyJson().extractingPath("$.code").isEqualTo("NICKNAME_TAKEN");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user WHERE nickname IS NULL", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user WHERE nickname IS NULL", Integer.class))
+                .isEqualTo(1);
     }
 
     @Test
@@ -99,7 +107,10 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
         putProfile(access, "준비생", "IT", "SEOUL");
 
         assertThat(putProfile(access, "준비생", "DESIGN", "INCHEON"))
-                .hasStatusOk().bodyJson().extractingPath("$.jobCode").isEqualTo("DESIGN");
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.jobCode")
+                .isEqualTo("DESIGN");
     }
 
     @Test
@@ -108,19 +119,28 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
         MvcTestResult result = putProfile(access, "특수!문자", "UNKNOWN", "SUWON");
 
         assertThat(result).hasStatus(400).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
-        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray()
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactlyInAnyOrder("nickname", "jobCode", "districtCode");
-        assertThat(jdbc.queryForObject("SELECT nickname FROM user", String.class)).isNull();
+        assertThat(jdbc.queryForObject("SELECT nickname FROM user", String.class))
+                .isNull();
     }
 
     @Test
     @DisplayName("로그인하지 않으면 401, CSRF 헤더가 없으면 403 CSRF_INVALID 다")
     void requiresLoginAndCsrf() {
         assertThat(mvc.get().uri(ME)).hasStatus(401);
-        assertThat(mvc.put().uri(PROFILE).cookie(access, csrf)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body("준비생", "IT", "SEOUL")))
-                .hasStatus(403).bodyJson().extractingPath("$.code").isEqualTo("CSRF_INVALID");
+        assertThat(mvc.put()
+                        .uri(PROFILE)
+                        .cookie(access, csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("준비생", "IT", "SEOUL")))
+                .hasStatus(403)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("CSRF_INVALID");
     }
 
     @Test
@@ -129,7 +149,10 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
         jdbc.update("UPDATE user SET status = 'WITHDRAWN'");
 
         assertThat(mvc.get().uri(ME).cookie(access))
-                .hasStatus(401).bodyJson().extractingPath("$.code").isEqualTo("UNAUTHENTICATED");
+                .hasStatus(401)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("UNAUTHENTICATED");
         assertThat(putProfile(access, "준비생", "IT", "SEOUL")).hasStatus(401);
     }
 
@@ -138,8 +161,10 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     }
 
     private MvcTestResult putProfile(Cookie accessCookie, String nickname, String jobCode, String districtCode) {
-        return mvc.put().uri(PROFILE)
-                .cookie(accessCookie, csrf).header("X-XSRF-TOKEN", csrf.getValue())
+        return mvc.put()
+                .uri(PROFILE)
+                .cookie(accessCookie, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body(nickname, jobCode, districtCode))
                 .exchange();
@@ -152,7 +177,11 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     private static String toJson(Map<String, String> fields) {
         StringBuilder json = new StringBuilder("{");
         fields.forEach((key, value) -> json.append(json.length() > 1 ? "," : "")
-                .append('"').append(key).append("\":\"").append(value).append('"'));
+                .append('"')
+                .append(key)
+                .append("\":\"")
+                .append(value)
+                .append('"'));
         return json.append('}').toString();
     }
 }

@@ -50,7 +50,12 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
         memberId = userIdOf(1002L);
         onboard(hostId, "주최자");
         onboard(memberId, "참여자");
-        csrf = mvc.get().uri("/api/v1/me").cookie(member).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(member)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     @Nested
@@ -100,7 +105,8 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
                 assertThat(json).extractingPath("$.scheduleEditable").isEqualTo(true);
             });
             assertThat(jdbc.queryForObject("SELECT session_date FROM study WHERE id = ?", java.sql.Date.class, id)
-                    .toLocalDate()).isEqualTo(start.atZone(TimeProvider.KOREA).toLocalDate());
+                            .toLocalDate())
+                    .isEqualTo(start.atZone(TimeProvider.KOREA).toLocalDate());
         }
 
         @Test
@@ -139,11 +145,23 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
             long id = study(inHours(48), 4);
 
             assertThat(patch(id, host, "{\"startAt\": \"%s\"}".formatted(now.minus(Duration.ofDays(1)))))
-                    .hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray().contains("startAt");
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .contains("startAt");
             assertThat(patch(id, host, "{\"durationMin\": 35}"))
-                    .hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray().contains("durationMin");
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .contains("durationMin");
             assertThat(patch(id, host, "{\"title\": \"가\"}"))
-                    .hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray().contains("title");
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .contains("title");
         }
 
         @Test
@@ -169,8 +187,12 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
         void afterSuccession() {
             long id = study(inHours(48), 4);
             addMember(id, memberId);
-            assertThat(mvc.delete().uri("/api/v1/studies/{id}/members/me", id)
-                    .cookie(host, csrf).header("X-XSRF-TOKEN", csrf.getValue()).exchange()).hasStatusOk();
+            assertThat(mvc.delete()
+                            .uri("/api/v1/studies/{id}/members/me", id)
+                            .cookie(host, csrf)
+                            .header("X-XSRF-TOKEN", csrf.getValue())
+                            .exchange())
+                    .hasStatusOk();
 
             assertThat(patch(id, member, "{\"title\": \"새주최자제목\"}")).hasStatusOk();
             assertCode(patch(id, host, "{\"title\": \"전주최자제목\"}"), 403, "FORBIDDEN");
@@ -200,8 +222,16 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
             long id = study(inHours(48), 4);
             addMember(id, memberId);
 
-            assertThat(put(id, host, 6)).hasStatusOk().bodyJson().extractingPath("$.capacity").isEqualTo(6);
-            assertThat(put(id, host, 2)).hasStatusOk().bodyJson().extractingPath("$.capacity").isEqualTo(2);
+            assertThat(put(id, host, 6))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.capacity")
+                    .isEqualTo(6);
+            assertThat(put(id, host, 2))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.capacity")
+                    .isEqualTo(2);
         }
 
         @Test
@@ -212,10 +242,15 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
             addMember(id, waiterId);
 
             assertCode(put(id, host, 2), 409, "CAPACITY_BELOW_MEMBERS");
-            assertThat(put(id, host, 7)).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+            assertThat(put(id, host, 7))
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
                     .contains("capacity");
             assertThat(put(id, host, 1)).hasStatus(400);
-            assertThat(jdbc.queryForObject("SELECT capacity FROM study WHERE id = ?", Integer.class, id)).isEqualTo(6);
+            assertThat(jdbc.queryForObject("SELECT capacity FROM study WHERE id = ?", Integer.class, id))
+                    .isEqualTo(6);
         }
 
         @Test
@@ -235,7 +270,8 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
             assertThat(noticeCount(waiterId)).isEqualTo(1);
             assertThat(noticeCount(restrictedId)).isZero();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_waiting WHERE study_id = ?", Integer.class, id))
-                    .as("대기 행은 지우지 않는다").isEqualTo(2);
+                    .as("대기 행은 지우지 않는다")
+                    .isEqualTo(2);
         }
 
         @Test
@@ -265,32 +301,50 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
             assertCode(put(id, host, 5), 409, "STUDY_CLOSED");
 
             long open = study(inHours(48), 4);
-            assertThat(mvc.put().uri("/api/v1/studies/{id}/capacity", open).cookie(host, csrf)
-                    .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content("{}")
-                    .exchange()).hasStatus(400);
+            assertThat(mvc.put()
+                            .uri("/api/v1/studies/{id}/capacity", open)
+                            .cookie(host, csrf)
+                            .header("X-XSRF-TOKEN", csrf.getValue())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}")
+                            .exchange())
+                    .hasStatus(400);
         }
 
         private void wait(long studyId, long userId) {
-            jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
-                    studyId, userId, utc(now.minus(Duration.ofHours(1))));
+            jdbc.update(
+                    "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, ?)",
+                    studyId,
+                    userId,
+                    utc(now.minus(Duration.ofHours(1))));
         }
 
         private int noticeCount(long userId) {
-            return jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE user_id = ? AND type = 'WAITING_OPENED'",
-                    Integer.class, userId);
+            return jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM notification WHERE user_id = ? AND type = 'WAITING_OPENED'",
+                    Integer.class,
+                    userId);
         }
     }
 
     private MvcTestResult patch(long studyId, Cookie user, String json) {
-        return mvc.patch().uri("/api/v1/studies/{id}", studyId).cookie(user, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(json)
+        return mvc.patch()
+                .uri("/api/v1/studies/{id}", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
                 .exchange();
     }
 
     private MvcTestResult put(long studyId, Cookie user, int capacity) {
-        return mvc.put().uri("/api/v1/studies/{id}/capacity", studyId).cookie(user, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"capacity\": " + capacity + "}").exchange();
+        return mvc.put()
+                .uri("/api/v1/studies/{id}/capacity", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"capacity\": " + capacity + "}")
+                .exchange();
     }
 
     private static void assertCode(MvcTestResult result, int status, String code) {
@@ -308,7 +362,11 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
      * 낮 시간으로 고정한다.
      */
     private static Instant nextMinuteUnit(Instant instant) {
-        return instant.atZone(TimeProvider.KOREA).toLocalDate().atTime(10, 0).atZone(TimeProvider.KOREA).toInstant();
+        return instant.atZone(TimeProvider.KOREA)
+                .toLocalDate()
+                .atTime(10, 0)
+                .atZone(TimeProvider.KOREA)
+                .toInstant();
     }
 
     private static LocalDateTime utc(Instant instant) {
@@ -320,31 +378,42 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private long study(Instant startAt, int capacity) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, 'ACTIVE', ?, ?)
-                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity,
-                utc(now), utc(now));
+                """,
+                hostId,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 }

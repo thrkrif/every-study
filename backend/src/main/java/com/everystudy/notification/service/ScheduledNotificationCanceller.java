@@ -21,15 +21,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class ScheduledNotificationCanceller {
 
     /** 일정 알림 종류. */
-    static final Set<String> SCHEDULE_TYPES = Set.of(NotificationType.CHECKIN_REMINDER_DAY.name(),
-            NotificationType.CHECKIN_REMINDER_HOUR.name(), NotificationType.CHECKIN_OPEN.name());
+    static final Set<String> SCHEDULE_TYPES = Set.of(
+            NotificationType.CHECKIN_REMINDER_DAY.name(),
+            NotificationType.CHECKIN_REMINDER_HOUR.name(),
+            NotificationType.CHECKIN_OPEN.name());
 
     private final NotificationRepository notifications;
     private final NotificationOutboxRepository outbox;
     private final TimeProvider time;
 
-    ScheduledNotificationCanceller(NotificationRepository notifications, NotificationOutboxRepository outbox,
-            TimeProvider time) {
+    ScheduledNotificationCanceller(
+            NotificationRepository notifications, NotificationOutboxRepository outbox, TimeProvider time) {
         this.notifications = notifications;
         this.outbox = outbox;
         this.time = time;

@@ -68,12 +68,15 @@ class TrustSummaryIntegrationTest extends IntegrationTestSupport {
     void rollbackLeavesNothing() {
         long study = study();
         assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
-            recorder.recordAttended(study, userId, T0);
-            throw new IllegalStateException("롤백");
-        })).isInstanceOf(IllegalStateException.class);
+                    recorder.recordAttended(study, userId, T0);
+                    throw new IllegalStateException("롤백");
+                }))
+                .isInstanceOf(IllegalStateException.class);
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_trust_summary", Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_trust_summary", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event", Integer.class))
+                .isZero();
     }
 
     @Test
@@ -106,7 +109,9 @@ class TrustSummaryIntegrationTest extends IntegrationTestSupport {
         tx.executeWithoutResult(s -> recorder.recordLateCancel(study, userId, T0));
         tx.executeWithoutResult(s -> recorder.recordAttended(study, userId, T0.plusSeconds(10)));
 
-        assertThat(summary(userId)).containsEntry("counted", 1).containsEntry("attended", 1)
+        assertThat(summary(userId))
+                .containsEntry("counted", 1)
+                .containsEntry("attended", 1)
                 .containsEntry("late_cancel", 0);
     }
 
@@ -115,8 +120,11 @@ class TrustSummaryIntegrationTest extends IntegrationTestSupport {
     void oldSessionsFallOutOfWindow() {
         long noShowStudy = study();
         // 저장 시각은 UTC 로 쓰이므로(Hibernate) UTC 값 그대로 넣는다. 다른 이벤트(T0 이후)보다 오래됐다.
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                + "VALUES (?, ?, 'NO_SHOW', '2026-11-01 02:58:20')", noShowStudy, userId);
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
+                        + "VALUES (?, ?, 'NO_SHOW', '2026-11-01 02:58:20')",
+                noShowStudy,
+                userId);
         for (int i = 1; i <= 10; i++) {
             attended(i);
         }
@@ -151,8 +159,8 @@ class TrustSummaryIntegrationTest extends IntegrationTestSupport {
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 

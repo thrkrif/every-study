@@ -40,9 +40,10 @@ class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
         String target;
         try {
             SocialProfile profile = SocialProfileExtractor.extract(
-                    token.getAuthorizedClientRegistrationId(), token.getPrincipal().getAttributes());
-            LoginResult result = loginService.login(
-                    profile.provider(), profile.providerUserId(), profile.verifiedEmail());
+                    token.getAuthorizedClientRegistrationId(),
+                    token.getPrincipal().getAttributes());
+            LoginResult result =
+                    loginService.login(profile.provider(), profile.providerUserId(), profile.verifiedEmail());
             cookies.write(response, result.tokens());
             target = result.onboarded() ? properties.homeUrl() : properties.onboardingUrl();
         } catch (IllegalArgumentException e) {

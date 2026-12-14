@@ -58,7 +58,13 @@ public class ProfileService {
     }
 
     private static MyProfile toProfile(User user) {
-        return new MyProfile(user.getId(), user.getNickname(), user.getJobCode(), user.getDistrictCode(),
-                user.getRole().name(), user.isOnboarded(), user.getCreatedAt());
+        return new MyProfile(
+                user.getId(),
+                user.getNickname(),
+                user.getJobCode(),
+                user.getDistrictCode(),
+                user.getRole().name(),
+                user.isOnboarded(),
+                user.getCreatedAt());
     }
 }

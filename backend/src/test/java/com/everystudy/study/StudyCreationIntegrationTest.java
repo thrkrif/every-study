@@ -84,7 +84,12 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         FAIL_AFTER_CREATION.set(false);
         CHAT_ROOMS_SEEN_BEFORE_FAILURE.set(-1);
         access = FakeSocialProvider.login(mvc, "kakao", kakaoUser(1001L, null)).getCookie("access_token");
-        csrf = mvc.get().uri("/api/v1/me").cookie(access).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(access)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
         jdbc.update("UPDATE user SET nickname = '주최자', job_code = 'IT', district_code = 'SEOUL'");
     }
 
@@ -116,14 +121,18 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .containsEntry("min_attendance_rate", 70);
         assertThat(((Number) study.get("capacity")).intValue()).isEqualTo(4);
         assertThat(((Number) study.get("duration_min")).intValue()).isEqualTo(120);
-        assertThat(study.get("session_date").toString()).isEqualTo(start.toLocalDate().toString());
+        assertThat(study.get("session_date").toString())
+                .isEqualTo(start.toLocalDate().toString());
         assertThat(study.get("latitude").toString()).isEqualTo("37.300000");
         assertThat(jdbc.queryForList("SELECT job_code FROM study_target_job ORDER BY job_code", String.class))
                 .containsExactly("IT", "PUBLIC");
         assertThat(jdbc.queryForMap("SELECT study_id, user_id, status FROM study_member"))
-                .containsEntry("study_id", id).containsEntry("user_id", userId()).containsEntry("status", "ACTIVE");
+                .containsEntry("study_id", id)
+                .containsEntry("user_id", userId())
+                .containsEntry("status", "ACTIVE");
         assertThat(jdbc.queryForMap("SELECT study_id, status FROM chat_room"))
-                .containsEntry("study_id", id).containsEntry("status", "OPEN");
+                .containsEntry("study_id", id)
+                .containsEntry("status", "OPEN");
     }
 
     @Test
@@ -145,7 +154,8 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
 
         assertThat(create(body)).hasStatus(201);
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_target_job", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_target_job", Integer.class))
+                .isZero();
         assertThat(jdbc.queryForMap("SELECT min_attendance_rate FROM study"))
                 .containsEntry("min_attendance_rate", null);
     }
@@ -161,8 +171,13 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         assertThat(create(base.replace(sample, "\"description\": \"   \","))).hasStatus(201);
         MvcTestResult tooLong = create(base.replace(sample, "\"description\": \"" + "가".repeat(2001) + "\","));
 
-        assertThat(jdbc.queryForList("SELECT description FROM study", String.class)).containsExactly("", "");
-        assertThat(tooLong).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+        assertThat(jdbc.queryForList("SELECT description FROM study", String.class))
+                .containsExactly("", "");
+        assertThat(tooLong)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactly("description");
     }
 
@@ -198,13 +213,26 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         MvcTestResult tooFar = create(body(kstAt(15, LocalTime.of(10, 0)), 60, "[]"));
         MvcTestResult crossesMidnight = create(body(kstAt(2, LocalTime.of(23, 0)), 70, "[]"));
         MvcTestResult badFormat = create(body(kstAt(2, LocalTime.of(10, 0)), 60, "[\"IT_BACKEND\", \"ANY\"]")
-                .replace("\"SEOUL\"", "\"SUWON\"").replace("\"모각코\"", "\"가\""));
+                .replace("\"SEOUL\"", "\"SUWON\"")
+                .replace("\"모각코\"", "\"가\""));
 
-        assertThat(tooFar).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+        assertThat(tooFar)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactly("startAt");
-        assertThat(crossesMidnight).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+        assertThat(crossesMidnight)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactly("durationMin");
-        assertThat(badFormat).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+        assertThat(badFormat)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactlyInAnyOrder("title", "districtCode", "targetJobCodes[0]", "targetJobCodes[1]");
         assertThat(count("study")).isZero();
     }
@@ -212,15 +240,20 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("로그인하지 않으면 401 이다")
     void requiresLogin() {
-        assertThat(mvc.post().uri(STUDIES).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body(kstAt(2, LocalTime.of(10, 0)), 60, "[]")))
+        assertThat(mvc.post()
+                        .uri(STUDIES)
+                        .cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(kstAt(2, LocalTime.of(10, 0)), 60, "[]")))
                 .hasStatus(401);
     }
 
     private MvcTestResult create(String body) {
-        return mvc.post().uri(STUDIES)
-                .cookie(access, csrf).header("X-XSRF-TOKEN", csrf.getValue())
+        return mvc.post()
+                .uri(STUDIES)
+                .cookie(access, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();

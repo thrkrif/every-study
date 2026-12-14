@@ -9,5 +9,4 @@ import java.time.Instant;
  * @param jobCode      탈퇴한 회원이면 {@code null}
  * @param districtCode 탈퇴한 회원이면 {@code null}
  */
-public record PublicProfile(long userId, String nickname, String jobCode, String districtCode, Instant joinedAt) {
-}
+public record PublicProfile(long userId, String nickname, String jobCode, String districtCode, Instant joinedAt) {}

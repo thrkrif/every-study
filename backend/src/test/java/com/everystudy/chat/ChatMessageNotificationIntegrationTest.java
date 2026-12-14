@@ -75,8 +75,11 @@ class ChatMessageNotificationIntegrationTest extends IntegrationTestSupport {
         assertThat(recipients()).containsExactlyInAnyOrder(memberA, memberB);
         assertThat(jdbc.queryForList("SELECT DISTINCT channel FROM notification_outbox", String.class))
                 .containsExactly("PUSH");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE'"
-                + " AND body NOT LIKE '%안녕하세요%'", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE'"
+                                + " AND body NOT LIKE '%안녕하세요%'",
+                        Integer.class))
+                .isEqualTo(2);
     }
 
     @Test
@@ -114,13 +117,13 @@ class ChatMessageNotificationIntegrationTest extends IntegrationTestSupport {
     }
 
     private int count(long userId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE' AND user_id = ?",
-                Integer.class, userId);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE' AND user_id = ?", Integer.class, userId);
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -139,7 +142,10 @@ class ChatMessageNotificationIntegrationTest extends IntegrationTestSupport {
     }
 
     private void member(long userId, String status) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, ?, NOW(6))",
-                studyId, userId, status);
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, ?, NOW(6))",
+                studyId,
+                userId,
+                status);
     }
 }

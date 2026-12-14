@@ -21,9 +21,11 @@ class AuditLogController {
     }
 
     @GetMapping
-    AuditLogQueryService.Page list(@RequestParam(required = false) String cursor,
+    AuditLogQueryService.Page list(
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size,
-            @RequestParam(required = false) String action, @RequestParam(required = false) String targetType) {
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String targetType) {
         return service.list(cursor, size, action, targetType);
     }
 }

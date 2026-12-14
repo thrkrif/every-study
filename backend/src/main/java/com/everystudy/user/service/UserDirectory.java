@@ -45,14 +45,18 @@ public class UserDirectory {
                 .filter(user -> user.isOnboarded() || user.getStatus() == UserStatus.WITHDRAWN)
                 .map(user -> {
                     boolean withdrawn = user.getStatus() == UserStatus.WITHDRAWN;
-                    return new PublicProfile(user.getId(), withdrawn ? null : user.getNickname(),
-                            withdrawn ? null : user.getJobCode(), withdrawn ? null : user.getDistrictCode(),
+                    return new PublicProfile(
+                            user.getId(),
+                            withdrawn ? null : user.getNickname(),
+                            withdrawn ? null : user.getJobCode(),
+                            withdrawn ? null : user.getDistrictCode(),
                             user.getCreatedAt());
                 });
     }
 
     private static PublicUser toPublic(User user) {
         boolean withdrawn = user.getStatus() == UserStatus.WITHDRAWN;
-        return new PublicUser(user.getId(), withdrawn ? null : user.getNickname(), withdrawn ? null : user.getJobCode());
+        return new PublicUser(
+                user.getId(), withdrawn ? null : user.getNickname(), withdrawn ? null : user.getJobCode());
     }
 }

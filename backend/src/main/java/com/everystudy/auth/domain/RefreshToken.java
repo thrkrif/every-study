@@ -42,8 +42,7 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
-    protected RefreshToken() {
-    }
+    protected RefreshToken() {}
 
     private RefreshToken(Long userId, String familyId, String tokenHash, Instant expiresAt) {
         this.userId = userId;

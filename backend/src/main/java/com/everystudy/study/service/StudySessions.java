@@ -34,9 +34,16 @@ public class StudySessions {
      * @param checkinOpensAt  체크인 시작 시각 (PRD 4.6, 시작 10분 전)
      * @param checkinClosesAt 체크인 마감 시각 (PRD 4.6, 시작 30분 뒤)
      */
-    public record Session(long studyId, boolean active, long hostId, Instant startAt, double latitude,
-            double longitude, boolean activeMember, Instant checkinOpensAt, Instant checkinClosesAt) {
-    }
+    public record Session(
+            long studyId,
+            boolean active,
+            long hostId,
+            Instant startAt,
+            double latitude,
+            double longitude,
+            boolean activeMember,
+            Instant checkinOpensAt,
+            Instant checkinClosesAt) {}
 
     /**
      * 출석 판정 대상 하나의 사실 (PLAN T-031).
@@ -44,16 +51,18 @@ public class StudySessions {
      * @param cancelled       파투({@code CANCELLED})인가. 주최자 포기·운영자 강제 종료 모두 해당한다
      * @param activeMemberIds 지금 {@code ACTIVE} 인 참여자 (주최자가 아직 참여자면 포함)
      */
-    public record JudgementTarget(long studyId, String title, boolean cancelled, long hostId,
-            List<Long> activeMemberIds) {
-    }
+    public record JudgementTarget(
+            long studyId, String title, boolean cancelled, long hostId, List<Long> activeMemberIds) {}
 
     private final StudyRepository studies;
     private final StudyMemberRepository members;
     private final StudyProperties properties;
     private final StudyLockProperties lock;
 
-    StudySessions(StudyRepository studies, StudyMemberRepository members, StudyProperties properties,
+    StudySessions(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            StudyProperties properties,
             StudyLockProperties lock) {
         this.studies = studies;
         this.members = members;
@@ -113,8 +122,11 @@ public class StudySessions {
         return studies.findByIdForUpdate(studyId, lock.timeout())
                 .filter(study -> study.getJudgedAt() == null)
                 .filter(study -> now.isAfter(StudyTimeline.checkinClosesAt(study.getStartAt(), properties)))
-                .map(study -> new JudgementTarget(study.getId(), study.getTitle(),
-                        study.getStatus() == StudyStatus.CANCELLED, study.getHostId(),
+                .map(study -> new JudgementTarget(
+                        study.getId(),
+                        study.getTitle(),
+                        study.getStatus() == StudyStatus.CANCELLED,
+                        study.getHostId(),
                         activeMemberIds(study.getId())));
     }
 
@@ -129,8 +141,14 @@ public class StudySessions {
                 .filter(StudyMember::isActive)
                 .isPresent();
         Study.Place place = study.getPlace();
-        return new Session(study.getId(), study.getStatus() == StudyStatus.ACTIVE, study.getHostId(),
-                study.getStartAt(), place.latitude().doubleValue(), place.longitude().doubleValue(), activeMember,
+        return new Session(
+                study.getId(),
+                study.getStatus() == StudyStatus.ACTIVE,
+                study.getHostId(),
+                study.getStartAt(),
+                place.latitude().doubleValue(),
+                place.longitude().doubleValue(),
+                activeMember,
                 StudyTimeline.checkinOpensAt(study.getStartAt(), properties),
                 StudyTimeline.checkinClosesAt(study.getStartAt(), properties));
     }

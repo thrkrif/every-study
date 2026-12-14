@@ -8,8 +8,7 @@ import java.util.HexFormat;
 /** 리프레시 토큰 원문을 DB 에 저장할 해시(SHA-256, 16진수 64자)로 바꾼다. */
 final class TokenHasher {
 
-    private TokenHasher() {
-    }
+    private TokenHasher() {}
 
     static String sha256Hex(String token) {
         try {

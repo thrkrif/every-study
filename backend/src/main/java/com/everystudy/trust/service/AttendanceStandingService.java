@@ -19,9 +19,10 @@ public class AttendanceStandingService {
     /** 집계 행이 없으면(아직 출석 기록이 없으면) 신규다. */
     @Transactional(readOnly = true)
     public AttendanceStanding standingOf(long userId) {
-        return summaries.findById(userId)
-                .map(summary -> AttendanceStanding.of(summary.getCounted(), summary.getRate(),
-                        properties.newcomerBelowSessions()))
+        return summaries
+                .findById(userId)
+                .map(summary -> AttendanceStanding.of(
+                        summary.getCounted(), summary.getRate(), properties.newcomerBelowSessions()))
                 .orElse(AttendanceStanding.NEWCOMER);
     }
 }

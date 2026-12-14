@@ -27,8 +27,7 @@ class LogMaskingOutputTest {
     private static final Pattern COORDINATE = Pattern.compile("\\d{1,3}\\.\\d{4,}");
 
     @Configuration(proxyBeanMethods = false)
-    static class EmptyConfig {
-    }
+    static class EmptyConfig {}
 
     @Test
     @DisplayName("콘솔 로그에 토큰·이메일·좌표가 한 건도 남지 않는다")

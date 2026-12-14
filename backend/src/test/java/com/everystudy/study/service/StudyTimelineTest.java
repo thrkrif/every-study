@@ -25,11 +25,12 @@ class StudyTimelineTest {
 
     @ParameterizedTest(name = "{0}, 참여 {1}/정원 4, {2} → 모집 중 {3}")
     @CsvSource({
-            "ACTIVE, 3, 2026-11-20T09:49:59Z, true",
-            "ACTIVE, 3, 2026-11-20T09:50:00Z, false",
-            "ACTIVE, 4, 2026-11-20T09:00:00Z, false",
-            "ENDED, 1, 2026-11-20T09:00:00Z, false",
-            "CANCELLED, 1, 2026-11-20T09:00:00Z, false"})
+        "ACTIVE, 3, 2026-11-20T09:49:59Z, true",
+        "ACTIVE, 3, 2026-11-20T09:50:00Z, false",
+        "ACTIVE, 4, 2026-11-20T09:00:00Z, false",
+        "ENDED, 1, 2026-11-20T09:00:00Z, false",
+        "CANCELLED, 1, 2026-11-20T09:00:00Z, false"
+    })
     @DisplayName("모집 중은 진행 중 + 체크인 오픈 전 + 정원 여유. 체크인 오픈 순간부터 마감이다")
     void recruiting(StudyStatus status, int memberCount, String now, boolean expected) {
         assertThat(StudyTimeline.isRecruiting(status, START, memberCount, 4, Instant.parse(now), PROPERTIES))
@@ -38,12 +39,14 @@ class StudyTimelineTest {
 
     @ParameterizedTest(name = "{0}, 다른 참여자 {1}, {2} → 수정 가능 {3}")
     @CsvSource({
-            "ACTIVE, 0, 2026-11-20T09:59:59Z, true",
-            "ACTIVE, 1, 2026-11-20T09:00:00Z, false",
-            "ACTIVE, 0, 2026-11-20T10:00:00Z, false",
-            "ENDED, 0, 2026-11-20T09:00:00Z, false"})
+        "ACTIVE, 0, 2026-11-20T09:59:59Z, true",
+        "ACTIVE, 1, 2026-11-20T09:00:00Z, false",
+        "ACTIVE, 0, 2026-11-20T10:00:00Z, false",
+        "ENDED, 0, 2026-11-20T09:00:00Z, false"
+    })
     @DisplayName("일정·장소는 진행 중이고 시작 전이며 주최자 혼자일 때만 고칠 수 있다")
     void scheduleEditable(StudyStatus status, int others, String now, boolean expected) {
-        assertThat(StudyTimeline.isScheduleEditable(status, START, others, Instant.parse(now))).isEqualTo(expected);
+        assertThat(StudyTimeline.isScheduleEditable(status, START, others, Instant.parse(now)))
+                .isEqualTo(expected);
     }
 }

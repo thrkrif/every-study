@@ -6,12 +6,12 @@ import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.MemberStatus;
 import com.everystudy.study.domain.Study;
 import com.everystudy.study.domain.StudyMember;
+import com.everystudy.study.event.MemberJoined;
 import com.everystudy.study.repository.StudyMemberRepository;
 import com.everystudy.study.repository.StudyRepository;
 import com.everystudy.trust.service.AttendanceStandingService;
 import com.everystudy.trust.service.SanctionService;
 import com.everystudy.user.service.UserAccountService;
-import com.everystudy.study.event.MemberJoined;
 import java.time.Instant;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
@@ -34,9 +34,16 @@ public class StudyJoinService {
     private final TimeProvider time;
     private final ApplicationEventPublisher events;
 
-    StudyJoinService(StudyRepository studies, StudyMemberRepository members, UserAccountService accounts,
-            ApplicantEligibility eligibility, SanctionService sanctions, AttendanceStandingService standings,
-            StudyProperties properties, StudyLockProperties lock, TimeProvider time,
+    StudyJoinService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            UserAccountService accounts,
+            ApplicantEligibility eligibility,
+            SanctionService sanctions,
+            AttendanceStandingService standings,
+            StudyProperties properties,
+            StudyLockProperties lock,
+            TimeProvider time,
             ApplicationEventPublisher events) {
         this.events = events;
         this.studies = studies;
@@ -72,16 +79,23 @@ public class StudyJoinService {
         Instant now = time.now();
         Optional<StudyMember> existing = members.findByStudyIdAndUserId(studyId, userId);
 
-        StudyJoinRules.check(new StudyJoinRules.JoinFacts(
-                study.getStatus(), study.getStartAt(), study.getCapacity(),
-                Math.toIntExact(members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE)),
-                sanctions.joinRestrictedUntil(userId, now).orElse(null),
-                standings.standingOf(userId),
-                study.getEntryCriteria(), study.getTargetJobCodes(), eligibility.jobCategoryOf(userId),
-                existing.filter(StudyMember::isActive).isPresent()), now, properties);
+        StudyJoinRules.check(
+                new StudyJoinRules.JoinFacts(
+                        study.getStatus(),
+                        study.getStartAt(),
+                        study.getCapacity(),
+                        Math.toIntExact(members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE)),
+                        sanctions.joinRestrictedUntil(userId, now).orElse(null),
+                        standings.standingOf(userId),
+                        study.getEntryCriteria(),
+                        study.getTargetJobCodes(),
+                        eligibility.jobCategoryOf(userId),
+                        existing.filter(StudyMember::isActive).isPresent()),
+                now,
+                properties);
 
-        existing.ifPresentOrElse(member -> member.rejoin(now),
-                () -> members.save(StudyMember.join(studyId, userId, now)));
+        existing.ifPresentOrElse(
+                member -> member.rejoin(now), () -> members.save(StudyMember.join(studyId, userId, now)));
         events.publishEvent(new MemberJoined(studyId, userId));
     }
 }

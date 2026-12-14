@@ -39,28 +39,23 @@ public class CheckinService {
 
     /** 체크인 결과. 코드 체크인이면 {@code distanceM} 이 없다. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Result(CheckinResult result, Integer distanceM) {
-    }
+    public record Result(CheckinResult result, Integer distanceM) {}
 
     /** 내 체크인 현황. 체크인하지 않았으면 {@code result}·{@code checkedInAt} 이 없다. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Mine(boolean checkedIn, CheckinResult result, CheckinMethod method, Instant checkedInAt) {
-    }
+    public record Mine(boolean checkedIn, CheckinResult result, CheckinMethod method, Instant checkedInAt) {}
 
     /** 주최자가 보는 참여자 한 명의 체크인 여부. 판정 결과는 보이지 않는다 (주최자는 출석을 바꿀 수 없다, PRD 4.6). */
-    public record MemberStatus(long userId, String nickname, boolean checkedIn) {
-    }
+    public record MemberStatus(long userId, String nickname, boolean checkedIn) {}
 
     /**
      * 체크인 현황. 참여자는 {@code members} 없이 자기 것만, 주최자는 자기 것과 전원의 체크인 여부를 본다.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Attendance(Mine mine, List<MemberStatus> members) {
-    }
+    public record Attendance(Mine mine, List<MemberStatus> members) {}
 
     /** 발급한 코드와 만료 시각(체크인 마감). */
-    public record IssuedCode(String code, Instant expiresAt) {
-    }
+    public record IssuedCode(String code, Instant expiresAt) {}
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -74,9 +69,16 @@ public class CheckinService {
     private final AttendanceProperties properties;
     private final TimeProvider time;
 
-    CheckinService(StudySessions sessions, CheckinRepository checkins, CheckinCodeRepository codes,
-            CheckinCodeAttempts attempts, AttendanceEventRecorder events, ParticipantSanctionService sanctions,
-            UserDirectory users, AttendanceProperties properties, TimeProvider time) {
+    CheckinService(
+            StudySessions sessions,
+            CheckinRepository checkins,
+            CheckinCodeRepository codes,
+            CheckinCodeAttempts attempts,
+            AttendanceEventRecorder events,
+            ParticipantSanctionService sanctions,
+            UserDirectory users,
+            AttendanceProperties properties,
+            TimeProvider time) {
         this.sessions = sessions;
         this.checkins = checkins;
         this.codes = codes;
@@ -98,8 +100,8 @@ public class CheckinService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Result checkInByLocation(long studyId, long userId, double latitude, double longitude, int accuracyM) {
-        Session session = sessions.lock(studyId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        Session session =
+                sessions.lock(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
@@ -112,8 +114,8 @@ public class CheckinService {
         }
         Instant now = time.now();
         CheckinRules.requireWindowOpen(now, session.checkinOpensAt(), session.checkinClosesAt());
-        int distance = CheckinRules.requireWithinRadius(latitude, longitude, session.latitude(), session.longitude(),
-                properties.checkinRadiusMeters());
+        int distance = CheckinRules.requireWithinRadius(
+                latitude, longitude, session.latitude(), session.longitude(), properties.checkinRadiusMeters());
 
         return record(session, userId, now, CheckinMethod.LOCATION, distance, accuracyM);
     }
@@ -125,8 +127,8 @@ public class CheckinService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public IssuedCode issueCode(long studyId, long userId) {
-        Session session = sessions.lock(studyId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        Session session =
+                sessions.lock(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (session.hostId() != userId || !session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
@@ -157,8 +159,8 @@ public class CheckinService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Result checkInByCode(long studyId, long userId, String input) {
-        Session session = sessions.lock(studyId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        Session session =
+                sessions.lock(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
@@ -174,7 +176,9 @@ public class CheckinService {
         requireHostCheckedIn(studyId, session.hostId());
 
         boolean accepted = !attempts.isLocked(studyId, userId, properties.codeMaxFailures())
-                && codes.findById(studyId).filter(code -> code.accepts(input, now)).isPresent();
+                && codes.findById(studyId)
+                        .filter(code -> code.accepts(input, now))
+                        .isPresent();
         if (!accepted) {
             attempts.recordFailure(studyId, userId, now, session.checkinClosesAt());
             throw new BusinessException(AttendanceErrorCode.CHECKIN_CODE_INVALID);
@@ -189,8 +193,8 @@ public class CheckinService {
     }
 
     /** 체크인 행과 출석·지각 이벤트를 같은 트랜잭션에서 남긴다. 판정은 방식과 상관없이 시각 기준이다. */
-    private Result record(Session session, long userId, Instant now, CheckinMethod method, Integer distance,
-            Integer accuracyM) {
+    private Result record(
+            Session session, long userId, Instant now, CheckinMethod method, Integer distance, Integer accuracyM) {
         long studyId = session.studyId();
         CheckinResult result = CheckinRules.resultAt(now, session.startAt(), properties.attendedWithinMinutes());
         checkins.save(Checkin.of(studyId, userId, now, method, result, distance, accuracyM));
@@ -210,8 +214,8 @@ public class CheckinService {
      */
     @Transactional(readOnly = true)
     public Attendance attendance(long studyId, long userId) {
-        Session session = sessions.read(studyId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        Session session =
+                sessions.read(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
@@ -227,8 +231,8 @@ public class CheckinService {
         List<Long> memberIds = sessions.activeMemberIds(studyId);
         Map<Long, PublicUser> people = users.findPublic(memberIds);
         List<MemberStatus> members = memberIds.stream()
-                .map(id -> new MemberStatus(id, people.containsKey(id) ? people.get(id).nickname() : null,
-                        byUser.containsKey(id)))
+                .map(id -> new MemberStatus(
+                        id, people.containsKey(id) ? people.get(id).nickname() : null, byUser.containsKey(id)))
                 .toList();
         return new Attendance(me, members);
     }

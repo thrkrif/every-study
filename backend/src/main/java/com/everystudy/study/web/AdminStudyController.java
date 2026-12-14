@@ -23,7 +23,9 @@ class AdminStudyController {
     }
 
     @PostMapping("/{id}/force-end")
-    ResponseEntity<Void> forceEnd(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    ResponseEntity<Void> forceEnd(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody ForceEndRequest request) {
         forceEnd.forceEnd(user.userId(), id, request.note().strip());
         return ResponseEntity.noContent().build();

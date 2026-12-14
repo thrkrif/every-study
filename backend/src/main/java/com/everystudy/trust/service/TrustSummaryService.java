@@ -22,8 +22,11 @@ public class TrustSummaryService {
     private final TrustProperties properties;
     private final Clock clock;
 
-    TrustSummaryService(AttendanceEventRepository events, UserTrustSummaryRepository summaries,
-            TrustProperties properties, Clock clock) {
+    TrustSummaryService(
+            AttendanceEventRepository events,
+            UserTrustSummaryRepository summaries,
+            TrustProperties properties,
+            Clock clock) {
         this.events = events;
         this.summaries = summaries;
         this.properties = properties;
@@ -52,11 +55,20 @@ public class TrustSummaryService {
     }
 
     private void recalculate(long userId) {
-        List<AttendanceEventType> verdicts = SessionVerdict.currentOf(
-                events.findByUserIdOrderByOccurredAtDescIdDesc(userId)).stream().map(SessionVerdict::type).toList();
-        AttendanceTally tally = AttendanceTally.of(verdicts, properties.recentSessions(),
-                properties.newcomerBelowSessions());
-        summaries.upsert(userId, tally.counted(), tally.attended(), tally.late(), tally.noShow(),
-                tally.lateCancel(), tally.rate(), clock.instant());
+        List<AttendanceEventType> verdicts =
+                SessionVerdict.currentOf(events.findByUserIdOrderByOccurredAtDescIdDesc(userId)).stream()
+                        .map(SessionVerdict::type)
+                        .toList();
+        AttendanceTally tally =
+                AttendanceTally.of(verdicts, properties.recentSessions(), properties.newcomerBelowSessions());
+        summaries.upsert(
+                userId,
+                tally.counted(),
+                tally.attended(),
+                tally.late(),
+                tally.noShow(),
+                tally.lateCancel(),
+                tally.rate(),
+                clock.instant());
     }
 }

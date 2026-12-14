@@ -16,5 +16,4 @@ public record MyProfile(
         String districtCode,
         String role,
         boolean onboarded,
-        Instant joinedAt) {
-}
+        Instant joinedAt) {}

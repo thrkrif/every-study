@@ -17,6 +17,9 @@ interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
               AND (:targetType IS NULL OR l.targetType = :targetType)
             ORDER BY l.id DESC
             """)
-    List<AuditLog> findPage(@Param("beforeId") long beforeId, @Param("action") String action,
-            @Param("targetType") String targetType, Limit limit);
+    List<AuditLog> findPage(
+            @Param("beforeId") long beforeId,
+            @Param("action") String action,
+            @Param("targetType") String targetType,
+            Limit limit);
 }

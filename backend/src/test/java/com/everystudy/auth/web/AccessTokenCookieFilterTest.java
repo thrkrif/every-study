@@ -33,7 +33,9 @@ class AccessTokenCookieFilterTest {
         }
         return jwt("42", "ADMIN");
     };
-    private static final RequestMatcher IGNORED = request -> request.getRequestURI().startsWith("/api/v1/auth/");
+
+    private static final RequestMatcher IGNORED =
+            request -> request.getRequestURI().startsWith("/api/v1/auth/");
     private static final AuthenticationEntryPoint ENTRY_POINT =
             (request, response, ex) -> response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
@@ -51,14 +53,13 @@ class AccessTokenCookieFilterTest {
         if (accessCookie != null) {
             request.setCookies(new Cookie("access_token", accessCookie));
         }
-        new AccessTokenCookieFilter(decoder, IGNORED, ENTRY_POINT).doFilter(request, response,
-                new MockFilterChain() {
-                    @Override
-                    public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
-                        nextFilterCalled = true;
-                        seenByNextFilter.set(SecurityContextHolder.getContext().getAuthentication());
-                    }
-                });
+        new AccessTokenCookieFilter(decoder, IGNORED, ENTRY_POINT).doFilter(request, response, new MockFilterChain() {
+            @Override
+            public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
+                nextFilterCalled = true;
+                seenByNextFilter.set(SecurityContextHolder.getContext().getAuthentication());
+            }
+        });
     }
 
     @Test
@@ -69,7 +70,8 @@ class AccessTokenCookieFilterTest {
         Authentication authentication = seenByNextFilter.get();
         assertThat(authentication.isAuthenticated()).isTrue();
         assertThat(authentication.getPrincipal()).isEqualTo(new LoginUser(42L, "ADMIN"));
-        assertThat(authentication.getAuthorities()).extracting(GrantedAuthority::getAuthority)
+        assertThat(authentication.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
                 .containsExactly("ROLE_ADMIN");
     }
 

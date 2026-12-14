@@ -97,8 +97,10 @@ class StudyEndIntegrationTest extends IntegrationTestSupport {
 
         assertThat(cleanup.deleteExpired()).isEqualTo(2);
         assertThat(cleanup.deleteExpired()).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM refresh_token", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT family_id FROM refresh_token", String.class)).isEqualTo(family("alive"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM refresh_token", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT family_id FROM refresh_token", String.class))
+                .isEqualTo(family("alive"));
     }
 
     private long study(String sessionDate, String status) {
@@ -114,15 +116,21 @@ class StudyEndIntegrationTest extends IntegrationTestSupport {
     }
 
     private void waiter(long studyId) {
-        jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, '2026-11-20 00:00:00')",
-                studyId, hostId);
+        jdbc.update(
+                "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, '2026-11-20 00:00:00')",
+                studyId,
+                hostId);
     }
 
     private void token(String name, String expiresAtUtc) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO refresh_token (user_id, family_id, token_hash, expires_at)
                 VALUES (?, ?, ?, ?)
-                """, hostId, family(name), ("h" + name + "0".repeat(64)).substring(0, 64),
+                """,
+                hostId,
+                family(name),
+                ("h" + name + "0".repeat(64)).substring(0, 64),
                 expiresAtUtc.replace("T", " ").replace("Z", ""));
     }
 

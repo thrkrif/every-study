@@ -21,8 +21,8 @@ public class TrustMetricsService {
     private final HostPenaltyEventRepository penalties;
     private final TrustProperties properties;
 
-    TrustMetricsService(UserTrustSummaryRepository summaries, HostPenaltyEventRepository penalties,
-            TrustProperties properties) {
+    TrustMetricsService(
+            UserTrustSummaryRepository summaries, HostPenaltyEventRepository penalties, TrustProperties properties) {
         this.summaries = summaries;
         this.penalties = penalties;
         this.properties = properties;
@@ -60,10 +60,17 @@ public class TrustMetricsService {
     }
 
     private AttendanceMetrics toMetrics(UserTrustSummary summary) {
-        AttendanceStanding standing = AttendanceStanding.of(summary.getCounted(), summary.getRate(),
-                properties.newcomerBelowSessions());
-        Integer rate = standing.newcomer() ? null : standing.rate().setScale(0, RoundingMode.DOWN).intValueExact();
-        return new AttendanceMetrics(rate, summary.getCounted(), summary.getNoShow(), summary.getLate(),
-                summary.getLateCancel(), standing.newcomer());
+        AttendanceStanding standing =
+                AttendanceStanding.of(summary.getCounted(), summary.getRate(), properties.newcomerBelowSessions());
+        Integer rate = standing.newcomer()
+                ? null
+                : standing.rate().setScale(0, RoundingMode.DOWN).intValueExact();
+        return new AttendanceMetrics(
+                rate,
+                summary.getCounted(),
+                summary.getNoShow(),
+                summary.getLate(),
+                summary.getLateCancel(),
+                standing.newcomer());
     }
 }

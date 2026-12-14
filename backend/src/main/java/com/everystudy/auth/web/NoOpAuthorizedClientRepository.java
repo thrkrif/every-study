@@ -19,14 +19,20 @@ class NoOpAuthorizedClientRepository implements OAuth2AuthorizedClientRepository
     }
 
     @Override
-    public void saveAuthorizedClient(OAuth2AuthorizedClient authorizedClient, Authentication principal,
-            HttpServletRequest request, HttpServletResponse response) {
+    public void saveAuthorizedClient(
+            OAuth2AuthorizedClient authorizedClient,
+            Authentication principal,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         // 저장하지 않는다.
     }
 
     @Override
-    public void removeAuthorizedClient(String clientRegistrationId, Authentication principal,
-            HttpServletRequest request, HttpServletResponse response) {
+    public void removeAuthorizedClient(
+            String clientRegistrationId,
+            Authentication principal,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         // 저장한 것이 없다.
     }
 }

@@ -14,8 +14,11 @@ public class SocialLoginService {
     private final RefreshTokenIssuer refreshTokens;
     private final TokenProperties properties;
 
-    SocialLoginService(SocialUserService socialUsers, AccessTokenIssuer accessTokens,
-            RefreshTokenIssuer refreshTokens, TokenProperties properties) {
+    SocialLoginService(
+            SocialUserService socialUsers,
+            AccessTokenIssuer accessTokens,
+            RefreshTokenIssuer refreshTokens,
+            TokenProperties properties) {
         this.socialUsers = socialUsers;
         this.accessTokens = accessTokens;
         this.refreshTokens = refreshTokens;

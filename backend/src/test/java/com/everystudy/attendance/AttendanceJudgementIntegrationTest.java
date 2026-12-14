@@ -101,7 +101,8 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         assertThat(events(id, "NO_SHOW_CANDIDATE")).containsExactly(memberB);
         assertThat(events(id, "VOIDED")).isEmpty();
         assertThat(notifiedUsers(id)).containsExactly(memberB);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
+                .isEqualTo(2);
         assertThat(voidedAt(id)).isNull();
         assertThat(hostPenalties(id)).isZero();
     }
@@ -125,10 +126,14 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         assertThat(voidedAt(id)).isNotNull();
         assertThat(hostPenalties(id)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM audit_log WHERE action = 'SESSION_VOID' AND target_id = ?", Integer.class, id))
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'SESSION_VOID' AND target_id = ?",
+                        Integer.class,
+                        id))
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM audit_log WHERE action = 'HOST_PENALTY' AND target_id = ?", Integer.class, id))
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'HOST_PENALTY' AND target_id = ?",
+                        Integer.class,
+                        id))
                 .isEqualTo(1);
         assertThat(notifiedUsers(id)).isEmpty();
     }
@@ -143,7 +148,8 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
 
         assertThat(voidedAt(id)).isNotNull();
         assertThat(hostPenalties(id)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event", Integer.class))
+                .isZero();
     }
 
     @Test
@@ -171,8 +177,11 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         member(id, hostId, "ACTIVE");
         member(id, memberB, "ACTIVE");
         checkin(id, hostId);
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                + "VALUES (?, ?, 'NO_SHOW_CANDIDATE', '2026-11-23 03:31:00')", id, memberB);
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
+                        + "VALUES (?, ?, 'NO_SHOW_CANDIDATE', '2026-11-23 03:31:00')",
+                id,
+                memberB);
 
         assertThat(judgement.judgeDueSessions()).isEqualTo(1);
 
@@ -229,8 +238,8 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -251,33 +260,44 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
     }
 
     private void member(long studyId, long userId, String status) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) "
-                + "VALUES (?, ?, ?, '2026-11-20 00:00:00')", studyId, userId, status);
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) "
+                        + "VALUES (?, ?, ?, '2026-11-20 00:00:00')",
+                studyId,
+                userId,
+                status);
     }
 
     private void checkin(long studyId, long userId) {
-        jdbc.update("INSERT INTO checkin (study_id, user_id, checked_in_at, method, result) "
-                + "VALUES (?, ?, '2026-11-23 03:05:00', 'LOCATION', 'ATTENDED')", studyId, userId);
+        jdbc.update(
+                "INSERT INTO checkin (study_id, user_id, checked_in_at, method, result) "
+                        + "VALUES (?, ?, '2026-11-23 03:05:00', 'LOCATION', 'ATTENDED')",
+                studyId,
+                userId);
     }
 
     private List<Long> events(long studyId, String type) {
-        return jdbc.queryForList("SELECT user_id FROM attendance_event WHERE study_id = ? AND type = ?", Long.class,
-                studyId, type);
+        return jdbc.queryForList(
+                "SELECT user_id FROM attendance_event WHERE study_id = ? AND type = ?", Long.class, studyId, type);
     }
 
     private int eventCount(long studyId, long userId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event WHERE study_id = ? AND user_id = ?",
-                Integer.class, studyId, userId);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance_event WHERE study_id = ? AND user_id = ?",
+                Integer.class,
+                studyId,
+                userId);
     }
 
     private List<Long> notifiedUsers(long studyId) {
-        return jdbc.queryForList("SELECT user_id FROM notification WHERE study_id = ? AND type = 'NO_SHOW_NOTICE'",
-                Long.class, studyId);
+        return jdbc.queryForList(
+                "SELECT user_id FROM notification WHERE study_id = ? AND type = 'NO_SHOW_NOTICE'", Long.class, studyId);
     }
 
     private int hostPenalties(long studyId) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM host_penalty_event WHERE study_id = ? AND reason = 'ABSENT'", Integer.class,
+                "SELECT COUNT(*) FROM host_penalty_event WHERE study_id = ? AND reason = 'ABSENT'",
+                Integer.class,
                 studyId);
     }
 

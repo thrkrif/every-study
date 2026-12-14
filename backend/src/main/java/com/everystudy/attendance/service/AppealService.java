@@ -29,18 +29,32 @@ import org.springframework.transaction.annotation.Transactional;
 public class AppealService {
 
     /** 이의 내역 한 건. */
-    public record View(long id, long attendanceEventId, long studyId, String studyTitle, String verdictType,
-            String reason, String hostOpinion, String status, Instant dueAt, Instant createdAt, Instant decidedAt) {
-    }
+    public record View(
+            long id,
+            long attendanceEventId,
+            long studyId,
+            String studyTitle,
+            String verdictType,
+            String reason,
+            String hostOpinion,
+            String status,
+            Instant dueAt,
+            Instant createdAt,
+            Instant decidedAt) {}
 
     /** 주최자가 보는 이의 한 건. 신청자는 닉네임만 보이고(탈퇴했으면 {@code null}) 판정 종류와 사유가 의견의 근거다. */
-    public record HostView(long id, String applicantNickname, String verdictType, String reason, String hostOpinion,
-            String status, Instant dueAt, Instant createdAt) {
-    }
+    public record HostView(
+            long id,
+            String applicantNickname,
+            String verdictType,
+            String reason,
+            String hostOpinion,
+            String status,
+            Instant dueAt,
+            Instant createdAt) {}
 
     /** 내 이의 내역 한 페이지. */
-    public record Page(List<View> items, String nextCursor) {
-    }
+    public record Page(List<View> items, String nextCursor) {}
 
     private final AppealRepository appeals;
     private final AttendanceLedger ledger;
@@ -49,8 +63,13 @@ public class AppealService {
     private final TimeProvider time;
     private final UserDirectory users;
 
-    AppealService(AppealRepository appeals, AttendanceLedger ledger, StudySessions sessions,
-            AttendanceProperties properties, TimeProvider time, UserDirectory users) {
+    AppealService(
+            AppealRepository appeals,
+            AttendanceLedger ledger,
+            StudySessions sessions,
+            AttendanceProperties properties,
+            TimeProvider time,
+            UserDirectory users) {
         this.users = users;
         this.appeals = appeals;
         this.ledger = ledger;
@@ -64,8 +83,8 @@ public class AppealService {
      * {@code appealRestrictDays} 일 동안 새 이의를 받지 않는다 (PRD 4.9, PLAN D-11). 제한이 끝나면 다시 신청할 수 있다.
      */
     private void requireNotRestricted(long userId, Instant now) {
-        List<Instant> rejected = appeals.findRejectedDecisionTimes(userId,
-                now.minus(Duration.ofDays(properties.appealRejectWindowDays())));
+        List<Instant> rejected = appeals.findRejectedDecisionTimes(
+                userId, now.minus(Duration.ofDays(properties.appealRejectWindowDays())));
         if (rejected.size() < properties.appealRejectLimit()) {
             return;
         }
@@ -142,42 +161,61 @@ public class AppealService {
      */
     @Transactional(readOnly = true)
     public List<HostView> forStudy(long userId, long studyId) {
-        StudySessions.Session session = sessions.read(studyId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        StudySessions.Session session =
+                sessions.read(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (session.hostId() != userId) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
         List<Appeal> rows = appeals.findByStudyIdOrderByIdDesc(studyId);
-        Map<Long, PublicUser> applicants = users.findPublic(
-                rows.stream().map(Appeal::getUserId).collect(Collectors.toSet()));
-        return rows.stream().map(a -> {
-            Verdict verdict = ledger.find(a.getAttendanceEventId()).orElseThrow();
-            PublicUser applicant = applicants.get(a.getUserId());
-            return new HostView(a.getId(), applicant == null ? null : applicant.nickname(), verdict.type(),
-                    a.getReason(), a.getHostOpinion(), a.getStatus().name(), a.getDueAt(), a.getCreatedAt());
-        }).toList();
+        Map<Long, PublicUser> applicants =
+                users.findPublic(rows.stream().map(Appeal::getUserId).collect(Collectors.toSet()));
+        return rows.stream()
+                .map(a -> {
+                    Verdict verdict = ledger.find(a.getAttendanceEventId()).orElseThrow();
+                    PublicUser applicant = applicants.get(a.getUserId());
+                    return new HostView(
+                            a.getId(),
+                            applicant == null ? null : applicant.nickname(),
+                            verdict.type(),
+                            a.getReason(),
+                            a.getHostOpinion(),
+                            a.getStatus().name(),
+                            a.getDueAt(),
+                            a.getCreatedAt());
+                })
+                .toList();
     }
 
     /** 내 이의 내역, 최근 것부터 (커서). */
     @Transactional(readOnly = true)
     public Page mine(long userId, String cursor, int size) {
-        List<Appeal> rows = appeals.findByUserIdAndIdLessThanOrderByIdDesc(userId, IdCursor.decode(cursor),
-                PageRequest.of(0, size + 1));
+        List<Appeal> rows = appeals.findByUserIdAndIdLessThanOrderByIdDesc(
+                userId, IdCursor.decode(cursor), PageRequest.of(0, size + 1));
         boolean hasNext = rows.size() > size;
         List<Appeal> page = hasNext ? rows.subList(0, size) : rows;
         Map<Long, Verdict> verdicts = page.stream()
                 .map(a -> ledger.find(a.getAttendanceEventId()).orElseThrow())
                 .collect(Collectors.toMap(Verdict::id, v -> v));
-        return new Page(views(page, verdicts), hasNext ? IdCursor.encode(page.get(page.size() - 1).getId()) : null);
+        return new Page(
+                views(page, verdicts),
+                hasNext ? IdCursor.encode(page.get(page.size() - 1).getId()) : null);
     }
 
     private List<View> views(List<Appeal> rows, Map<Long, Verdict> verdicts) {
         Set<Long> studyIds = rows.stream().map(Appeal::getStudyId).collect(Collectors.toSet());
         Map<Long, String> titles = sessions.titles(studyIds);
         return rows.stream()
-                .map(a -> new View(a.getId(), a.getAttendanceEventId(), a.getStudyId(),
-                        titles.getOrDefault(a.getStudyId(), ""), verdicts.get(a.getAttendanceEventId()).type(),
-                        a.getReason(), a.getHostOpinion(), a.getStatus().name(), a.getDueAt(), a.getCreatedAt(),
+                .map(a -> new View(
+                        a.getId(),
+                        a.getAttendanceEventId(),
+                        a.getStudyId(),
+                        titles.getOrDefault(a.getStudyId(), ""),
+                        verdicts.get(a.getAttendanceEventId()).type(),
+                        a.getReason(),
+                        a.getHostOpinion(),
+                        a.getStatus().name(),
+                        a.getDueAt(),
+                        a.getCreatedAt(),
                         a.getDecidedAt()))
                 .toList();
     }

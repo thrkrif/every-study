@@ -46,8 +46,13 @@ class StudyController {
     private final StudyLeaveService leaving;
     private final StudyUpdateService updating;
 
-    StudyController(StudyCreationService creation, StudyQueryService queries, StudyJoinService joining,
-            StudyWaitingService waiting, StudyLeaveService leaving, StudyUpdateService updating) {
+    StudyController(
+            StudyCreationService creation,
+            StudyQueryService queries,
+            StudyJoinService joining,
+            StudyWaitingService waiting,
+            StudyLeaveService leaving,
+            StudyUpdateService updating) {
         this.updating = updating;
         this.leaving = leaving;
         this.waiting = waiting;
@@ -70,12 +75,15 @@ class StudyController {
             @RequestParam(defaultValue = "false") boolean myJob,
             @RequestParam(defaultValue = "false") boolean includeClosed,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(defaultValue = "latest") @Pattern(regexp = "latest|deadline",
-                    message = "latest 또는 deadline 이어야 합니다") String sort,
+            @RequestParam(defaultValue = "latest")
+                    @Pattern(regexp = "latest|deadline", message = "latest 또는 deadline 이어야 합니다")
+                    String sort,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return queries.search(new StudyQueryService.SearchQuery(regionCode, topicCode, jobCode, myJob, includeClosed,
-                date, sort, cursor, size), viewerId(user));
+        return queries.search(
+                new StudyQueryService.SearchQuery(
+                        regionCode, topicCode, jobCode, myJob, includeClosed, date, sort, cursor, size),
+                viewerId(user));
     }
 
     /** 상세. 비회원도 볼 수 있다. */
@@ -90,31 +98,33 @@ class StudyController {
         return queries.members(id, user.userId());
     }
 
-    record CreatedStudy(long id) {
-    }
+    record CreatedStudy(long id) {}
 
     /** 개설. {@code 201} 과 새 스터디 주소({@code Location}), 본문은 ID 만. */
     @PostMapping
-    ResponseEntity<CreatedStudy> create(@AuthenticationPrincipal LoginUser user,
-            @Valid @RequestBody CreateStudyRequest request) {
+    ResponseEntity<CreatedStudy> create(
+            @AuthenticationPrincipal LoginUser user, @Valid @RequestBody CreateStudyRequest request) {
         long id = creation.create(user.userId(), request.toCommand());
         return ResponseEntity.created(URI.create("/api/v1/studies/" + id)).body(new CreatedStudy(id));
     }
 
     /** 수정. 제목·소개는 언제든, 일정·장소는 주최자 혼자일 때만 고친다. 고친 뒤의 상세를 돌려준다. */
     @PatchMapping("/{id}")
-    StudyViews.Detail update(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    StudyViews.Detail update(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody UpdateStudyRequest request) {
         updating.update(id, user.userId(), request.toChanges());
         return queries.detail(id, user.userId());
     }
 
-    record CapacityRequest(@NotNull(message = "필수 값입니다") Integer capacity) {
-    }
+    record CapacityRequest(@NotNull(message = "필수 값입니다") Integer capacity) {}
 
     /** 정원 변경(증액·감소). 고친 뒤의 상세를 돌려준다. */
     @PutMapping("/{id}/capacity")
-    StudyViews.Detail changeCapacity(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    StudyViews.Detail changeCapacity(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody CapacityRequest request) {
         updating.changeCapacity(id, user.userId(), request.capacity());
         return queries.detail(id, user.userId());

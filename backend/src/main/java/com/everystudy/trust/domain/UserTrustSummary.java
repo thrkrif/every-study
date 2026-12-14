@@ -49,8 +49,7 @@ public class UserTrustSummary {
     @Column(name = "recalculated_at", nullable = false)
     private Instant recalculatedAt;
 
-    protected UserTrustSummary() {
-    }
+    protected UserTrustSummary() {}
 
     public Long getUserId() {
         return userId;

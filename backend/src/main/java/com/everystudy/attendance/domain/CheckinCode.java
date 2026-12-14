@@ -24,8 +24,7 @@ public class CheckinCode {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
-    protected CheckinCode() {
-    }
+    protected CheckinCode() {}
 
     public static CheckinCode issue(long studyId, String code, Instant issuedAt, Instant expiresAt) {
         CheckinCode entity = new CheckinCode();

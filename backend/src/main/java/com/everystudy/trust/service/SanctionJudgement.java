@@ -34,16 +34,16 @@ final class SanctionJudgement {
         SUSPEND
     }
 
-    private SanctionJudgement() {
-    }
+    private SanctionJudgement() {}
 
     /**
      * @param verdictsNewestFirst 세션마다 현재 판정, 최근 것부터
      * @param restrictStartedAt 해제되지 않은 자동 참여 신청 제한의 가장 늦은 시작 시각. 받은 적 없으면 {@code null}
      */
-    static Decision decide(Trigger trigger, List<SessionVerdict> verdictsNewestFirst, Instant restrictStartedAt,
-            TrustProperties p) {
-        List<AttendanceEventType> types = verdictsNewestFirst.stream().map(SessionVerdict::type).toList();
+    static Decision decide(
+            Trigger trigger, List<SessionVerdict> verdictsNewestFirst, Instant restrictStartedAt, TrustProperties p) {
+        List<AttendanceEventType> types =
+                verdictsNewestFirst.stream().map(SessionVerdict::type).toList();
         AttendanceTally shortWindow = AttendanceTally.of(types, p.sanctionShortWindow(), 1);
         AttendanceTally longWindow = AttendanceTally.of(types, p.sanctionLongWindow(), 1);
 

@@ -48,9 +48,16 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void setUp() {
         cleanDatabase(jdbc);
-        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(5001L, "admin@example.com")).getCookie("access_token");
-        normal = FakeSocialProvider.login(mvc, "kakao", kakaoUser(5002L, "user@example.com")).getCookie("access_token");
-        csrf = mvc.get().uri("/api/v1/me").cookie(admin).exchange().getResponse().getCookie("XSRF-TOKEN");
+        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(5001L, "admin@example.com"))
+                .getCookie("access_token");
+        normal = FakeSocialProvider.login(mvc, "kakao", kakaoUser(5002L, "user@example.com"))
+                .getCookie("access_token");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(admin)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
         adminId = jdbc.queryForObject("SELECT id FROM user WHERE role = 'ADMIN'", Long.class);
         applicant = user("신청자");
     }
@@ -89,7 +96,8 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
 
         assertThat(types(study)).containsExactly("LATE", "NO_SHOW_CLEARED", "ATTENDED");
         assertThat(jdbc.queryForMap("SELECT attended, late FROM user_trust_summary WHERE user_id = ?", applicant))
-                .containsEntry("attended", 1).containsEntry("late", 0);
+                .containsEntry("attended", 1)
+                .containsEntry("late", 0);
     }
 
     @Test
@@ -135,15 +143,19 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
         Instant lateAt = now.minus(Duration.ofHours(5));
         long event = event(study, applicant, "LATE", lateAt);
         // 세 번째 지각이 기록될 때 걸린 제한 (노쇼 1 + 지각 3 = 환산 노쇼 2)
-        jdbc.update("INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
-                + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', ?, ?)", applicant, utc(lateAt),
+        jdbc.update(
+                "INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
+                        + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', ?, ?)",
+                applicant,
+                utc(lateAt),
                 utc(now.plus(Duration.ofDays(6))));
         long appeal = appeal(event, study);
 
         assertThat(decide(appeal, true, "지각이 아니었음")).hasStatus(200);
 
-        assertThat(jdbc.queryForObject("SELECT revoked_at IS NOT NULL FROM user_sanction WHERE user_id = ?",
-                Boolean.class, applicant)).isTrue();
+        assertThat(jdbc.queryForObject(
+                        "SELECT revoked_at IS NOT NULL FROM user_sanction WHERE user_id = ?", Boolean.class, applicant))
+                .isTrue();
         assertThat(audit("SANCTION_REVOKE")).isEqualTo(1);
     }
 
@@ -155,15 +167,19 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
         long study = study();
         Instant lateAt = now.minus(Duration.ofHours(5));
         long event = event(study, applicant, "LATE", lateAt);
-        jdbc.update("INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
-                + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', ?, ?)", applicant, utc(lateAt),
+        jdbc.update(
+                "INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
+                        + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', ?, ?)",
+                applicant,
+                utc(lateAt),
                 utc(now.plus(Duration.ofDays(6))));
         long appeal = appeal(event, study);
 
         assertThat(decide(appeal, true, "지각이 아니었음")).hasStatus(200);
 
-        assertThat(jdbc.queryForObject("SELECT revoked_at IS NULL FROM user_sanction WHERE user_id = ?",
-                Boolean.class, applicant)).isTrue();
+        assertThat(jdbc.queryForObject(
+                        "SELECT revoked_at IS NULL FROM user_sanction WHERE user_id = ?", Boolean.class, applicant))
+                .isTrue();
         assertThat(audit("SANCTION_REVOKE")).isZero();
     }
 
@@ -180,15 +196,20 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
         assertThat(ids(openOnly)).containsExactly((int) open);
         assertThat(ids(mvc.get().uri(APPEALS + "?status=all").cookie(admin).exchange()))
                 .containsExactly((int) decided, (int) open);
-        assertThat(mvc.get().uri(APPEALS + "?status=nope").cookie(admin).exchange()).hasStatus(400);
+        assertThat(mvc.get().uri(APPEALS + "?status=nope").cookie(admin).exchange())
+                .hasStatus(400);
         assertThat(mvc.get().uri(APPEALS).cookie(normal).exchange()).hasStatus(403);
         assertThat(decide(open, true, " ")).hasStatus(400);
     }
 
     private MvcTestResult decide(long appealId, boolean accept, String note) {
-        return mvc.post().uri(APPEALS + "/" + appealId + "/decision").cookie(admin, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType("application/json")
-                .content("{\"accept\": " + accept + ", \"note\": \"" + note + "\"}").exchange();
+        return mvc.post()
+                .uri(APPEALS + "/" + appealId + "/decision")
+                .cookie(admin, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType("application/json")
+                .content("{\"accept\": " + accept + ", \"note\": \"" + note + "\"}")
+                .exchange();
     }
 
     private List<Integer> ids(MvcTestResult result) throws UnsupportedEncodingException {
@@ -204,8 +225,8 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -222,8 +243,12 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
     }
 
     private long event(long studyId, long userId, String type, Instant occurredAt) {
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, ?, ?)",
-                studyId, userId, type, utc(occurredAt));
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, ?, ?)",
+                studyId,
+                userId,
+                type,
+                utc(occurredAt));
         return jdbc.queryForObject("SELECT MAX(id) FROM attendance_event", Long.class);
     }
 
@@ -236,8 +261,8 @@ class AppealDecisionIntegrationTest extends IntegrationTestSupport {
     }
 
     private List<String> types(long studyId) {
-        return jdbc.queryForList("SELECT type FROM attendance_event WHERE study_id = ? ORDER BY id", String.class,
-                studyId);
+        return jdbc.queryForList(
+                "SELECT type FROM attendance_event WHERE study_id = ? ORDER BY id", String.class, studyId);
     }
 
     private int audit(String action) {

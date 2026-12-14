@@ -25,8 +25,12 @@ public class TokenSessionService {
     private final TokenProperties properties;
     private final TimeProvider time;
 
-    TokenSessionService(RefreshTokenRepository refreshTokens, RefreshTokenIssuer refreshTokenIssuer,
-            AccessTokenIssuer accessTokens, UserAccountService users, TokenProperties properties,
+    TokenSessionService(
+            RefreshTokenRepository refreshTokens,
+            RefreshTokenIssuer refreshTokenIssuer,
+            AccessTokenIssuer accessTokens,
+            UserAccountService users,
+            TokenProperties properties,
             TimeProvider time) {
         this.refreshTokens = refreshTokens;
         this.refreshTokenIssuer = refreshTokenIssuer;
@@ -56,8 +60,11 @@ public class TokenSessionService {
 
         if (current.isUsed() && !current.isRevoked()) {
             int revoked = refreshTokens.revokeFamily(current.getFamilyId(), now);
-            log.warn("리프레시 토큰 재사용 감지. 계열을 폐기함: userId={}, familyId={}, revoked={}",
-                    current.getUserId(), current.getFamilyId(), revoked);
+            log.warn(
+                    "리프레시 토큰 재사용 감지. 계열을 폐기함: userId={}, familyId={}, revoked={}",
+                    current.getUserId(),
+                    current.getFamilyId(),
+                    revoked);
             return Optional.empty();
         }
         if (!current.isUsableAt(now)) {

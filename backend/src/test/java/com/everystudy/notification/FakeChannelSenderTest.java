@@ -21,7 +21,9 @@ class FakeChannelSenderTest {
         FakeChannelSender sender = new FakeChannelSender(NotificationChannel.PUSH).failNext(1, true);
 
         assertThatThrownBy(() -> sender.send(message))
-                .isInstanceOfSatisfying(ChannelSendException.class, ex -> assertThat(ex.retryable()).isTrue());
+                .isInstanceOfSatisfying(
+                        ChannelSendException.class,
+                        ex -> assertThat(ex.retryable()).isTrue());
         sender.send(message);
 
         assertThat(sender.channel()).isEqualTo(NotificationChannel.PUSH);
