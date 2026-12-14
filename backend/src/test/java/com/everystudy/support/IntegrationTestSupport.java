@@ -66,8 +66,17 @@ public abstract class IntegrationTestSupport {
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
+        registry.add("spring.datasource.url", IntegrationTestSupport::jdbcUrl);
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
+    }
+
+    /**
+     * 운영 주소(application.yml)와 같은 시간대 설정을 붙인다. 없으면 드라이버가 JVM 시간대로 {@code Timestamp} 를 바꿔,
+     * KST 컴퓨터에서는 테스트가 넣은 시각이 9시간 밀린다 (CI 는 UTC 라 드러나지 않았다).
+     */
+    private static String jdbcUrl() {
+        String url = MYSQL.getJdbcUrl();
+        return url + (url.contains("?") ? "&" : "?") + "connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
     }
 }
