@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.71"
+version: "0.72"
 based_on:
   - docs/PRD.md@0.27
   - docs/ARCHITECTURE.md@0.25
@@ -320,12 +320,8 @@ based_on:
 - [x] T-087 [FE] 목록: 내 지역만 켜기·끄기와 진행 방식 필터
   - FR: FR-0303
 
-- [ ] T-088 [BE] 비대면 체크인
-  - 선행: T-084
-  - 참조: PRD 4.6 "비대면 체크인", API 5장, DATA-MODEL `checkin`
-  - 완료: 비대면 위치 체크인은 `422 CHECKIN_METHOD_NOT_ALLOWED` · 비대면 코드 발급이 주최자 체크인(`ONLINE_HOST`)을 함께 기록(멱등, 시간창 검사) · 판정 작업이 비대면에도 같게 동작(주최자 미발급이면 무효) · 오류 코드 추가(프론트 `errors.ts`는 T-089) · 테스트: 시간창 경계, 재발급 시 주최자 체크인 유지, 무효 판정
+- [x] T-088 [BE] 비대면 체크인
   - FR: FR-0604
-  - 문서: API 1장·5장, DATA-MODEL `checkin`
 
 - [ ] T-089 [FE] 비대면 체크인 화면
   - 선행: T-088

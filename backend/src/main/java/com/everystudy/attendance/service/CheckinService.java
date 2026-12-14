@@ -92,8 +92,8 @@ public class CheckinService {
 
     /**
      * 위치로 체크인한다. 이미 했으면 처음 결과를 그대로 돌려준다(멱등). 검사 순서: 스터디 없음 {@code NOT_FOUND} → 참여자
-     * 아님 {@code FORBIDDEN} → (이미 체크인했으면 처음 결과) → 종료·파투 {@code STUDY_CLOSED} → 시간창
-     * {@code CHECKIN_WINDOW_CLOSED} → 반경 {@code CHECKIN_OUT_OF_RANGE}.
+     * 아님 {@code FORBIDDEN} → 비대면 {@code CHECKIN_METHOD_NOT_ALLOWED} → (이미 체크인했으면 처음 결과) → 종료·파투
+     * {@code STUDY_CLOSED} → 시간창 {@code CHECKIN_WINDOW_CLOSED} → 반경 {@code CHECKIN_OUT_OF_RANGE}.
      *
      * @param accuracyM 클라이언트가 보고한 GPS 정확도(미터). 저장만 하고 판정에는 쓰지 않는다
      * @throws org.springframework.dao.PessimisticLockingFailureException 락 대기 시간 초과 ({@code LOCK_TIMEOUT})
@@ -104,6 +104,10 @@ public class CheckinService {
                 sessions.lock(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        if (session.online()) {
+            // 비대면은 장소가 없어 위치 체크인이 없다. 코드로만 체크인한다 (PRD 4.6)
+            throw new BusinessException(AttendanceErrorCode.CHECKIN_METHOD_NOT_ALLOWED);
         }
         var existing = checkins.findByStudyIdAndUserId(studyId, userId);
         if (existing.isPresent()) {
@@ -124,6 +128,8 @@ public class CheckinService {
      * 주최자가 일회용 코드를 발급(재발급)한다. 이전 코드는 무효가 된다. 코드는 체크인 마감 시각까지 유효하다. 검사 순서:
      * 스터디 없음 {@code NOT_FOUND} → 주최자 아님 {@code FORBIDDEN} → 종료·파투 {@code STUDY_CLOSED} → 시간창
      * {@code CHECKIN_WINDOW_CLOSED} → 주최자 미체크인 {@code HOST_NOT_CHECKED_IN} (PLAN X-28).
+     * 비대면은 주최자가 아직 체크인하지 않았으면 이 발급이 주최자 체크인({@code ONLINE_HOST})을 같은 트랜잭션에서 남긴다
+     * (PRD 4.6 "비대면 체크인"). 재발급은 처음 체크인을 그대로 둔다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public IssuedCode issueCode(long studyId, long userId) {
@@ -137,7 +143,13 @@ public class CheckinService {
         }
         Instant now = time.now();
         CheckinRules.requireWindowOpen(now, session.checkinOpensAt(), session.checkinClosesAt());
-        requireHostCheckedIn(studyId, session.hostId());
+        if (session.online()) {
+            if (checkins.findByStudyIdAndUserId(studyId, userId).isEmpty()) {
+                record(session, userId, now, CheckinMethod.ONLINE_HOST, null, null);
+            }
+        } else {
+            requireHostCheckedIn(studyId, session.hostId());
+        }
 
         String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
         CheckinCode entity = codes.findById(studyId).orElse(null);
