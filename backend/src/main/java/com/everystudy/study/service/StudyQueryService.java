@@ -157,12 +157,18 @@ public class StudyQueryService {
                 .filter(member -> !member.getUserId().equals(study.getHostId()))
                 .count();
 
+        Study.Meeting meeting = study.getMeeting();
+        boolean member = myState == StudyViews.MyState.HOST || myState == StudyViews.MyState.MEMBER;
         return new StudyViews.Detail(
                 study.getId(),
+                study.getKind().name(),
                 study.getTitle(),
                 study.getDescription(),
                 study.getTopicCode(),
                 study.getDistrictCode(),
+                meeting == null ? null : meeting.service(),
+                // 링크는 참여가 확정된 사람(주최자 포함)에게만 준다 (PRD 4.2)
+                meeting != null && member ? meeting.url() : null,
                 study.getPlace(),
                 study.getStartAt(),
                 study.getDurationMin(),
@@ -216,9 +222,11 @@ public class StudyQueryService {
             StudySummaryRow row, Map<Long, PublicUser> hosts, Map<Long, StudyViews.HostStats> hostStats, Instant now) {
         return new StudyViews.Summary(
                 row.id(),
+                row.kind(),
                 row.title(),
                 row.topicCode(),
                 row.districtCode(),
+                row.meetingService(),
                 row.startAt(),
                 row.durationMin(),
                 row.capacity(),

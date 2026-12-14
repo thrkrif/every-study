@@ -97,13 +97,27 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             MvcTestResult result = mvc.get().uri(STUDIES).exchange();
 
             assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo(String.format("""
-                    {"nextCursor": null, "items": [{"id": %d, "title": "모각코", "topicCode": "DEVELOPMENT", "districtCode": "BUSAN",
+                    {"nextCursor": null, "items": [{"id": %d, "kind": "OFFLINE", "title": "모각코", "topicCode": "DEVELOPMENT",
+                     "districtCode": "BUSAN", "meetingService": null,
                      "startAt": "%s", "durationMin": 120, "capacity": 4, "memberCount": 2, "recruiting": true,
                      "targetJobCodes": ["IT", "PUBLIC"],
                      "entryCriteria": {"minAttendanceRate": 70},
                      "host": {"userId": %d, "nickname": "주최자",
                               "stats": {"hostedCount": 0, "leftWithinWindowCount": 0, "showCountOnly": true}}}]}
                     """, id, inHours(30), hostId));
+        }
+
+        @Test
+        @DisplayName("비대면 카드는 진행 방식과 회의 서비스를 담고 링크는 담지 않는다")
+        void onlineSummary() {
+            long id = onlineStudy("화상 모각코", inHours(30));
+
+            MvcTestResult result = mvc.get().uri(STUDIES).exchange();
+
+            assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo(String.format("""
+                            {"items": [{"id": %d, "kind": "ONLINE", "districtCode": null, "meetingService": "DISCORD"}]}
+                            """, id));
+            assertThat(result).bodyJson().doesNotHavePath("$.items[0].meetingUrl");
         }
 
         @Test
@@ -305,6 +319,31 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
+        @DisplayName("비대면은 권역·장소가 없고, 회의 서비스는 누구나 보지만 링크는 참여자와 주최자만 받는다")
+        void onlineMeetingLinkOnlyForMembers() {
+            long id = onlineStudy("화상 모각코", inHours(30));
+            join(id, memberId);
+            String uri = STUDIES + "/" + id;
+
+            assertThat(mvc.get().uri(uri).exchange()).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                            {"kind": "ONLINE", "districtCode": null, "place": null,
+                             "meetingService": "DISCORD", "meetingUrl": null}
+                            """);
+            assertThat(mvc.get().uri(uri).cookie(outsiderCookie))
+                    .bodyJson()
+                    .extractingPath("$.meetingUrl")
+                    .isNull();
+            assertThat(mvc.get().uri(uri).cookie(memberCookie))
+                    .bodyJson()
+                    .extractingPath("$.meetingUrl")
+                    .isEqualTo(MEETING_URL);
+            assertThat(mvc.get().uri(uri).cookie(hostCookie))
+                    .bodyJson()
+                    .extractingPath("$.meetingUrl")
+                    .isEqualTo(MEETING_URL);
+        }
+
+        @Test
         @DisplayName("주최자는 HOST 와 대기 인원을, 참여자는 MEMBER 를, 다른 회원은 NONE 을 받는다")
         void myStateByViewer() {
             long id = study("모각코", "SEOUL", inHours(30), 4, List.of());
@@ -459,6 +498,28 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
         join(id, hostId);
         targetJobs.forEach(
                 job -> jdbc.update("INSERT INTO study_target_job (study_id, job_code) VALUES (?, ?)", id, job));
+        return id;
+    }
+
+    private static final String MEETING_URL = "https://discord.gg/every-study";
+
+    private long onlineStudy(String title, Instant startAt) {
+        LocalDateTime created = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
+        jdbc.update(
+                """
+                INSERT INTO study (host_id, kind, title, description, topic_code, meeting_url, meeting_service,
+                    start_at, duration_min, session_date, capacity, status, created_at, updated_at)
+                VALUES (?, 'ONLINE', ?, '', 'DEVELOPMENT', ?, 'DISCORD', ?, 60, ?, 4, 'ACTIVE', ?, ?)
+                """,
+                hostId,
+                title,
+                MEETING_URL,
+                LocalDateTime.ofInstant(startAt, ZoneOffset.UTC),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                created,
+                created);
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
+        join(id, hostId);
         return id;
     }
 

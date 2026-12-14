@@ -30,6 +30,7 @@ public class StudySessions {
      *
      * @param active          진행 중({@code ACTIVE})인가. 종료·파투면 {@code false}
      * @param hostId          지금의 주최자
+     * @param online          비대면인가. 비대면이면 장소 좌표({@code latitude}, {@code longitude})가 {@code null} 이다
      * @param activeMember    물어본 사람이 {@code ACTIVE} 참여자인가 (주최자도 참여자다)
      * @param checkinOpensAt  체크인 시작 시각 (PRD 4.6, 시작 10분 전)
      * @param checkinClosesAt 체크인 마감 시각 (PRD 4.6, 시작 30분 뒤)
@@ -39,8 +40,9 @@ public class StudySessions {
             boolean active,
             long hostId,
             Instant startAt,
-            double latitude,
-            double longitude,
+            boolean online,
+            Double latitude,
+            Double longitude,
             boolean activeMember,
             Instant checkinOpensAt,
             Instant checkinClosesAt) {}
@@ -146,8 +148,9 @@ public class StudySessions {
                 study.getStatus() == StudyStatus.ACTIVE,
                 study.getHostId(),
                 study.getStartAt(),
-                place.latitude().doubleValue(),
-                place.longitude().doubleValue(),
+                place == null,
+                place == null ? null : place.latitude().doubleValue(),
+                place == null ? null : place.longitude().doubleValue(),
                 activeMember,
                 StudyTimeline.checkinOpensAt(study.getStartAt(), properties),
                 StudyTimeline.checkinClosesAt(study.getStartAt(), properties));

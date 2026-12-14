@@ -29,6 +29,7 @@ public class MyStudyRepository {
             long id,
             String title,
             String topicCode,
+            String kind,
             String districtCode,
             Instant startAt,
             int durationMin,
@@ -49,7 +50,7 @@ public class MyStudyRepository {
      */
     public List<Row> find(Condition condition) {
         StringBuilder sql = new StringBuilder("""
-                SELECT s.id, s.title, s.topic_code, s.district_code, s.start_at, s.duration_min, s.capacity, s.status,
+                SELECT s.id, s.title, s.topic_code, s.kind, s.district_code, s.start_at, s.duration_min, s.capacity, s.status,
                        CASE WHEN s.host_id = :userId THEN 'HOST' ELSE 'MEMBER' END AS my_role,
                        (SELECT COUNT(*) FROM study_member a WHERE a.study_id = s.id AND a.status = 'ACTIVE')
                            AS member_count
@@ -88,6 +89,7 @@ public class MyStudyRepository {
                 rs.getLong("id"),
                 rs.getString("title"),
                 rs.getString("topic_code"),
+                rs.getString("kind"),
                 rs.getString("district_code"),
                 rs.getObject("start_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                 rs.getInt("duration_min"),

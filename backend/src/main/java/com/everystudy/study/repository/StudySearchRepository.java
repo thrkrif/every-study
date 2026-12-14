@@ -32,7 +32,7 @@ public class StudySearchRepository {
     /** 조건에 맞는 스터디를 {@code size + 1} 개까지 읽는다 (다음 페이지가 있는지 알기 위해). */
     public List<StudySummaryRow> search(StudySearchCondition condition) {
         StringBuilder sql = new StringBuilder("""
-                SELECT s.id, s.host_id, s.title, s.topic_code, s.district_code, s.start_at, s.duration_min,
+                SELECT s.id, s.host_id, s.title, s.topic_code, s.kind, s.district_code, s.meeting_service, s.start_at, s.duration_min,
                        s.capacity, s.min_attendance_rate,
                 """).append(ACTIVE_MEMBERS).append("""
                  AS member_count
@@ -113,7 +113,9 @@ public class StudySearchRepository {
                         r.hostId(),
                         r.title(),
                         r.topicCode(),
+                        r.kind(),
                         r.districtCode(),
+                        r.meetingService(),
                         r.startAt(),
                         r.durationMin(),
                         r.capacity(),
@@ -131,7 +133,9 @@ public class StudySearchRepository {
                 rs.getLong("host_id"),
                 rs.getString("title"),
                 rs.getString("topic_code"),
+                rs.getString("kind"),
                 rs.getString("district_code"),
+                rs.getString("meeting_service"),
                 rs.getObject("start_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                 rs.getInt("duration_min"),
                 rs.getInt("capacity"),

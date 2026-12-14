@@ -63,6 +63,57 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
     class Patch {
 
         @Test
+        @DisplayName("비대면 회의 링크는 참여자가 있어도 고칠 수 있고, 다른 서비스 링크로 바꾸면 서비스도 바뀐다")
+        void meetingUrlIsAlwaysEditable() {
+            long id = onlineStudy(inHours(48));
+            addMember(id, memberId);
+
+            MvcTestResult result = patch(id, host, "{\"meetingUrl\": \"https://meet.google.com/abc-defg-hij\"}");
+
+            assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                            {"kind": "ONLINE", "meetingService": "GOOGLE_MEET",
+                             "meetingUrl": "https://meet.google.com/abc-defg-hij"}
+                            """);
+            assertThat(jdbc.queryForObject("SELECT meeting_service FROM study WHERE id = ?", String.class, id))
+                    .isEqualTo("GOOGLE_MEET");
+        }
+
+        @Test
+        @DisplayName("대면에 회의 링크, 비대면에 장소, 받지 않는 링크를 보내면 400 이고 함께 보낸 제목도 바뀌지 않는다")
+        void rejectsMismatchedVenue() {
+            long offline = study(inHours(48), 4);
+            long online = onlineStudy(inHours(48));
+
+            MvcTestResult linkOnOffline =
+                    patch(offline, host, "{\"title\": \"새제목\", \"meetingUrl\": \"https://discord.gg/x\"}");
+            MvcTestResult placeOnOnline = patch(online, host, """
+                    {"place": {"name": "카페", "address": "서울 강남구 1", "latitude": 37.5, "longitude": 127.0}}
+                    """);
+            MvcTestResult badLink = patch(online, host, "{\"meetingUrl\": \"https://example.com/room\"}");
+
+            assertThat(linkOnOffline)
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("meetingUrl");
+            assertThat(placeOnOnline)
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("place");
+            assertThat(badLink)
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("meetingUrl");
+            assertThat(jdbc.queryForObject("SELECT title FROM study WHERE id = ?", String.class, offline))
+                    .isEqualTo("모각코");
+        }
+
+        @Test
         @DisplayName("참여자가 있어도 제목·소개는 고칠 수 있고, 고친 상세를 돌려준다. 일정 입력란은 잠겨 있다")
         void textIsAlwaysEditable() {
             long id = study(inHours(48), 4);
@@ -404,6 +455,19 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
                 capacity,
                 utc(now),
                 utc(now));
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
+        addMember(id, hostId);
+        return id;
+    }
+
+    private long onlineStudy(Instant startAt) {
+        jdbc.update(
+                """
+                INSERT INTO study (host_id, kind, title, description, topic_code, meeting_url, meeting_service,
+                    start_at, duration_min, session_date, capacity, status, created_at, updated_at)
+                VALUES (?, 'ONLINE', '화상 모각코', '', 'DEVELOPMENT', 'https://discord.gg/x', 'DISCORD',
+                    ?, 60, ?, 4, 'ACTIVE', ?, ?)
+                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), utc(now), utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;

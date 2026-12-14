@@ -12,7 +12,13 @@ import java.util.List;
  * @param profile 회원 프로필 입력에 쓰는 값
  */
 public record MetaOptions(
-        List<Option> topics, List<Option> jobs, List<Region> regions, Profile profile, Study study, Checkin checkin) {
+        List<Option> topics,
+        List<Option> jobs,
+        List<Region> regions,
+        Profile profile,
+        Study study,
+        Checkin checkin,
+        Online online) {
 
     /** 코드 하나. 아래 단계가 없으면 {@code children} 은 빈 목록이다. */
     public record Option(String code, String name, List<Option> children) {}
@@ -43,4 +49,9 @@ public record MetaOptions(
             List<Integer> minAttendanceRates) {}
 
     public record Checkin(int radiusMeters) {}
+
+    /** @param meetingServices 비대면 회의 링크로 받는 서비스. 화면은 코드를 이 이름으로 보여 준다 (PRD 4.2) */
+    public record Online(List<MeetingService> meetingServices) {}
+
+    public record MeetingService(String code, String name, List<String> hosts) {}
 }

@@ -5,6 +5,7 @@ import com.everystudy.common.error.FieldViolation;
 import com.everystudy.common.error.InvalidInputException;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.event.StudyCreated;
 import com.everystudy.study.repository.StudyMemberRepository;
@@ -27,6 +28,7 @@ public class StudyCreationService {
     private final UserAccountService users;
     private final SanctionService sanctions;
     private final StudyProperties properties;
+    private final OnlineMeetingProperties online;
     private final TimeProvider time;
     private final ApplicationEventPublisher events;
 
@@ -36,6 +38,7 @@ public class StudyCreationService {
             UserAccountService users,
             SanctionService sanctions,
             StudyProperties properties,
+            OnlineMeetingProperties online,
             TimeProvider time,
             ApplicationEventPublisher events) {
         this.studies = studies;
@@ -43,6 +46,7 @@ public class StudyCreationService {
         this.users = users;
         this.sanctions = sanctions;
         this.properties = properties;
+        this.online = online;
         this.time = time;
         this.events = events;
     }
@@ -63,7 +67,7 @@ public class StudyCreationService {
         sanctions.hostRestrictedUntil(hostId, now).ifPresent(until -> {
             throw new BusinessException(StudyErrorCode.USER_RESTRICTED, null, Map.of("until", until));
         });
-        List<FieldViolation> violations = StudyCreationRules.check(command, now, properties);
+        List<FieldViolation> violations = StudyCreationRules.check(command, now, properties, online);
         if (!violations.isEmpty()) {
             throw new InvalidInputException(violations);
         }
@@ -73,9 +77,8 @@ public class StudyCreationService {
                 command.title(),
                 command.description(),
                 command.topicCode(),
-                StudyCreationRules.regionOf(command.place()).orElseThrow(),
+                venueOf(command),
                 command.targetJobCodes(),
-                command.place(),
                 command.startAt(),
                 command.durationMin(),
                 StudyCreationRules.sessionDate(command.startAt()),
@@ -85,5 +88,14 @@ public class StudyCreationService {
         members.save(StudyMember.join(study.getId(), hostId, now));
         events.publishEvent(new StudyCreated(study.getId(), hostId));
         return study.getId();
+    }
+
+    private Study.Venue venueOf(CreateStudyCommand command) {
+        if (command.kind() == StudyKind.OFFLINE) {
+            return Study.Venue.offline(
+                    StudyCreationRules.regionOf(command.place()).orElseThrow(), command.place());
+        }
+        String url = command.meetingUrl();
+        return Study.Venue.online(new Study.Meeting(url, online.serviceOf(url).orElseThrow()));
     }
 }
