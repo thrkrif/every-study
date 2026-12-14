@@ -35,7 +35,7 @@ public class Checkin {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(nullable = false, length = 10)
+    @Column(nullable = false, length = 12)
     private CheckinMethod method;
 
     @Enumerated(EnumType.STRING)

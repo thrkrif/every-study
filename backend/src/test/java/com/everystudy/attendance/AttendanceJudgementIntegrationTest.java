@@ -139,6 +139,24 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("비대면도 같다: 주최자가 코드를 발급(체크인)하지 않았으면 무효, 했으면 미체크인 참여자가 노쇼 후보")
+    void onlineSessionsJudgedTheSameWay() {
+        long absent = onlineStudy();
+        member(absent, hostId, "ACTIVE");
+        member(absent, memberA, "ACTIVE");
+        long present = onlineStudy();
+        member(present, hostId, "ACTIVE");
+        member(present, memberB, "ACTIVE");
+        checkin(present, hostId);
+
+        assertThat(judgement.judgeDueSessions()).isEqualTo(2);
+
+        assertThat(events(absent, "VOIDED")).containsExactly(memberA);
+        assertThat(voidedAt(absent)).isNotNull();
+        assertThat(events(present, "NO_SHOW_CANDIDATE")).containsExactly(memberB);
+    }
+
+    @Test
     @DisplayName("주최자 혼자인 세션이 무효가 되면 감점하지 않는다 (영향받는 참여자가 있을 때만)")
     void hostAloneNotPenalized() {
         long id = study("ACTIVE");
@@ -256,6 +274,16 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, '2026-11-23', 4,
                     NULL, ?, '2026-11-20 00:00:00', '2026-11-20 00:00:00')
                 """, hostId, startAtUtc, status);
+        return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
+    }
+
+    private long onlineStudy() {
+        jdbc.update("""
+                INSERT INTO study (host_id, kind, title, description, topic_code, meeting_url, meeting_service,
+                    start_at, duration_min, session_date, capacity, status, created_at, updated_at)
+                VALUES (?, 'ONLINE', '화상 모각코', '', 'DEVELOPMENT', 'https://discord.gg/x', 'DISCORD',
+                    '2026-11-23 03:00:00', 120, '2026-11-23', 4, 'ACTIVE', '2026-11-20 00:00:00', '2026-11-20 00:00:00')
+                """, hostId);
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
 
