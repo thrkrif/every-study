@@ -509,19 +509,69 @@ describe("StudyDetailView", () => {
       expect(calls("DELETE", "/studies/1/members/me")).toHaveLength(0);
     });
 
-    it("주최자에게만 들어온 이의 보기 링크가 있다", async () => {
+    it("들어온 이의 보기 링크는 주최자에게도 없다 (주최자 의견 절차 없음, T-100)", async () => {
       mockMember({ ...DETAIL, myState: "HOST" });
-      const host = renderDetail("1");
-      expect(
-        await screen.findByRole("link", { name: "들어온 이의 보기" }),
-      ).toHaveAttribute("href", "/studies/1/appeals");
-      host.unmount();
-
-      mockMember({ ...DETAIL, myState: "MEMBER" });
       renderDetail("1");
       await screen.findByRole("heading", { name: "참여자 2명" });
       expect(
         screen.queryByRole("link", { name: "들어온 이의 보기" }),
+      ).not.toBeInTheDocument();
+    });
+
+    // 시작한 스터디: 나(9)는 참여자, 주최자(7)와 탈퇴한 사용자(8)가 함께 있다
+    const STARTED = {
+      ...DETAIL,
+      recruiting: false,
+      startAt: "2026-11-18T00:30:00Z",
+      checkinOpensAt: "2026-11-18T00:20:00Z",
+      checkinClosesAt: "2026-11-18T00:50:00Z",
+      members: [
+        ...DETAIL.members,
+        { userId: 9, nickname: "나", trust: newcomer },
+      ],
+      memberCount: 3,
+    };
+
+    it("함께 참여한 사람은 시작 뒤 다른 참여자를 신고하고, 스터디 신고는 보이지 않는다", async () => {
+      mockMember({ ...STARTED, myState: "MEMBER" });
+      renderDetail("1");
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "주최자 신고" }),
+      );
+
+      expect(
+        screen.getByRole("form", { name: "주최자 님 신고" }),
+      ).toBeInTheDocument();
+      // 나 자신과 탈퇴한 사용자는 신고 버튼이 없다
+      expect(
+        screen.queryByRole("button", { name: "나 신고" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /신고$/ })).toHaveLength(1);
+      expect(
+        screen.queryByRole("button", { name: "이 스터디 신고" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("시작 전에는 참여자도 다른 참여자를 신고할 수 없다", async () => {
+      mockMember({ ...DETAIL, myState: "MEMBER" });
+      renderDetail("1");
+
+      await screen.findByRole("heading", { name: "참여자 2명" });
+      expect(
+        screen.queryByRole("button", { name: "주최자 신고" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("참여하지 않은 회원에게는 스터디 신고만 보인다", async () => {
+      mockMember({ ...STARTED, myState: "NONE" });
+      renderDetail("1");
+
+      expect(
+        await screen.findByRole("button", { name: "이 스터디 신고" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "주최자 신고" }),
       ).not.toBeInTheDocument();
     });
 
