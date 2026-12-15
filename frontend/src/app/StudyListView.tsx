@@ -29,6 +29,8 @@ import { dateOptions } from "./studies/new/rules";
 import styles from "./StudyListView.module.css";
 
 const ALL = "";
+/** 지역 필터의 "내 지역" 선택지. 고르면 내 지역만 보기를 켠다 (T-094) */
+const MY_REGION = "MY_REGION";
 const MY_JOB = "myJob";
 const HIDE_CLOSED = "hideClosed";
 
@@ -178,24 +180,33 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
         >
           {meta.data && (
             <>
-              {!myRegionOnly && (
-                <ChoiceChips
-                  legend="지역"
-                  choices={[
-                    { value: ALL, label: "전체" },
-                    // 경기 권역은 이름만으로 어느 시인지 알기 어려워 시·군을 붙인다 (T-092)
-                    ...districtsOf(meta.data.regions).map((district) => ({
-                      value: district.code,
-                      label:
-                        district.cities.length > 0
-                          ? `${district.label} · ${district.cities.join("·")}`
-                          : district.label,
-                    })),
-                  ]}
-                  value={region}
-                  onChange={setRegion}
-                />
-              )}
+              {/* 지역 칸은 늘 둔다. "내 지역"을 고르면 내 지역만 보기를 켜고, 다른 지역을 고르면 끈다 (T-094) */}
+              <ChoiceChips
+                legend="지역"
+                choices={[
+                  ...(myRegions.length > 0
+                    ? [{ value: MY_REGION, label: "내 지역" }]
+                    : []),
+                  { value: ALL, label: "전체" },
+                  // 경기 권역은 이름만으로 어느 시인지 알기 어려워 시·군을 붙인다 (T-092)
+                  ...districtsOf(meta.data.regions).map((district) => ({
+                    value: district.code,
+                    label:
+                      district.cities.length > 0
+                        ? `${district.label} · ${district.cities.join("·")}`
+                        : district.label,
+                  })),
+                ]}
+                value={myRegionOnly ? MY_REGION : region}
+                onChange={(value) => {
+                  if (value === MY_REGION) {
+                    setMyRegionOnly(true);
+                    return;
+                  }
+                  setRegion(value);
+                  if (myRegionOnly) setMyRegionOnly(false);
+                }}
+              />
               <ChoiceChips
                 legend="진행 방식"
                 choices={[
