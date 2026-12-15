@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { BottomBar } from "@/components/BottomBar";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
 import { fetchPublicProfile } from "@/lib/api/profile";
@@ -150,7 +149,9 @@ export function StudyActions({ study, now, names }: Props) {
             {line}
           </p>
         ))}
-        <BottomBar>
+        {/* 휴대폰에서는 이 창이 이미 화면 아래 고정 패널 안에 있다. 버튼 줄을 따로 고정하면(BottomBar)
+            설명 문구를 덮어서, 문구 아래에 그대로 쌓는다 (T-096) */}
+        <div className={styles.confirmActions}>
           <Button
             variant="secondary"
             onClick={() => setPreview(null)}
@@ -166,7 +167,7 @@ export function StudyActions({ study, now, names }: Props) {
           >
             {confirm.confirm}
           </Button>
-        </BottomBar>
+        </div>
       </div>
     );
   }

@@ -227,13 +227,13 @@ describe("shouldRefetchAfter", () => {
 });
 
 describe("leaveConfirmText", () => {
-  it("참여자: 사전 취소는 영향 없음, 직전 취소는 기록 안내", () => {
-    expect(
-      leaveConfirmText({
-        cancelType: "EARLY",
-        penaltyApplies: false,
-      }).lines.join(" "),
-    ).toContain("영향이 없어요");
+  it("참여자: 사전 취소도 3시간 안 취소의 불이익을 먼저 알리고 지금은 영향 없다고 덧붙인다. 직전 취소는 기록 안내", () => {
+    const early = leaveConfirmText({
+      cancelType: "EARLY",
+      penaltyApplies: false,
+    }).lines;
+    expect(early[0]).toContain("출석률이 깎일 수 있어요");
+    expect(early.join(" ")).toContain("영향이 없어요");
     expect(
       leaveConfirmText({ cancelType: "LATE", penaltyApplies: true }).lines.join(
         " ",
