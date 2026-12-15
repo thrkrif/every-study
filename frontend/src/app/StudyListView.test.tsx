@@ -252,12 +252,12 @@ describe("StudyListView", () => {
       });
     });
 
-    it("회원은 내 지역만이 기본으로 켜져 내 권역들로 부르고, 지역 필터는 숨긴다", async () => {
+    it("회원은 내 지역이 기본으로 켜져 내 권역들로 부르고, 지역 필터는 숨긴다", async () => {
       renderList();
 
       expect(
-        await screen.findByRole("checkbox", { name: "내 지역만" }),
-      ).toBeChecked();
+        await screen.findByRole("button", { name: /내 지역/ }),
+      ).toHaveAttribute("data-active", "true");
       await waitFor(() =>
         expect(listQueries.at(-1)?.get("regionCodes")).toBe(
           "GYEONGGI_SOUTH,SEOUL",
@@ -268,23 +268,67 @@ describe("StudyListView", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("내 지역만을 끄면 지역 없이 부르고 지역 필터가 나오며, 다음에도 꺼진 채로 연다", async () => {
+    it("내 지역 시트에서 내 지역만 보기를 끄고 적용하면 지역 없이 부르고, 다음에도 꺼진 채로 연다", async () => {
       const user = userEvent.setup();
       const { unmount } = renderList();
 
+      await user.click(await screen.findByRole("button", { name: /내 지역/ }));
+      const sheet = screen.getByRole("dialog", { name: "지역 선택" });
       await user.click(
-        await screen.findByRole("checkbox", { name: "내 지역만" }),
+        within(sheet).getByRole("checkbox", { name: "내 지역만 보기" }),
       );
+      await user.click(within(sheet).getByRole("button", { name: "적용" }));
+
       await waitFor(() =>
         expect(listQueries.at(-1)?.has("regionCodes")).toBe(false),
       );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(screen.getByRole("group", { name: "지역" })).toBeInTheDocument();
       unmount();
 
       renderList();
       expect(
-        await screen.findByRole("checkbox", { name: "내 지역만" }),
-      ).not.toBeChecked();
+        await screen.findByRole("button", { name: /내 지역/ }),
+      ).toHaveAttribute("data-active", "false");
+    });
+
+    it("내 지역 시트에서 지역을 빼고 적용하면 내 정보에 저장한다. 마지막 하나는 뺄 수 없다", async () => {
+      const user = userEvent.setup();
+      let saved: { regionCodes?: string[] } = {};
+      const base = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        const path = new URL(String(url)).pathname.replace("/api/v1", "");
+        if (path === "/me/profile" && init?.method === "PUT") {
+          saved = JSON.parse(String(init.body));
+          return json(200, { ...MEMBER, regionCodes: saved.regionCodes });
+        }
+        return base(url, init);
+      });
+      renderList();
+
+      await user.click(await screen.findByRole("button", { name: /내 지역/ }));
+      const sheet = screen.getByRole("dialog", { name: "지역 선택" });
+      expect(
+        within(sheet).getByText("수원·용인·화성·오산·평택·안성"),
+      ).toBeInTheDocument();
+      await user.click(
+        within(sheet).getByRole("button", { name: "서울 빼기" }),
+      );
+      expect(
+        within(sheet).getByRole("button", { name: "경기 남부 빼기" }),
+      ).toBeDisabled();
+      await user.click(within(sheet).getByRole("button", { name: "적용" }));
+
+      await waitFor(() =>
+        expect(saved).toEqual({
+          nickname: "준비생",
+          jobCode: "IT",
+          regionCodes: ["GYEONGGI_SOUTH"],
+        }),
+      );
+      await waitFor(() =>
+        expect(listQueries.at(-1)?.get("regionCodes")).toBe("GYEONGGI_SOUTH"),
+      );
     });
 
     it("진행 방식을 비대면으로 고르면 kind=ONLINE 으로 부른다", async () => {
