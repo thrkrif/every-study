@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.83"
+version: "0.84"
 based_on:
   - docs/PRD.md@0.31
   - docs/ARCHITECTURE.md@0.26
-  - docs/DATA-MODEL.md@0.43
-  - docs/API.md@0.51
+  - docs/DATA-MODEL.md@0.44
+  - docs/API.md@0.52
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -339,13 +339,8 @@ based_on:
 - [x] T-098 [BE] 이의에서 주최자 의견 걷어내기
   - FR: FR-0902
 
-- [ ] T-099 [BE] 사용자 신고는 함께 참여한 사람만
-  - 선행: 결정 D-27
-  - 참조: PRD 4.11 v0.31, API 7장(`POST /reports`), DATA-MODEL(신고 접수 규칙), T-053(바꾸는 작업)
-  - 완료: `targetType: USER` 신고는 신고자와 대상이 같은 스터디에 참여·주최했고 그 스터디가 시작된 경우에만 받는다(아니면 `403 FORBIDDEN`) · 테스트: 함께 참여·시작 뒤 `201`, 함께 참여했지만 시작 전 `403`, 함께 참여하지 않음 `403`, 나간 뒤에도 시작 뒤 함께 있었으면 받는지 결정해 고정
+- [x] T-099 [BE] 사용자 신고는 함께 참여한 사람만
   - FR: FR-1101
-  - 문서: API 7장, DATA-MODEL 신고 접수 규칙
-  - 병합 보류: 권한 정책 변경 (AGENTS.md 4장)
 
 - [x] T-100 [FE] 이의·신고 화면 정리 (주최자 의견 제거, 함께 참여한 사람 신고)
   - FR: FR-0902, FR-1101

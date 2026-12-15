@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.51"
+version: "0.52"
 based_on:
   - docs/PRD.md@0.31
   - docs/ARCHITECTURE.md@0.26
-  - docs/DATA-MODEL.md@0.43
+  - docs/DATA-MODEL.md@0.44
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -403,7 +403,7 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
-| `POST /api/v1/reports` | 회원 | FR-1101 | `{ "targetType": "STUDY\|USER\|MESSAGE", "targetId", "reason", "detail" }`. `reason`은 `SPAM_AD`·`ABUSE`·`INAPPROPRIATE_RECRUIT`·`HARASSMENT`·`FRAUD`·`OTHER`(그 밖은 `400`, `OTHER`는 `detail` 필수, `detail` 500자 이하). `201`과 `{ "id" }`. 없는 대상·시스템/지워진 메시지 `404`, 내 메시지·자기 자신 `400`, 그 방 참여자가 아닌 메시지 신고 `403`, 같은 대상에 열린 신고가 있으면 `409 ALREADY_REPORTED` |
+| `POST /api/v1/reports` | 회원 | FR-1101 | `{ "targetType": "STUDY\|USER\|MESSAGE", "targetId", "reason", "detail" }`. `reason`은 `SPAM_AD`·`ABUSE`·`INAPPROPRIATE_RECRUIT`·`HARASSMENT`·`FRAUD`·`OTHER`(그 밖은 `400`, `OTHER`는 `detail` 필수, `detail` 500자 이하). `201`과 `{ "id" }`. 없는 대상·시스템/지워진 메시지 `404`, 내 메시지·자기 자신 `400`, 그 방 참여자가 아닌 메시지 신고 `403`, **사용자 신고는 이미 시작한 스터디에 함께 참여(참여·주최)했던 사람만**이고 아니면 `403`(시작 전에 나간 사람은 함께 있지 않았던 것으로 본다, PRD 4.11 v0.31), 같은 대상에 열린 신고가 있으면 `409 ALREADY_REPORTED` |
 | `PUT /api/v1/blocks/{userId}` · `DELETE` | 회원 | FR-1205 | 사용자 차단·해제 |
 | `GET /api/v1/admin/reports?status=open&cursor=&size=20` | 운영자 | FR-1102 | 신고 큐, 최근 신고부터. `status`는 `open`(기본)·`dismissed`·`resolved`·`all`(그 밖은 `400`). 항목 `{ id, reporterId, reporterNickname, targetType, targetId, targetSummary(스터디 제목·닉네임·메시지 앞 100자, 대상이 없으면 null), reason, detail, status, handledBy, handleNote, createdAt, handledAt }`, 응답 `{ items, nextCursor }` |
 | `POST /api/v1/admin/reports/{id}/dismiss` · `/resolve` | 운영자 | FR-1102 | 반려 또는 처리 완료 `{ "note": "..." }`(`note` 필수 300자 이하). `200`과 처리된 신고, 없으면 `404`, 이미 처리됐으면 `409 REPORT_ALREADY_HANDLED`. 감사 로그 `REPORT_DISMISS`·`REPORT_RESOLVE`. 처리 완료는 표시일 뿐 실제 조치는 아래 API로 따로 한다 |
