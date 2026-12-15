@@ -1,0 +1,147 @@
+/* 화면 아래에서 올라오는 시트 (T-092). 태블릿·PC 는 가운데 카드로 둔다 */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(15 23 42 / 0.4);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--form-max-width);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: var(--space-5) var(--page-gutter)
+    calc(var(--space-5) + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: var(--color-surface);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: 700;
+}
+
+.close {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 0;
+  background: none;
+  color: var(--color-ink-sub);
+  font-size: var(--text-heading-size);
+  cursor: pointer;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  font-weight: 600;
+}
+
+.add {
+  min-height: var(--touch-min);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-neutral-bg);
+  color: var(--color-ink);
+  font-size: var(--text-body-size);
+  cursor: pointer;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.pick {
+  display: flex;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.cities {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  color: var(--color-ink-sub);
+}
+
+.remove {
+  flex: none;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink-sub);
+  cursor: pointer;
+}
+
+.remove:disabled {
+  color: var(--color-disabled);
+  cursor: default;
+}
+
+.help {
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  color: var(--color-ink-sub);
+}
+
+.error {
+  font-size: var(--text-label-size);
+  color: var(--color-bad);
+}
+
+@media (min-width: 768px) {
+  .backdrop {
+    align-items: center;
+  }
+
+  .sheet {
+    border-radius: 16px;
+  }
+}
