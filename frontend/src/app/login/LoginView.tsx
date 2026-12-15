@@ -31,11 +31,7 @@ export function LoginView({ error }: { error?: string }) {
       <div className={styles.card}>
         <div className={styles.intro}>
           <h1 className={styles.title}>혼자 하던 공부, 이제 같이 해요</h1>
-          <p className={styles.lead}>
-            비슷한 일 하는 사람들끼리 모여서
-            <br />
-            공부하고 소통해요.
-          </p>
+          <p className={styles.lead}>함께 공부하며, 성장해요.</p>
         </div>
 
         {errorMessage && (
