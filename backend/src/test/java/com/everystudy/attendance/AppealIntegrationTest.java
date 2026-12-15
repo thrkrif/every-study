@@ -179,60 +179,25 @@ class AppealIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("주최자만 1차 의견을 남기고, 다시 보내면 덮어쓰며, 비주최자는 403, 결정된 이의는 409 APPEAL_CLOSED")
-    void hostOpinion() {
+    @DisplayName("주최자 1차 의견과 주최자용 이의 목록 경로는 없다 (PRD 4.9 v0.31, T-098)")
+    void hostOpinionRoutesRemoved() {
         long eventId = event(studyId, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(1)));
         file(eventId, member, "{\"reason\":\"x\"}");
         long appealId = jdbc.queryForObject("SELECT id FROM appeal", Long.class);
 
-        assertCode(opinion(appealId, member, "{\"opinion\":\"본인\"}"), 403, "FORBIDDEN");
-        assertCode(opinion(appealId, other, "{\"opinion\":\"타인\"}"), 403, "FORBIDDEN");
-        assertCode(opinion(999_999L, host, "{\"opinion\":\"x\"}"), 404, "NOT_FOUND");
-        assertCode(opinion(appealId, host, "{\"opinion\":\"\"}"), 400, "VALIDATION_FAILED");
-
-        assertThat(opinion(appealId, host, "{\"opinion\":\"처음 의견\"}")).hasStatusOk();
-        assertThat(opinion(appealId, host, "{\"opinion\":\"고친 의견\"}"))
-                .hasStatusOk()
-                .bodyJson()
-                .extractingPath("$.hostOpinion")
-                .isEqualTo("고친 의견");
-
-        jdbc.update("UPDATE appeal SET status = 'REJECTED' WHERE id = ?", appealId);
-        assertCode(opinion(appealId, host, "{\"opinion\":\"늦은 의견\"}"), 409, "APPEAL_CLOSED");
-    }
-
-    @Test
-    @DisplayName("주최자는 자기 스터디의 이의를 닉네임·사유와 함께 최근 것부터 보고, 다른 사람은 403, 없는 스터디는 404")
-    void studyAppeals() {
-        long second = study();
-        file(
-                event(studyId, memberId, "NO_SHOW_CANDIDATE", now.minus(Duration.ofHours(2))),
-                member,
-                "{\"reason\":\"첫째\"}");
-        file(event(studyId, otherId, "LATE", now.minus(Duration.ofHours(1))), member, "{\"reason\":\"무시됨\"}");
-        file(event(second, memberId, "LATE", now.minus(Duration.ofHours(1))), member, "{\"reason\":\"다른 스터디\"}");
-
+        assertThat(send("/api/v1/appeals/" + appealId + "/host-opinion", host, "{\"opinion\":\"x\"}", false))
+                .hasStatus(404);
         assertThat(mvc.get()
                         .uri("/api/v1/studies/" + studyId + "/appeals")
                         .cookie(host)
                         .exchange())
+                .hasStatus(404);
+        assertThat(mvc.get().uri("/api/v1/me/appeals").cookie(member).exchange())
                 .hasStatusOk()
                 .bodyJson()
-                .satisfies(json -> {
-                    assertThat(json).extractingPath("$.length()").isEqualTo(1);
-                    assertThat(json).extractingPath("$[0].reason").isEqualTo("첫째");
-                    assertThat(json).extractingPath("$[0].applicantNickname").isEqualTo("참여자");
-                    assertThat(json).extractingPath("$[0].verdictType").isEqualTo("NO_SHOW_CANDIDATE");
-                    assertThat(json).extractingPath("$[0].status").isEqualTo("OPEN");
-                });
-        assertCode(
-                mvc.get()
-                        .uri("/api/v1/studies/" + studyId + "/appeals")
-                        .cookie(member)
-                        .exchange(),
-                403,
-                "FORBIDDEN");
-        assertCode(mvc.get().uri("/api/v1/studies/999999/appeals").cookie(host).exchange(), 404, "NOT_FOUND");
+                .extractingPath("$.items[0]")
+                .asMap()
+                .doesNotContainKey("hostOpinion");
     }
 
     @Test
@@ -336,10 +301,6 @@ class AppealIntegrationTest extends IntegrationTestSupport {
 
     private MvcTestResult file(long eventId, Cookie user, String json) {
         return send("/api/v1/attendance-events/" + eventId + "/appeals", user, json, true);
-    }
-
-    private MvcTestResult opinion(long appealId, Cookie user, String json) {
-        return send("/api/v1/appeals/" + appealId + "/host-opinion", user, json, false);
     }
 
     private MvcTestResult send(String uri, Cookie user, String json, boolean post) {
