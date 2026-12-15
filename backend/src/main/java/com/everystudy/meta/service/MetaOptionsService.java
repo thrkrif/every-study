@@ -6,7 +6,6 @@ import com.everystudy.common.code.RegionCode;
 import com.everystudy.common.code.TopicCode;
 import com.everystudy.study.service.OnlineMeetingProperties;
 import com.everystudy.study.service.StudyProperties;
-import com.everystudy.user.service.ProfileProperties;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -23,17 +22,11 @@ public class MetaOptionsService {
 
     private final StudyProperties study;
     private final AttendanceProperties attendance;
-    private final ProfileProperties profile;
     private final OnlineMeetingProperties online;
 
-    public MetaOptionsService(
-            StudyProperties study,
-            AttendanceProperties attendance,
-            ProfileProperties profile,
-            OnlineMeetingProperties online) {
+    public MetaOptionsService(StudyProperties study, AttendanceProperties attendance, OnlineMeetingProperties online) {
         this.study = study;
         this.attendance = attendance;
-        this.profile = profile;
         this.online = online;
     }
 
@@ -44,7 +37,6 @@ public class MetaOptionsService {
                         .toList(),
                 JobCode.categories().stream().map(MetaOptionsService::job).toList(),
                 regions(),
-                new MetaOptions.Profile(profile.maxRegions()),
                 new MetaOptions.Study(
                         study.capacityMin(),
                         study.capacityMax(),

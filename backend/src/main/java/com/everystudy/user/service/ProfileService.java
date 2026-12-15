@@ -20,11 +20,9 @@ public class ProfileService {
     private static final String NICKNAME_UNIQUE_KEY = "uk_user_nickname";
 
     private final UserRepository users;
-    private final ProfileProperties properties;
 
-    public ProfileService(UserRepository users, ProfileProperties properties) {
+    public ProfileService(UserRepository users) {
         this.users = users;
-        this.properties = properties;
     }
 
     /** @throws BusinessException 회원이 없거나 탈퇴했으면 {@code UNAUTHENTICATED} (토큰은 아직 살아 있는 경우) */
@@ -36,7 +34,7 @@ public class ProfileService {
     /**
      * 닉네임·직군·내 지역을 정한다. 값의 형식은 웹 계층이 검사했다고 본다.
      *
-     * @throws InvalidInputException 내 지역이 겹치거나 설정의 최대 개수(PRD 4.1)를 넘으면 {@code regionCodes} 오류
+     * @throws InvalidInputException 내 지역이 겹치면 {@code regionCodes} 오류. 개수 상한은 없다 (PRD 4.1 v0.30)
      * @throws BusinessException     다른 회원이 같은 닉네임(영문 대소문자 무시)을 쓰면 {@code NICKNAME_TAKEN}
      */
     @Transactional
@@ -62,10 +60,6 @@ public class ProfileService {
     private void checkRegions(List<String> regionCodes) {
         if (new HashSet<>(regionCodes).size() != regionCodes.size()) {
             throw new InvalidInputException(List.of(new FieldViolation("regionCodes", "같은 지역을 두 번 고를 수 없습니다")));
-        }
-        if (regionCodes.size() > properties.maxRegions()) {
-            throw new InvalidInputException(
-                    List.of(new FieldViolation("regionCodes", "지역은 " + properties.maxRegions() + "개까지 고를 수 있습니다")));
         }
     }
 

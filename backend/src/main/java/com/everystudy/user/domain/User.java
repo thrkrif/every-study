@@ -37,8 +37,8 @@ public class User {
     @Column(name = "job_code", length = 30)
     private String jobCode;
 
-    /** 내 지역(권역 1~3개)을 화면 순서로 쉼표로 이어 저장한다 (DATA-MODEL 3장). 정해지지 않았으면 {@code null}. */
-    @Column(name = "region_codes", length = 100)
+    /** 내 지역(권역 1개 이상, 상한 없음)을 화면 순서로 쉼표로 이어 저장한다 (DATA-MODEL 3장). 정해지지 않았으면 {@code null}. */
+    @Column(name = "region_codes", length = 255)
     private String regionCodes;
 
     @Enumerated(EnumType.STRING)

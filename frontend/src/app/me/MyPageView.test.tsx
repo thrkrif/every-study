@@ -9,7 +9,6 @@ const BASE_URL = "http://api.test";
 const META = {
   topics: [],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
-  profile: { maxRegions: 3 },
   online: {
     meetingServices: [
       {

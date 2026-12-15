@@ -42,8 +42,7 @@ class MetaOptionsIntegrationTest extends IntegrationTestSupport {
                                      {"code": "INCHEON"}, {"code": "GANGWON"}, {"code": "DAEJEON_SEJONG"},
                                      {"code": "CHUNGNAM"}, {"code": "CHUNGBUK"}, {"code": "DAEGU"}, {"code": "GYEONGBUK"},
                                      {"code": "BUSAN"}, {"code": "ULSAN"}, {"code": "GYEONGNAM"}, {"code": "GWANGJU"},
-                                     {"code": "JEONNAM"}, {"code": "JEONBUK"}, {"code": "JEJU"}],
-                         "profile": {"maxRegions": 3}}
+                                     {"code": "JEONNAM"}, {"code": "JEONBUK"}, {"code": "JEJU"}]}
                         """);
     }
 }

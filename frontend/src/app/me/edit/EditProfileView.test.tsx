@@ -24,7 +24,6 @@ const JOBS = [
 const META = {
   topics: [],
   jobs: JOBS,
-  profile: { maxRegions: 3 },
   online: {
     meetingServices: [
       {

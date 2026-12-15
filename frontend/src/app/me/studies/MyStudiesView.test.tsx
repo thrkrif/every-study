@@ -11,7 +11,6 @@ const NOW = new Date("2026-11-18T01:00:00Z");
 const META = {
   topics: [],
   jobs: [],
-  profile: { maxRegions: 3 },
   online: {
     meetingServices: [
       {

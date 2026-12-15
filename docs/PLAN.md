@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.76"
+version: "0.77"
 based_on:
-  - docs/PRD.md@0.29
-  - docs/ARCHITECTURE.md@0.25
-  - docs/DATA-MODEL.md@0.41
-  - docs/API.md@0.49
+  - docs/PRD.md@0.30
+  - docs/ARCHITECTURE.md@0.26
+  - docs/DATA-MODEL.md@0.42
+  - docs/API.md@0.50
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -350,12 +350,8 @@ based_on:
 - [x] T-094 [FE] 지역 필터를 늘 보여 주기
   - FR: FR-0303
 
-- [ ] T-095 [BE] 내 지역 개수 제한 없애기
-  - 선행: T-092 · 사용자 결정(2026-12-15: 최대 3개가 아니라 원하는 만큼)
-  - 참조: PRD 4.1, DATA-MODEL `user.region_codes`, API 3장·4장(메타 옵션 `profile.maxRegions`)
-  - 완료: 서버의 개수 상한 검사와 설정 `everystudy.user.max-regions`, 메타 옵션 `profile.maxRegions` 제거 · 마이그레이션으로 `user.region_codes`를 권역 전부를 담을 길이로 · 화면(온보딩·지역 선택 시트)의 개수 제한 제거 · 테스트: 권역 전부 저장
+- [x] T-095 [BE] 내 지역 개수 제한 없애기
   - FR: FR-0106
-  - 문서: PRD 4.1, DATA-MODEL 3장, API 3장·4장, ARCHITECTURE 4.9
 
 **M5 시연 시나리오**: 운영 도메인에서 휴대폰으로 로그인해 스터디를 만들고, 다른 휴대폰이 참여해 장소에서 체크인하고 푸시를 받는다. 다른 사용자가 부적절한 스터디를 신고하면 운영자가 관리자 화면에서 강제 종료하고, 참여자에게 파투 알림이 가며 지표는 그대로다. 노쇼 판정에 대한 이의를 주최자 의견과 함께 운영자가 인정하면 지표가 다시 계산되고, 모든 조치가 감사 로그에 남는다. 한 사용자가 탈퇴하면 채팅과 참여자 목록에 "탈퇴한 사용자"로 보이고 그 사용자에게 알림이 더 나가지 않는다.
 
