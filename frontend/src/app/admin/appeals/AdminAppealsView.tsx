@@ -59,8 +59,8 @@ function correctionErrorText(error: unknown): string {
 }
 
 /**
- * 운영자의 이의 큐와 개별 출석 정정 (PRD 4.9·5장 화면 13, API 7장, PLAN T-059). 열린 이의의 사유와 주최자 의견을 보고
- * 사유를 적어 인정·기각한다. 결정하면 큐에서 사라진다. 이의 없이 판정을 바로잡을 때는 아래 "개별 출석 정정"을 쓴다.
+ * 운영자의 이의 큐와 개별 출석 정정 (PRD 4.9·5장 화면 13, API 7장, PLAN T-059·T-100). 열린 이의의 사유와 기록을 보고
+ * 사유를 적어 인정·기각한다. 주최자 의견은 절차에 없고, 필요하면 운영자가 따로 묻는다(PRD 4.9). 결정하면 큐에서 사라진다. 이의 없이 판정을 바로잡을 때는 아래 "개별 출석 정정"을 쓴다.
  */
 export function AdminAppealsView() {
   return (
@@ -159,10 +159,6 @@ function AppealCard({ appeal }: { appeal: AdminAppeal }) {
       </div>
       <p className={styles.label}>이의 사유</p>
       <p className={styles.text}>{appeal.reason}</p>
-      <p className={styles.label}>주최자 의견</p>
-      <p className={styles.text}>
-        {appeal.hostOpinion ?? "남긴 의견이 없어요."}
-      </p>
       <form
         className={styles.form}
         onSubmit={(event) => event.preventDefault()}

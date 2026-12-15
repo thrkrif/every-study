@@ -49,7 +49,10 @@ export function StudyDetailView({
   const studyId = /^\d+$/.test(id) ? Number(id) : undefined;
   const meta = useMetaOptions();
   const session = useSession();
-  const [reporting, setReporting] = useState(false);
+  /** 펼친 신고 폼: 스터디 신고("study") 또는 함께 참여한 사람의 id */
+  const [reportTarget, setReportTarget] = useState<"study" | number | null>(
+    null,
+  );
   const study = useQuery({
     queryKey: ["study", studyId],
     queryFn: ({ signal }) => fetchStudy(studyId!, signal),
@@ -102,6 +105,17 @@ export function StudyDetailView({
 
   const data = study.data;
   const current = now();
+  const meId = session.status === "member" ? session.me.id : null;
+  const joined = data.myState === "MEMBER" || data.myState === "HOST";
+  // 비매너 참여자 신고는 함께 참여한 사람이 스터디가 시작된 뒤에만 한다 (PRD 4.11 v0.31)
+  const canReportMembers =
+    meId !== null &&
+    joined &&
+    new Date(data.startAt).getTime() <= current.getTime();
+  const reportedMember =
+    typeof reportTarget === "number"
+      ? data.members.find((member) => member.userId === reportTarget)
+      : undefined;
   const phase = phaseOf(data, current);
   const jobs = data.targetJobCodes.map((code) => names.get(code) ?? code);
 
@@ -223,30 +237,50 @@ export function StudyDetailView({
                       <span className={styles.hostMark}>주최</span>
                     )}
                   </span>
-                  <span className={styles.sub}>{trustText(member.trust)}</span>
+                  <span className={styles.memberSide}>
+                    <span className={styles.sub}>
+                      {trustText(member.trust)}
+                    </span>
+                    {canReportMembers &&
+                      member.userId !== meId &&
+                      member.nickname !== null && (
+                        <Button
+                          variant="text"
+                          aria-label={`${member.nickname} 신고`}
+                          onClick={() => setReportTarget(member.userId)}
+                        >
+                          신고
+                        </Button>
+                      )}
+                  </span>
                 </li>
               ))}
             </ul>
             <p className={styles.fact}>{hostFact(data.host.stats)}</p>
-            {data.myState === "HOST" && (
-              <Link
-                href={`/studies/${data.id}/appeals`}
-                className={styles.link}
-              >
-                들어온 이의 보기
-              </Link>
+            {reportedMember && (
+              <ReportForm
+                key={reportedMember.userId}
+                targetType="USER"
+                targetId={reportedMember.userId}
+                targetLabel={`${nicknameOf(reportedMember.nickname)} 님`}
+                onClose={() => setReportTarget(null)}
+              />
             )}
-            {session.status === "member" && data.myState !== "HOST" && (
+            {/* 스터디(모집글) 신고는 참여하지 않은 회원에게만. 참여한 사람은 위에서 사람을 신고한다 */}
+            {meId !== null && !joined && (
               <div>
-                {reporting ? (
+                {reportTarget === "study" ? (
                   <ReportForm
                     targetType="STUDY"
                     targetId={data.id}
                     targetLabel="이 스터디"
-                    onClose={() => setReporting(false)}
+                    onClose={() => setReportTarget(null)}
                   />
                 ) : (
-                  <Button variant="text" onClick={() => setReporting(true)}>
+                  <Button
+                    variant="text"
+                    onClick={() => setReportTarget("study")}
+                  >
                     이 스터디 신고
                   </Button>
                 )}

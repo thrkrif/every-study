@@ -84,10 +84,6 @@ export function MyAppealsView() {
               </Link>
               <p className={styles.label}>내 사유</p>
               <p className={styles.text}>{appeal.reason}</p>
-              <p className={styles.label}>주최자 의견</p>
-              <p className={styles.text}>
-                {appeal.hostOpinion ?? "아직 의견이 없어요."}
-              </p>
             </li>
           ))}
         </ul>
