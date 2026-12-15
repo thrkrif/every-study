@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.42"
+version: "0.44"
 based_on:
-  - docs/PRD.md@0.30
+  - docs/PRD.md@0.31
   - docs/ARCHITECTURE.md@0.26
 covers:
   - backend/src/main/java/com/everystudy/user/**
@@ -240,7 +240,6 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 | study_id, user_id | BIGINT FK | |
 | reason | VARCHAR(500) | |
 | evidence_url | VARCHAR(500) NULL | 증빙 (MVP는 텍스트만 받고 이 컬럼은 비워 둔다, 파일 업로드는 후속) |
-| host_opinion | VARCHAR(500) NULL | 1차 주최자 의견 |
 | status | VARCHAR(10) | `OPEN` / `ACCEPTED` / `REJECTED` |
 | decided_by | BIGINT NULL FK(user) | 운영자 |
 | due_at | DATETIME(6) | 이의 기간 마감 (PRD 4.9) |
@@ -253,7 +252,7 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 - **운영자 개별 정정 (T-057, X-7)**: 이의 없이 운영자가 현재 판정이 `NO_SHOW_CANDIDATE`·`LATE`·`NO_SHOW`인 이벤트를 바로잡는다. 이의 인정과 같은 정정 이벤트를 남긴다(`NO_SHOW_CLEARED`, 출석으로 정정하면 이어서 `ATTENDED`). 사유(`note`, 200자)를 이벤트·감사 로그(`ATTENDANCE_CORRECT`)에 남긴다. 이미 정정됐거나 그 밖의 종류이거나 열린 이의가 있으면 거부한다(이의는 이의 결정으로 처리).
 - **반복 기각 제한 (T-058, D-11)**: 신청 때 그 사용자의 최근 90일(`appeal-reject-window-days`) 기각 결정이 3회(`appeal-reject-limit`) 이상이면 가장 최근 기각 결정 시각 + 30일(`appeal-restrict-days`) 동안 `APPEAL_RESTRICTED`로 거부한다. 별도 테이블 없이 `appeal.decided_at`과 `status=REJECTED`로 계산한다.
 - **기한**: `due_at` = 대상 이벤트의 `occurred_at` + `everystudy.attendance.appeal-window-hours`(PRD 4.9). 정각까지는 받고 1초라도 넘으면 `APPEAL_CLOSED`. 노쇼 후보 통지의 만료와 같은 기준이다.
-- `status`가 `OPEN`인 동안만 주최자 의견(`host_opinion`)을 받고, 다시 보내면 덮어쓴다. 소속 모듈은 `attendance`다(ARCHITECTURE 3장). 주최자는 `study_id`로 자기 스터디의 이의를 조회한다(`GET /studies/{id}/appeals`, API 5장). `study_id` FK 인덱스를 쓰므로 인덱스를 더하지 않는다.
+- 소속 모듈은 `attendance`다(ARCHITECTURE 3장). 주최자 1차 의견(`host_opinion`)과 주최자의 스터디별 이의 조회는 없앴다(PRD 4.9 v0.31, T-098, 마이그레이션 `V27`이 컬럼을 지운다). 주최자는 판정의 책임자가 아니고, 운영자가 필요하면 따로 묻는다.
 ## 6. 신뢰 지표와 제재
 
 ### `user_trust_summary` (캐시)
@@ -406,7 +405,7 @@ PK `(room_id, user_id)`, `last_read_message_id BIGINT`. "읽지 않음" 개수�
 | handle_note | VARCHAR(300) NULL | 사유 (PRD 4.11 조치 1) |
 | created_at, handled_at | DATETIME(6) | |
 
-- **접수 규칙 (T-053)**: 소속 모듈은 `chat`이다. 같은 신고자가 같은 대상에 `OPEN` 신고가 있으면 거부한다(`ALREADY_REPORTED`, 처리된 뒤에는 다시 신고할 수 있다). 메시지 신고는 그 방의 `ACTIVE` 참여자만 하고, 내 메시지·시스템 메시지·지워진 메시지는 신고할 수 없다. 사용자 신고는 자기 자신을 못 한다. 운영자는 `OPEN` 신고만 한 번 반려(`DISMISSED`)하거나 처리 완료(`RESOLVED`)하고, 처리 완료는 표시일 뿐 실제 조치(강제 종료·메시지 삭제·이용 정지)는 각 운영자 API로 따로 한다.
+- **접수 규칙 (T-053)**: 소속 모듈은 `chat`이다. 같은 신고자가 같은 대상에 `OPEN` 신고가 있으면 거부한다(`ALREADY_REPORTED`, 처리된 뒤에는 다시 신고할 수 있다). 메시지 신고는 그 방의 `ACTIVE` 참여자만 하고, 내 메시지·시스템 메시지·지워진 메시지는 신고할 수 없다. 사용자 신고는 자기 자신을 못 하고, 이미 시작한 스터디에 함께 참여했던 사람만 한다(`study_member`가 둘 다 있고 `start_at`이 지났으며, 각자 지금 `ACTIVE`이거나 `left_at`이 `start_at` 이후. PRD 4.11 v0.31, T-099). 운영자는 `OPEN` 신고만 한 번 반려(`DISMISSED`)하거나 처리 완료(`RESOLVED`)하고, 처리 완료는 표시일 뿐 실제 조치(강제 종료·메시지 삭제·이용 정지)는 각 운영자 API로 따로 한다.
 - **강제 종료 (T-054)**: 운영자 강제 종료는 `study`를 `CANCELLED`(`cancel_reason=OPERATOR`)로 바꾸고 대기 행을 지우며 참여자·대기자에게 `STUDY_CANCELLED` 알림을 보낸다. 참여자의 `VOIDED`는 여기서 남기지 않고 체크인 마감 뒤 판정 작업(T-031)이 남긴다. 예약 알림 취소와 채팅방 폐쇄는 `StudyCancelled`를 받은 쪽이 한다. 이미 운영자가 강제 종료한 스터디에 다시 부르면 아무것도 하지 않는다.
 - 메시지 신고 시점에 내용 사본을 남기지는 않는다. 보관 기간 안에 처리한다 (PRD 4.14 "신고 대응용 보관"). 인덱스 `(status, created_at)`.
 

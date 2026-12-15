@@ -33,9 +33,6 @@ public class Appeal {
     @Column(nullable = false, length = 500)
     private String reason;
 
-    @Column(name = "host_opinion", length = 500)
-    private String hostOpinion;
-
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 10)
@@ -68,11 +65,6 @@ public class Appeal {
         return appeal;
     }
 
-    /** 주최자의 1차 의견. 결정 전에는 다시 보내면 덮어쓴다. */
-    public void writeHostOpinion(String opinion) {
-        this.hostOpinion = opinion;
-    }
-
     /** 운영자가 결정한다. 이미 결정된 이의는 호출한 쪽이 막는다. */
     public void decide(boolean accepted, long operatorId, Instant now) {
         this.status = accepted ? AppealStatus.ACCEPTED : AppealStatus.REJECTED;
@@ -102,10 +94,6 @@ public class Appeal {
 
     public String getReason() {
         return reason;
-    }
-
-    public String getHostOpinion() {
-        return hostOpinion;
     }
 
     public AppealStatus getStatus() {

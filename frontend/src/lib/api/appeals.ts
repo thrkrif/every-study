@@ -12,7 +12,6 @@ export type Appeal = {
   studyTitle: string;
   verdictType: AttendanceVerdict;
   reason: string;
-  hostOpinion: string | null;
   status: AppealStatus;
   dueAt: string;
   createdAt: string;
@@ -20,18 +19,6 @@ export type Appeal = {
 };
 
 export type AppealPage = { items: Appeal[]; nextCursor: string | null };
-
-/** 주최자가 보는 이의 한 건 (`GET /studies/{id}/appeals`). 탈퇴한 신청자는 닉네임이 null */
-export type HostAppeal = {
-  id: number;
-  applicantNickname: string | null;
-  verdictType: AttendanceVerdict;
-  reason: string;
-  hostOpinion: string | null;
-  status: AppealStatus;
-  dueAt: string;
-  createdAt: string;
-};
 
 export const APPEAL_REASON_MAX = 500;
 export const APPEAL_PAGE_SIZE = 20;
@@ -50,21 +37,4 @@ export function fetchMyAppeals(
   const params = new URLSearchParams({ size: String(APPEAL_PAGE_SIZE) });
   if (cursor) params.set("cursor", cursor);
   return apiFetch<AppealPage>(`/me/appeals?${params}`, { signal });
-}
-
-export function fetchStudyAppeals(
-  studyId: number,
-  signal?: AbortSignal,
-): Promise<HostAppeal[]> {
-  return apiFetch<HostAppeal[]>(`/studies/${studyId}/appeals`, { signal });
-}
-
-export function saveHostOpinion(
-  appealId: number,
-  opinion: string,
-): Promise<Appeal> {
-  return apiFetch<Appeal>(`/appeals/${appealId}/host-opinion`, {
-    method: "PUT",
-    body: { opinion },
-  });
 }

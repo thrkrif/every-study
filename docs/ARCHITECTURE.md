@@ -2,7 +2,7 @@
 status: draft
 version: "0.26"
 based_on:
-  - docs/PRD.md@0.30
+  - docs/PRD.md@0.31
 covers:
   - backend/src/main/java/com/everystudy/common/**
   - frontend/src/lib/api/**

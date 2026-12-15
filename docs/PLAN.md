@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.82"
+version: "0.85"
 based_on:
-  - docs/PRD.md@0.30
+  - docs/PRD.md@0.31
   - docs/ARCHITECTURE.md@0.26
-  - docs/DATA-MODEL.md@0.42
-  - docs/API.md@0.50
+  - docs/DATA-MODEL.md@0.44
+  - docs/API.md@0.52
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -335,6 +335,15 @@ based_on:
 
 - [x] T-095 [BE] 내 지역 개수 제한 없애기
   - FR: FR-0106
+
+- [x] T-098 [BE] 이의에서 주최자 의견 걷어내기
+  - FR: FR-0902
+
+- [x] T-099 [BE] 사용자 신고는 함께 참여한 사람만
+  - FR: FR-1101
+
+- [x] T-100 [FE] 이의·신고 화면 정리 (주최자 의견 제거, 함께 참여한 사람 신고)
+  - FR: FR-0902, FR-1101
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰

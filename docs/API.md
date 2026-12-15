@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.50"
+version: "0.52"
 based_on:
-  - docs/PRD.md@0.30
+  - docs/PRD.md@0.31
   - docs/ARCHITECTURE.md@0.26
-  - docs/DATA-MODEL.md@0.42
+  - docs/DATA-MODEL.md@0.44
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -64,7 +64,7 @@ covers:
 | 409 | `STUDY_FULL` | 정원 참 → 클라이언트는 대기 안내 |
 | 409 | `STUDY_NOT_RECRUITING` | 종료·파투 상태이거나 체크인 오픈 이후 |
 | 409 | `ALREADY_JOINED` / `ALREADY_WAITING` | 중복 |
-| 409 | `APPEAL_CLOSED` | 이의를 받는 기간(PRD 4.9)이 지났거나, 주최자 의견을 낼 이의가 이미 결정됨 |
+| 409 | `APPEAL_CLOSED` | 이의를 받는 기간(PRD 4.9)이 지났음 |
 | 409 | `APPEAL_NOT_ALLOWED` | 이의 대상이 아닌 판정(출석·취소 등), 또는 이미 정정·확정이 뒤따른 판정 |
 | 403 | `APPEAL_RESTRICTED` | 이의가 반복해서 기각되어 한동안 새 이의를 낼 수 없음(PRD 4.9). `until` 포함 |
 | 409 | `ALREADY_REPORTED` | 같은 대상에 이미 열린 신고가 있음 |
@@ -358,13 +358,10 @@ covers:
 |---|---|---|---|
 | `POST /api/v1/attendance-events/{eventId}/appeals` | 본인 | FR-0901 | `{ "reason": "..." }`(공백 제외 1~500자). 판정당 1회, 기한 후 `409 APPEAL_CLOSED`. 성공 `201`과 이의 응답 |
 | `GET /api/v1/me/appeals?cursor&size` | 회원 | FR-0901 | 내 이의 내역, 최근 신청부터(커서). 응답 `{ items: [이의], nextCursor }` |
-| `GET /api/v1/studies/{id}/appeals` | 주최자 | FR-0902 | 그 스터디에 들어온 이의, 최근 신청부터(커서 없이 전부). 응답 `[{ id, applicantNickname, verdictType, reason, hostOpinion, status, dueAt, createdAt }]`. 신청자는 닉네임만 보이고(탈퇴했으면 `null`) 주최자가 아니면 `403`, 없는 스터디는 `404`. 주최자가 1차 의견을 쓸 이의를 찾는 경로다 (T-037) |
-| `PUT /api/v1/appeals/{id}/host-opinion` | 주최자 | FR-0902 | 1차 의견 `{ "opinion": "..." }`(공백 제외 1~500자). 결정 전에는 다시 보내면 덮어쓴다(멱등), 결정된 이의는 `409 APPEAL_CLOSED`. 응답은 이의 |
 
-- **이의 응답**: `{ id, attendanceEventId, studyId, studyTitle, verdictType, reason, hostOpinion, status, dueAt, createdAt, decidedAt }`. `status`는 `OPEN`/`ACCEPTED`/`REJECTED`, `verdictType`은 이의를 낸 판정 종류(`NO_SHOW_CANDIDATE`·`LATE`).
+- **이의 응답**: `{ id, attendanceEventId, studyId, studyTitle, verdictType, reason, status, dueAt, createdAt, decidedAt }`. 주최자 의견 칸은 없다(PRD 4.9 v0.31: 주최자는 의견 제출 절차가 없고, 주최자용 이의 목록·의견 경로도 T-098에서 없앴다). `status`는 `OPEN`/`ACCEPTED`/`REJECTED`, `verdictType`은 이의를 낸 판정 종류(`NO_SHOW_CANDIDATE`·`LATE`).
 - **이의 대상**: 노쇼 후보(`NO_SHOW_CANDIDATE`)와 지각(`LATE`) 판정만. 기한은 판정이 쌓인 시각부터 PRD 4.9의 기간이다 (DATA-MODEL 5장).
 - 검사 순서(신청): 판정 없음 `404` → 내 판정 아님 `403` → 이의 대상 종류 아님 `409 APPEAL_NOT_ALLOWED` → 반복 기각으로 제한 중 `403 APPEAL_RESTRICTED`(`until`) → 이미 냄 `409 ALREADY_APPEALED` → 기한 지남 `409 APPEAL_CLOSED` → 정정·확정이 뒤따름 `409 APPEAL_NOT_ALLOWED`. 사유가 비었거나 500자를 넘으면 `400 VALIDATION_FAILED`.
-- 검사 순서(주최자 의견): 이의 없음 `404` → 그 스터디의 현재 주최자 아님 `403`(참여자 본인 포함) → 이미 결정됨 `409 APPEAL_CLOSED`.
 
 최종 결정은 운영자 API(7장).
 
@@ -406,14 +403,14 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
-| `POST /api/v1/reports` | 회원 | FR-1101 | `{ "targetType": "STUDY\|USER\|MESSAGE", "targetId", "reason", "detail" }`. `reason`은 `SPAM_AD`·`ABUSE`·`INAPPROPRIATE_RECRUIT`·`HARASSMENT`·`FRAUD`·`OTHER`(그 밖은 `400`, `OTHER`는 `detail` 필수, `detail` 500자 이하). `201`과 `{ "id" }`. 없는 대상·시스템/지워진 메시지 `404`, 내 메시지·자기 자신 `400`, 그 방 참여자가 아닌 메시지 신고 `403`, 같은 대상에 열린 신고가 있으면 `409 ALREADY_REPORTED` |
+| `POST /api/v1/reports` | 회원 | FR-1101 | `{ "targetType": "STUDY\|USER\|MESSAGE", "targetId", "reason", "detail" }`. `reason`은 `SPAM_AD`·`ABUSE`·`INAPPROPRIATE_RECRUIT`·`HARASSMENT`·`FRAUD`·`OTHER`(그 밖은 `400`, `OTHER`는 `detail` 필수, `detail` 500자 이하). `201`과 `{ "id" }`. 없는 대상·시스템/지워진 메시지 `404`, 내 메시지·자기 자신 `400`, 그 방 참여자가 아닌 메시지 신고 `403`, **사용자 신고는 이미 시작한 스터디에 함께 참여(참여·주최)했던 사람만**이고 아니면 `403`(시작 전에 나간 사람은 함께 있지 않았던 것으로 본다, PRD 4.11 v0.31), 같은 대상에 열린 신고가 있으면 `409 ALREADY_REPORTED` |
 | `PUT /api/v1/blocks/{userId}` · `DELETE` | 회원 | FR-1205 | 사용자 차단·해제 |
 | `GET /api/v1/admin/reports?status=open&cursor=&size=20` | 운영자 | FR-1102 | 신고 큐, 최근 신고부터. `status`는 `open`(기본)·`dismissed`·`resolved`·`all`(그 밖은 `400`). 항목 `{ id, reporterId, reporterNickname, targetType, targetId, targetSummary(스터디 제목·닉네임·메시지 앞 100자, 대상이 없으면 null), reason, detail, status, handledBy, handleNote, createdAt, handledAt }`, 응답 `{ items, nextCursor }` |
 | `POST /api/v1/admin/reports/{id}/dismiss` · `/resolve` | 운영자 | FR-1102 | 반려 또는 처리 완료 `{ "note": "..." }`(`note` 필수 300자 이하). `200`과 처리된 신고, 없으면 `404`, 이미 처리됐으면 `409 REPORT_ALREADY_HANDLED`. 감사 로그 `REPORT_DISMISS`·`REPORT_RESOLVE`. 처리 완료는 표시일 뿐 실제 조치는 아래 API로 따로 한다 |
 | `POST /api/v1/admin/studies/{id}/force-end` | 운영자 | FR-1103 | 강제 종료 = 파투(`cancel_reason=OPERATOR`) `{ "note": "..." }`(`note` 필수 200자 이하, 감사 로그 `STUDY_FORCE_END`). `204`. 참여자 지표 영향 없음(체크인 마감 뒤 판정 작업이 `VOIDED`를 남김). 대기 행 삭제, 참여자·대기자에게 `STUDY_CANCELLED` 알림, 채팅방 폐쇄. 이미 강제 종료됐으면 `204`(멱등), 정상 종료·주최자 포기 파투면 `409 STUDY_CLOSED`, 없으면 `404` |
 | `DELETE /api/v1/admin/chat-messages/{id}` | 운영자 | FR-1104 | 메시지 삭제 `{ "note": "..." }`(`note` 필수 200자 이하). 내용을 비우고 지운 시각만 남긴다(이전 대화 조회는 `deleted: true`, 내용 없음). `204`, 이미 지웠으면 `204`(멱등), 없는 메시지·시스템 메시지는 `404`. 감사 로그 `MESSAGE_DELETE`(내용 없음) |
 | `POST /api/v1/admin/users/{id}/suspensions` · `DELETE .../{sid}` | 운영자 | FR-1105 | 이용 정지 부여 `{ "days": 7, "note": "..." }`(1~365일, `note` 필수). `200`과 제재 `{ id, userId, kind, source, reason, startsAt, endsAt, revokedAt, createdBy, reviewRequired, active }`, 없는 회원 `404`. 대상에게 `SANCTION_APPLIED` 알림. 해제 `DELETE`는 `{ "note" }` 본문, `204`(멱등), 그 회원의 제재가 아니면 `404`. 감사 로그 `SANCTION_GRANT`·`SANCTION_REVOKE` |
-| `GET /api/v1/admin/appeals?status=open&cursor=&size=20` | 운영자 | FR-0903 | 이의 목록, 최근 신청부터. `status`는 `open`(기본)·`accepted`·`rejected`·`all`(그 밖은 `400`). 항목 `{ id, studyId, studyTitle, userId, applicantNickname, verdictType, reason, hostOpinion, status, dueAt, createdAt, decidedAt }`, 응답 `{ items, nextCursor }` |
+| `GET /api/v1/admin/appeals?status=open&cursor=&size=20` | 운영자 | FR-0903 | 이의 목록, 최근 신청부터. `status`는 `open`(기본)·`accepted`·`rejected`·`all`(그 밖은 `400`). 항목 `{ id, studyId, studyTitle, userId, applicantNickname, verdictType, reason, status, dueAt, createdAt, decidedAt }`, 응답 `{ items, nextCursor }` |
 | `POST /api/v1/admin/appeals/{id}/decision` | 운영자 | FR-0903 | 이의 최종 결정 `{ "accept": true, "note": "..." }`(`note` 필수, 150자 이하, 신청자 알림에 실린다). `200`과 결정된 이의. 인정: 판정 무효화(지각이면 출석 정정)와 지표 재계산, 근거를 잃은 자동 제재 해제. 기각: 노쇼 후보는 즉시 확정과 제재 판정. 이미 결정된 이의는 `409 APPEAL_CLOSED` |
 | `POST /api/v1/admin/attendance-events/{eventId}/corrections` | 운영자 | FR-1106 | 개별 출석 정정 `{ "result": "ATTENDED" \| "CLEARED", "note": "..." }`(`note` 필수 200자 이하). `ATTENDED`는 출석으로 집계, `CLEARED`는 판정 무효화. 대상은 현재 판정이 `NO_SHOW_CANDIDATE`·`LATE`·`NO_SHOW`인 이벤트이며 이미 정정됐거나 열린 이의가 있으면 `409 CORRECTION_NOT_ALLOWED`, 없으면 `404`. 응답 `{ eventId, studyId, userId, verdict }`. 지표 재계산과 근거를 잃은 자동 제재 해제, 감사 로그 `ATTENDANCE_CORRECT` |
 | `GET /api/v1/admin/sanctions?userId=&activeOnly=false&reviewRequired=false&cursor=&size=20` | 운영자 | FR-1105, FR-1302 | 제재 조회(자동·수동), 최근 것부터 커서. `userId`로 회원을, `activeOnly`로 지금 유효한 것만, `reviewRequired`로 운영자 검토 대상(주최자 합계가 검토 단계)만 거른다. 응답 `{ items, nextCursor }` |

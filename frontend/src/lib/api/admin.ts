@@ -11,7 +11,6 @@ export type AdminAppeal = {
   applicantNickname: string | null;
   verdictType: AttendanceVerdict;
   reason: string;
-  hostOpinion: string | null;
   status: AppealStatus;
   dueAt: string;
   createdAt: string;
