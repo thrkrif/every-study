@@ -110,4 +110,17 @@ describe("HeaderMenu", () => {
       "/admin",
     );
   });
+
+  it("휴대폰용 메뉴 버튼은 나머지 항목을 펼치고, 항목을 누르면 접힌다", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    const toggle = await screen.findByRole("button", { name: "메뉴" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(screen.getByRole("link", { name: "내 스터디" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
 });
