@@ -8,8 +8,6 @@ import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.service.StudySessions;
 import com.everystudy.trust.service.AttendanceLedger;
 import com.everystudy.trust.service.AttendanceLedger.Verdict;
-import com.everystudy.user.service.PublicUser;
-import com.everystudy.user.service.UserDirectory;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -24,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 이의 신청 (PRD 4.9, API 5장, PLAN T-034). 대상은 노쇼 후보와 지각 판정이고 판정당 1회, 본인만 낸다. 기한은 판정 이벤트의
  * 발생 시각부터 {@code everystudy.attendance.appeal-window-hours} 이다. 운영자 최종 결정은 T-056 이다.
+ * 주최자 1차 의견 절차는 없다: 주최자는 판정의 책임자가 아니다 (PRD 4.9 v0.31, PLAN T-098).
  */
 @Service
 public class AppealService {
@@ -36,22 +35,10 @@ public class AppealService {
             String studyTitle,
             String verdictType,
             String reason,
-            String hostOpinion,
             String status,
             Instant dueAt,
             Instant createdAt,
             Instant decidedAt) {}
-
-    /** 주최자가 보는 이의 한 건. 신청자는 닉네임만 보이고(탈퇴했으면 {@code null}) 판정 종류와 사유가 의견의 근거다. */
-    public record HostView(
-            long id,
-            String applicantNickname,
-            String verdictType,
-            String reason,
-            String hostOpinion,
-            String status,
-            Instant dueAt,
-            Instant createdAt) {}
 
     /** 내 이의 내역 한 페이지. */
     public record Page(List<View> items, String nextCursor) {}
@@ -61,16 +48,13 @@ public class AppealService {
     private final StudySessions sessions;
     private final AttendanceProperties properties;
     private final TimeProvider time;
-    private final UserDirectory users;
 
     AppealService(
             AppealRepository appeals,
             AttendanceLedger ledger,
             StudySessions sessions,
             AttendanceProperties properties,
-            TimeProvider time,
-            UserDirectory users) {
-        this.users = users;
+            TimeProvider time) {
         this.appeals = appeals;
         this.ledger = ledger;
         this.sessions = sessions;
@@ -134,58 +118,6 @@ public class AppealService {
         }
     }
 
-    /**
-     * 주최자 1차 의견. 검사 순서: 이의 없음 {@code NOT_FOUND} → 그 스터디의 현재 주최자 아님 {@code FORBIDDEN} → 이미
-     * 결정됨 {@code APPEAL_CLOSED}. 결정 전에는 다시 보내면 덮어쓴다 (멱등).
-     */
-    @Transactional
-    public View writeHostOpinion(long userId, long appealId, String opinion) {
-        Appeal appeal = appeals.findById(appealId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
-        boolean host = sessions.read(appeal.getStudyId(), userId)
-                .map(session -> session.hostId() == userId)
-                .orElse(false);
-        if (!host) {
-            throw new BusinessException(CommonErrorCode.FORBIDDEN);
-        }
-        if (!appeal.isOpen()) {
-            throw new BusinessException(AttendanceErrorCode.APPEAL_CLOSED);
-        }
-        appeal.writeHostOpinion(opinion);
-        Verdict verdict = ledger.find(appeal.getAttendanceEventId()).orElseThrow();
-        return views(List.of(appeal), Map.of(verdict.id(), verdict)).get(0);
-    }
-
-    /**
-     * 이 스터디에 들어온 이의, 최근 신청부터. 주최자가 1차 의견을 쓸 이의를 찾는 곳이다. 검사 순서: 스터디 없음
-     * {@code NOT_FOUND} → 그 스터디의 현재 주최자 아님 {@code FORBIDDEN}.
-     */
-    @Transactional(readOnly = true)
-    public List<HostView> forStudy(long userId, long studyId) {
-        StudySessions.Session session =
-                sessions.read(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
-        if (session.hostId() != userId) {
-            throw new BusinessException(CommonErrorCode.FORBIDDEN);
-        }
-        List<Appeal> rows = appeals.findByStudyIdOrderByIdDesc(studyId);
-        Map<Long, PublicUser> applicants =
-                users.findPublic(rows.stream().map(Appeal::getUserId).collect(Collectors.toSet()));
-        return rows.stream()
-                .map(a -> {
-                    Verdict verdict = ledger.find(a.getAttendanceEventId()).orElseThrow();
-                    PublicUser applicant = applicants.get(a.getUserId());
-                    return new HostView(
-                            a.getId(),
-                            applicant == null ? null : applicant.nickname(),
-                            verdict.type(),
-                            a.getReason(),
-                            a.getHostOpinion(),
-                            a.getStatus().name(),
-                            a.getDueAt(),
-                            a.getCreatedAt());
-                })
-                .toList();
-    }
-
     /** 내 이의 내역, 최근 것부터 (커서). */
     @Transactional(readOnly = true)
     public Page mine(long userId, String cursor, int size) {
@@ -212,7 +144,6 @@ public class AppealService {
                         titles.getOrDefault(a.getStudyId(), ""),
                         verdicts.get(a.getAttendanceEventId()).type(),
                         a.getReason(),
-                        a.getHostOpinion(),
                         a.getStatus().name(),
                         a.getDueAt(),
                         a.getCreatedAt(),
