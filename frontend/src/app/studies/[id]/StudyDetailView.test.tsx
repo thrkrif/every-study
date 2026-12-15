@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StudyDetailView } from "./StudyDetailView";
@@ -215,6 +215,18 @@ describe("StudyDetailView", () => {
     expect(
       screen.getByText("참여가 확정되면 회의 링크가 보여요."),
     ).toBeInTheDocument();
+    // 진행 방식과 회의 서비스는 참여 조건 칩 줄에 둔다 (T-093)
+    const conditions = within(
+      screen.getByRole("heading", { name: "참여 조건" }).closest("section")!,
+    );
+    expect(conditions.getByText("비대면")).toHaveAttribute(
+      "data-tone",
+      "online",
+    );
+    expect(conditions.getByText("디스코드")).toHaveAttribute(
+      "data-tone",
+      "neutral",
+    );
     expect(
       screen.queryByRole("link", { name: "회의 들어가기" }),
     ).not.toBeInTheDocument();

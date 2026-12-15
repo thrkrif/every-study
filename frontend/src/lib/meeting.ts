@@ -50,3 +50,19 @@ export function onlineLabel(
   const name = meetingServiceName(code, services);
   return name ? `비대면 · ${name}` : "비대면";
 }
+
+/** 카드·상세의 조건 칩 줄 앞에 두는 진행 방식 칩 (T-093). `tone` 은 색 구분용이다 */
+export type VenueTag = { text: string; tone: "offline" | "online" | "neutral" };
+
+export function venueTags(
+  kind: "OFFLINE" | "ONLINE",
+  meetingService: string | null,
+  services: readonly MeetingService[],
+): VenueTag[] {
+  if (kind === "OFFLINE") return [{ text: "대면", tone: "offline" }];
+  const name = meetingServiceName(meetingService, services);
+  return [
+    { text: "비대면", tone: "online" },
+    ...(name ? [{ text: name, tone: "neutral" as const }] : []),
+  ];
+}

@@ -10,7 +10,6 @@ import { ChoiceChips } from "@/components/ChoiceChips";
 import { DateStrip } from "@/components/DateStrip";
 import { StudyCard } from "@/components/StudyCard";
 import { districtsOf } from "@/lib/api/meta";
-import { onlineLabel } from "@/lib/meeting";
 import {
   fetchStudies,
   type StudyFilters,
@@ -300,12 +299,7 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
                     study={study}
                     now={current}
                     names={names}
-                    onlineLabel={(service) =>
-                      onlineLabel(
-                        service,
-                        meta.data?.online.meetingServices ?? [],
-                      )
-                    }
+                    meetingServices={meta.data?.online.meetingServices}
                     districtLabel={(code) =>
                       districtLabels.get(code) ?? names.get(code) ?? code
                     }

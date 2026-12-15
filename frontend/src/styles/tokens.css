@@ -19,6 +19,11 @@
   --color-bad: #b42318;
   --color-bad-bg: #fce9e7;
   --color-neutral-bg: #edeff3;
+  /* 진행 방식 칩 (T-093). 상태 색(ok·late·bad)은 출석 판정에 쓰므로 겹치지 않는 색을 쓴다 */
+  --color-offline: #0f6b6b;
+  --color-offline-bg: #e0f2f1;
+  --color-online: #6235b8;
+  --color-online-bg: #efe9fb;
   --color-disabled: #9aa3b2;
 
   /* 글자: 크기 / 행간 / 굵기 */
