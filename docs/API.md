@@ -241,7 +241,7 @@ covers:
                                    { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"] }] } }
 ```
 - 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
-- `online.meetingServices`는 회의 링크로 받는 서비스(디스코드·줌·젭·구글 미트)와 그 호스트다. 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
+- `online.meetingServices`는 회의 링크로 받는 서비스(디스코드·줌·ZEP·구글 미트)와 그 호스트다. 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.
 - 수치는 서버 설정값이라 바뀔 수 있다. 클라이언트는 값을 따로 갖지 않고 이 응답을 쓴다. 다른 설정값은 그 기능의 작업에서 더한다.
 

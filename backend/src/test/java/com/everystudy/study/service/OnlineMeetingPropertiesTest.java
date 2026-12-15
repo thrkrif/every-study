@@ -14,7 +14,7 @@ class OnlineMeetingPropertiesTest {
     private static final OnlineMeetingProperties PROPERTIES = new OnlineMeetingProperties(List.of(
             new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
             new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us")),
-            new OnlineMeetingProperties.MeetingService("ZEP", "젭", List.of("zep.us")),
+            new OnlineMeetingProperties.MeetingService("ZEP", "ZEP", List.of("zep.us")),
             new OnlineMeetingProperties.MeetingService("GOOGLE_MEET", "구글 미트", List.of("meet.google.com"))));
 
     @ParameterizedTest(name = "{0} → {1}")
