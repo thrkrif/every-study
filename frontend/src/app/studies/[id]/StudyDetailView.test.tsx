@@ -336,6 +336,39 @@ describe("StudyDetailView", () => {
       );
     });
 
+    it("체크인 시간에는 참여자에게 체크인 화면으로 가는 주요 버튼을 보인다", async () => {
+      // 지금(NOW)이 체크인 시간 안이고, 시작 5분 전이다
+      mockMember({
+        ...DETAIL,
+        myState: "MEMBER",
+        recruiting: false,
+        startAt: "2026-11-18T01:05:00Z",
+        checkinOpensAt: "2026-11-18T00:55:00Z",
+        checkinClosesAt: "2026-11-18T01:35:00Z",
+      });
+      renderDetail("1");
+
+      const checkin = await screen.findByRole("link", { name: "체크인하기" });
+      expect(checkin).toHaveAttribute("href", "/studies/1/checkin");
+      expect(checkin).toHaveAttribute("data-variant", "primary");
+      expect(screen.getByRole("link", { name: "채팅" })).toHaveAttribute(
+        "data-variant",
+        "secondary",
+      );
+    });
+
+    it("체크인 시간 전에는 체크인 버튼이 없다", async () => {
+      mockMember({ ...DETAIL, myState: "MEMBER" });
+      renderDetail("1");
+
+      expect(
+        await screen.findByRole("link", { name: "채팅" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "체크인하기" }),
+      ).not.toBeInTheDocument();
+    });
+
     it("정원이 찼으면 대기하기로 바뀌고, 대기 중이면 대기 취소가 나온다", async () => {
       mockMember({ ...DETAIL, memberCount: 4, recruiting: false });
       const first = renderDetail("1");
