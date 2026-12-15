@@ -15,19 +15,15 @@ export function checkinWindowOf(
   return "closed";
 }
 
-/**
- * 상세에서 체크인 화면으로 가는 버튼을 보일까. 대면 스터디의 참여자·주최자이고 체크인 시간 안일 때만이다.
- * 비대면 체크인 화면은 PLAN T-089 에서 만든다.
- */
+/** 상세에서 체크인 화면으로 가는 버튼을 보일까. 참여자·주최자이고 체크인 시간 안일 때만이다 (대면·비대면 같다) */
 export function showsCheckinLink(
   study: Pick<
     StudyDetail,
-    "kind" | "status" | "myState" | "checkinOpensAt" | "checkinClosesAt"
+    "status" | "myState" | "checkinOpensAt" | "checkinClosesAt"
   >,
   now: Date,
 ): boolean {
   return (
-    study.kind === "OFFLINE" &&
     study.status === "ACTIVE" &&
     (study.myState === "MEMBER" || study.myState === "HOST") &&
     checkinWindowOf(study, now) === "open"
@@ -98,6 +94,8 @@ export function checkinErrorText(error: unknown, radiusM: number): string {
       return "코드가 맞지 않거나 만료됐어요.\n주최자에게 지금 코드를 다시 확인해 주세요.";
     case "HOST_NOT_CHECKED_IN":
       return "주최자가 아직 체크인하지 않았어요.\n주최자가 체크인한 뒤에 코드를 받을 수 있어요.";
+    case "CHECKIN_METHOD_NOT_ALLOWED":
+      return "비대면 스터디는 위치가 아니라 코드로 체크인해요.\n화면을 새로고침해 주세요.";
     case "STUDY_CLOSED":
       return "끝났거나 열리지 않은 스터디예요.";
     case "FORBIDDEN":

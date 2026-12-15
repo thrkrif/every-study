@@ -39,13 +39,12 @@ describe("checkinWindowOf", () => {
 describe("showsCheckinLink", () => {
   const study = {
     ...WINDOW,
-    kind: "OFFLINE" as const,
     status: "ACTIVE" as const,
     myState: "MEMBER" as const,
   };
   const open = new Date("2026-11-20T04:55:00Z");
 
-  it("대면 스터디의 참여자·주최자에게 체크인 시간 안에만 보인다", () => {
+  it("참여자·주최자에게 체크인 시간 안에만 보인다", () => {
     expect(showsCheckinLink(study, open)).toBe(true);
     expect(showsCheckinLink({ ...study, myState: "HOST" }, open)).toBe(true);
     expect(showsCheckinLink(study, new Date("2026-11-20T04:49:00Z"))).toBe(
@@ -53,8 +52,7 @@ describe("showsCheckinLink", () => {
     );
   });
 
-  it("비대면·참여하지 않은 사람·끝난 스터디에는 보이지 않는다", () => {
-    expect(showsCheckinLink({ ...study, kind: "ONLINE" }, open)).toBe(false);
+  it("참여하지 않은 사람·끝난 스터디에는 보이지 않는다", () => {
     expect(showsCheckinLink({ ...study, myState: "NONE" }, open)).toBe(false);
     expect(showsCheckinLink({ ...study, status: "ENDED" }, open)).toBe(false);
   });
@@ -95,6 +93,15 @@ describe("checkinErrorText", () => {
         150,
       ),
     ).toContain("주최자");
+  });
+
+  it("비대면의 위치 체크인 거절은 코드로 체크인하라고 안내한다", () => {
+    expect(
+      checkinErrorText(
+        new ApiError({ status: 422, code: "CHECKIN_METHOD_NOT_ALLOWED" }),
+        150,
+      ),
+    ).toContain("코드로 체크인");
   });
 
   it("모르는 오류는 다시 시도하라고 한다", () => {

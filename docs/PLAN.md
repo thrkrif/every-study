@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.78"
+version: "0.79"
 based_on:
   - docs/PRD.md@0.30
   - docs/ARCHITECTURE.md@0.26
@@ -318,12 +318,8 @@ based_on:
 - [x] T-088 [BE] 비대면 체크인
   - FR: FR-0604
 
-- [ ] T-089 [FE] 비대면 체크인 화면
-  - 선행: T-088
-  - 참조: PRD 4.6, API 5장
-  - 완료: 비대면 주최자는 "체크인하고 코드 받기" 한 버튼, 참여자는 코드 입력만(위치 요청 없음) · `CHECKIN_METHOD_NOT_ALLOWED` 처리 · 체크인 현황에 `ONLINE_HOST` 표시
+- [x] T-089 [FE] 비대면 체크인 화면
   - FR: FR-0604
-  - 문서: DESIGN 체크인 규칙
 
 - [ ] T-090 [FE] 새 부제에 맞춘 화면 문구 점검
   - 선행: T-085, T-087
