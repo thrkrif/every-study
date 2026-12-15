@@ -39,13 +39,13 @@ describe("onlineLabel", () => {
 });
 
 describe("venueTags", () => {
-  it("대면은 대면 칩 하나, 비대면은 비대면 칩과 회의 서비스 칩을 준다", () => {
+  it("대면은 대면 칩 하나, 비대면은 비대면 칩과 회의 서비스 칩(같은 색)을 준다", () => {
     expect(venueTags("OFFLINE", null, SERVICES)).toEqual([
       { text: "대면", tone: "offline" },
     ]);
     expect(venueTags("ONLINE", "ZOOM", SERVICES)).toEqual([
       { text: "비대면", tone: "online" },
-      { text: "줌", tone: "neutral" },
+      { text: "줌", tone: "online" },
     ]);
     expect(venueTags("ONLINE", null, SERVICES)).toEqual([
       { text: "비대면", tone: "online" },

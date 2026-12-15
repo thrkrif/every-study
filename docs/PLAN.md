@@ -353,7 +353,7 @@ based_on:
 | 번호 | 내용 | 필요한 작업 |
 |---|---|---|
 | H-1 | 카카오·구글 OAuth 앱 등록(로컬 리다이렉트 URI), JWT 서명 키. 등록할 값과 환경변수 이름은 `backend/README.md` "소셜 로그인 준비" | T-004 |
-| H-2 | 카카오맵 JavaScript 키와 로컬 도메인 제한. **일부 보류(2026-11-18)**: 키와 JavaScript SDK 도메인은 등록했고, 카카오맵 사용 설정은 운영 준비 때 켠다. 그 전까지 개발 서버(`next dev`)와 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드한 임시 배포는 지도 대신 예시 장소를 보여 준다(`frontend/src/lib/devPlaces.ts`) | T-010 |
+| H-2 | 카카오맵 JavaScript 키와 로컬 도메인 제한. **로컬 동작 확인(2026-12-15)**: 사람이 카카오맵 사용 설정을 켜고 JavaScript SDK 도메인에 `http://192.168.219.102:3000`(휴대폰으로 보는 로컬 주소)을 더해, 로컬에서 실제 지도와 장소 검색이 동작한다(예시 장소 대신). 운영 도메인 동작은 출시 점검(T-067)에서 본다. 이전 기록 — **일부 보류(2026-11-18)**: 키와 JavaScript SDK 도메인은 등록했고, 카카오맵 사용 설정은 운영 준비 때 켠다. 그 전까지 개발 서버(`next dev`)와 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드한 임시 배포는 지도 대신 예시 장소를 보여 준다(`frontend/src/lib/devPlaces.ts`) | T-010 |
 | H-3 | VAPID 키 쌍 | T-042 |
 | H-4 | **확인됨(2026-11-16)**: GitHub 룰셋으로 main·develop에 PR 필수, 필수 검사 `CI 통과`, 삭제·force push 금지를 적용 (저장소 공개 전환) | T-001 |
 | H-5 | SMTP 계정과 발신 주소 | T-041 |

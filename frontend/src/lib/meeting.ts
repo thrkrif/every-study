@@ -51,8 +51,11 @@ export function onlineLabel(
   return name ? `비대면 · ${name}` : "비대면";
 }
 
-/** 카드·상세의 조건 칩 줄 앞에 두는 진행 방식 칩 (T-093). `tone` 은 색 구분용이다 */
-export type VenueTag = { text: string; tone: "offline" | "online" | "neutral" };
+/**
+ * 카드·상세의 조건 칩 줄 앞에 두는 진행 방식 칩 (T-093). `tone` 은 색 구분용이다.
+ * 회의 서비스 칩도 비대면과 같은 색을 쓴다 (2026-12-15 사용자 결정: 서비스별 색 대신 "보라 = 비대면")
+ */
+export type VenueTag = { text: string; tone: "offline" | "online" };
 
 export function venueTags(
   kind: "OFFLINE" | "ONLINE",
@@ -63,6 +66,6 @@ export function venueTags(
   const name = meetingServiceName(meetingService, services);
   return [
     { text: "비대면", tone: "online" },
-    ...(name ? [{ text: name, tone: "neutral" as const }] : []),
+    ...(name ? [{ text: name, tone: "online" as const }] : []),
   ];
 }
