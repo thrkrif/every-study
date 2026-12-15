@@ -6,12 +6,11 @@ import styles from "./RegionSheet.module.css";
 /**
  * 목록에서 내 지역을 고치는 시트 (PRD 4.1·4.3, T-092). 플랩풋볼의 "지역 선택"처럼 아래에서 올라온다.
  * 내 지역 목록(빼기), 지역 더하기, "내 지역만 보기" 켜기·끄기를 고르고 "적용"으로 한 번에 반영한다.
- * 내 지역은 1~`max`개다. 마지막 하나는 뺄 수 없다.
+ * 내 지역은 1개 이상이고 개수 상한이 없다 (PRD 4.1 v0.30). 마지막 하나는 뺄 수 없다.
  */
 export function RegionSheet({
   districts,
   regions,
-  max,
   myRegionOnly,
   saving,
   error,
@@ -20,7 +19,6 @@ export function RegionSheet({
 }: {
   districts: readonly District[];
   regions: readonly string[];
-  max: number;
   myRegionOnly: boolean;
   saving: boolean;
   error?: string;
@@ -103,7 +101,7 @@ export function RegionSheet({
               />
               내 지역만 보기
             </label>
-            {picked.length < max && (
+            {rest.length > 0 && (
               <button
                 type="button"
                 className={styles.add}
@@ -133,8 +131,7 @@ export function RegionSheet({
               ))}
             </ul>
             <p className={styles.help}>
-              {max}곳까지 고를 수 있어요. 비대면 스터디는 지역과 관계없이
-              보여요.
+              비대면 스터디는 지역과 관계없이 보여요.
             </p>
             {error && (
               <p className={styles.error} role="alert">

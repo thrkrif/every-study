@@ -360,7 +360,6 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
         <RegionSheet
           districts={districtsOf(meta.data.regions)}
           regions={myRegions}
-          max={meta.data.profile.maxRegions}
           myRegionOnly={myRegionOnlyPreferred}
           saving={saveRegions.isPending}
           error={

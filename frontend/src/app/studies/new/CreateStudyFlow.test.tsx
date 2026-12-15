@@ -29,7 +29,6 @@ const META = {
     { code: "IT", name: "IT·개발", children: [] },
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
-  profile: { maxRegions: 3 },
   online: {
     meetingServices: [
       {

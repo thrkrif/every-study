@@ -23,7 +23,6 @@ export type MetaOptions = {
   topics: CodeOption[];
   jobs: CodeOption[];
   regions: RegionOption[];
-  profile: { maxRegions: number };
   study: {
     capacityMin: number;
     capacityMax: number;

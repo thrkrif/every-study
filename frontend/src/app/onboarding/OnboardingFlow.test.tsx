@@ -21,7 +21,6 @@ const META = {
     },
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
-  profile: { maxRegions: 3 },
   online: {
     meetingServices: [
       {

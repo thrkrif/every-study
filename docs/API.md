@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.49"
+version: "0.50"
 based_on:
-  - docs/PRD.md@0.29
-  - docs/ARCHITECTURE.md@0.25
-  - docs/DATA-MODEL.md@0.41
+  - docs/PRD.md@0.30
+  - docs/ARCHITECTURE.md@0.26
+  - docs/DATA-MODEL.md@0.42
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -180,7 +180,7 @@ covers:
 |---|---|
 | `nickname` | 2~20자의 한글(완성형)·영문·숫자·밑줄(`_`). 앞뒤 공백은 서버가 잘라 낸다. 다른 회원이 쓰면 `409 NICKNAME_TAKEN` |
 | `jobCode` | 직군 대분류(필수), 또는 그 아래 세부 직무를 골랐으면 그 코드. `/meta/options`의 `jobs` 어느 단계의 코드든 된다 |
-| `regionCodes` | 내 지역. **권역** 코드 1~`profile.maxRegions`개, 중복 없음 (`/meta/options`의 `regions`에서 `selectable: true`인 코드). 순서는 저장하지 않고 응답은 `regions` 순서다 (PRD 4.1) |
+| `regionCodes` | 내 지역. **권역** 코드 1개 이상(상한 없음, PRD 4.1 v0.30), 중복 없음 (`/meta/options`의 `regions`에서 `selectable: true`인 코드). 순서는 저장하지 않고 응답은 `regions` 순서다 (PRD 4.1) |
 
 형식이 틀리면 `400 VALIDATION_FAILED`이고 `errors`에 필드가 담긴다.
 
@@ -232,7 +232,6 @@ covers:
               { "code": "GYEONGGI", "name": "경기", "selectable": false,
                 "children": [{ "code": "GYEONGGI_SOUTH", "name": "경기 남부", "selectable": true,
                                "description": "수원·용인·화성·오산·평택·안성", "children": [] }] }],
-  "profile": { "maxRegions": 3 },
   "study":   { "capacityMin": 2, "capacityMax": 6, "openableDays": 14,
                "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30,
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },

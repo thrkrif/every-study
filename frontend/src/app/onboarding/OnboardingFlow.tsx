@@ -241,15 +241,13 @@ function OnboardingForm() {
               주로 어디서 스터디하나요?
             </h1>
             <p className={styles.help}>
-              {meta.data
-                ? `집·학교·회사 근처처럼 ${meta.data.profile.maxRegions}곳까지 고를 수 있어요. 다른 지역의 스터디도 찾아보고 신청할 수 있어요.`
-                : "다른 지역의 스터디도 찾아보고 신청할 수 있어요."}
+              집·학교·회사 근처처럼 여러 곳을 골라도 돼요. 다른 지역의 스터디도
+              찾아보고 신청할 수 있어요.
             </p>
             {meta.data && (
               <RegionPicker
                 districts={districts}
                 values={regions}
-                max={meta.data.profile.maxRegions}
                 onChange={(values) => {
                   setRegions(values);
                   clearServerError("region");

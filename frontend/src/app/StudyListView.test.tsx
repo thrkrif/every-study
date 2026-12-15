@@ -14,7 +14,6 @@ const META = {
     { code: "LANGUAGE", name: "어학", children: [] },
   ],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
-  profile: { maxRegions: 3 },
   online: {
     meetingServices: [
       {

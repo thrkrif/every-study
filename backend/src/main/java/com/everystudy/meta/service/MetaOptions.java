@@ -9,16 +9,9 @@ import java.util.List;
  * @param topics  스터디 주제
  * @param jobs    직군. 대분류마다 세부 직무를 {@code children} 으로 둔다
  * @param regions 지역(권역). 경기 권역은 고를 수 없는 묶음 "경기"의 {@code children} 에 둔다 (PRD 4.3)
- * @param profile 회원 프로필 입력에 쓰는 값
  */
 public record MetaOptions(
-        List<Option> topics,
-        List<Option> jobs,
-        List<Region> regions,
-        Profile profile,
-        Study study,
-        Checkin checkin,
-        Online online) {
+        List<Option> topics, List<Option> jobs, List<Region> regions, Study study, Checkin checkin, Online online) {
 
     /** 코드 하나. 아래 단계가 없으면 {@code children} 은 빈 목록이다. */
     public record Option(String code, String name, List<Option> children) {}
@@ -30,9 +23,6 @@ public record MetaOptions(
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Region(String code, String name, boolean selectable, String description, List<Region> children) {}
-
-    /** @param maxRegions 내 지역으로 고를 수 있는 최대 개수 (PRD 4.1) */
-    public record Profile(int maxRegions) {}
 
     /**
      * 개설 화면이 쓰는 값.

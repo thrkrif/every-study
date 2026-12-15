@@ -17,7 +17,6 @@ const NOW = new Date("2026-11-18T01:00:00Z");
 const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
-  profile: { maxRegions: 3 },
   online: {
     meetingServices: [
       {

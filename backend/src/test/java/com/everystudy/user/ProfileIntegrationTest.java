@@ -4,6 +4,7 @@ import static com.everystudy.auth.FakeSocialProvider.kakaoUser;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.everystudy.auth.FakeSocialProvider;
+import com.everystudy.common.code.RegionCode;
 import com.everystudy.support.IntegrationTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.Arrays;
@@ -116,23 +117,16 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("내 지역은 1~3개이고 겹칠 수 없으며, 묶음 이름(GYEONGGI)은 고를 수 없다")
+    @DisplayName("내 지역은 1개 이상이고 개수 상한이 없다(권역 전부도 된다). 겹칠 수 없고 묶음 이름(GYEONGGI)은 고를 수 없다")
     void regionCountAndCodes() {
         assertThat(putProfile(access, "준비생", "IT", "SEOUL", "INCHEON", "GYEONGGI_SOUTHWEST"))
                 .hasStatusOk();
 
         MvcTestResult none = putProfile(access, "준비생", "IT");
-        MvcTestResult four = putProfile(access, "준비생", "IT", "SEOUL", "INCHEON", "BUSAN", "JEJU");
         MvcTestResult twice = putProfile(access, "준비생", "IT", "SEOUL", "SEOUL");
         MvcTestResult group = putProfile(access, "준비생", "IT", "GYEONGGI");
 
         assertThat(none)
-                .hasStatus(400)
-                .bodyJson()
-                .extractingPath("$.errors[*].field")
-                .asArray()
-                .containsExactly("regionCodes");
-        assertThat(four)
                 .hasStatus(400)
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
@@ -152,6 +146,10 @@ class ProfileIntegrationTest extends IntegrationTestSupport {
                 .containsExactly("regionCodes[0]");
         assertThat(jdbc.queryForObject("SELECT region_codes FROM user", String.class))
                 .isEqualTo("SEOUL,GYEONGGI_SOUTHWEST,INCHEON");
+        String[] all = Arrays.stream(RegionCode.values()).map(Enum::name).toArray(String[]::new);
+        assertThat(putProfile(access, "준비생", "IT", all)).hasStatusOk();
+        assertThat(jdbc.queryForObject("SELECT region_codes FROM user", String.class))
+                .isEqualTo(String.join(",", all));
     }
 
     @Test

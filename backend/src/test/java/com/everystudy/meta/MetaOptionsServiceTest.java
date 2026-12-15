@@ -7,7 +7,6 @@ import com.everystudy.meta.service.MetaOptions;
 import com.everystudy.meta.service.MetaOptionsService;
 import com.everystudy.study.service.OnlineMeetingProperties;
 import com.everystudy.study.service.StudyProperties;
-import com.everystudy.user.service.ProfileProperties;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,7 +20,6 @@ class MetaOptionsServiceTest {
         return new MetaOptionsService(
                         study,
                         attendance,
-                        new ProfileProperties(3),
                         new OnlineMeetingProperties(List.of(
                                 new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg")))))
                 .options();
@@ -68,7 +66,6 @@ class MetaOptionsServiceTest {
                         "GYEONGGI_NORTHEAST");
         assertThat(gyeonggi.children().getFirst().description()).isEqualTo("수원·용인·화성·오산·평택·안성");
         assertThat(options.regions().get(2).code()).isEqualTo("INCHEON");
-        assertThat(options.profile()).isEqualTo(new MetaOptions.Profile(3));
         assertThat(options.online().meetingServices())
                 .containsExactly(new MetaOptions.MeetingService("DISCORD", "디스코드", List.of("discord.gg")));
         assertThat(options.topics())

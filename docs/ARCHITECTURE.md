@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.25"
+version: "0.26"
 based_on:
-  - docs/PRD.md@0.29
+  - docs/PRD.md@0.30
 covers:
   - backend/src/main/java/com/everystudy/common/**
   - frontend/src/lib/api/**
@@ -52,7 +52,7 @@ covers:
 | 모듈 | 책임 | PRD |
 |---|---|---|
 | `auth` | 소셜 로그인, 토큰 발급·갱신·폐기 | 4.1 |
-| `user` | 프로필(닉네임·직군·내 지역 1~3개), 탈퇴·익명화 | 4.1, 4.10 |
+| `user` | 프로필(닉네임·직군·내 지역), 탈퇴·익명화 | 4.1, 4.10 |
 | `study` | 스터디·희망 직군·입장 기준, 일정(날짜·시작·진행 시간)·장소 수정, 참여 신청·취소(정원), 정원 변경, 주최자 승계, 상태·종료, 대기 신청 | 4.2~4.4, 4.13A, 4.14 |
 | `attendance` | 체크인, 일회용 코드, 자동 판정(세션 무효, 노쇼 후보), 이의 신청(`appeal`)과 내 출석 기록 조회. 이의가 스터디(주최자 확인)와 `trust`(출석 이벤트)를 모두 읽어서 `study`가 참조하는 `trust`에 둘 수 없다 (T-034) | 4.6, 4.9 |
 | `trust` | 출석 이벤트 기록(다른 모듈은 공개 서비스로 기록을 요청), 출석률 집계, 참여자·주최자 제재 | 4.7, 4.8, 4.13B~D |
@@ -146,7 +146,7 @@ covers:
 ### 4.9 정책 설정값 (제안)
 - MVP는 `@ConfigurationProperties`(YAML)로 **타입 있는 설정**을 둔다: 체크인 반경, 체크인 시간창, 출석·지각 경계, 취소 기준, 주최자 감점·제재 단계, 최근 N회, 신규 기준 등 (값은 PRD).
 - 설정 객체는 그 값을 쓰는 모듈의 `service` 패키지에 `everystudy.<모듈>` 접두사로 둔다(예: 정원 범위와 개설 입력 단위는 `study`, 체크인 반경은 `attendance`). 현재 시각이나 설정값에 따라 달라지는 입력 검사는 서비스가 하고, 실패하면 형식 오류와 같은 `400 VALIDATION_FAILED`로 응답한다(`common/error`의 `InvalidInputException`). 클라이언트가 알아야 하는 값은 `meta` 모듈이 이 객체들을 읽어 `GET /meta/options`로 내려준다. 클라이언트는 수치를 따로 갖지 않는다.
-- 내 지역 상한은 `everystudy.user.max-regions`(PRD 4.1), 비대면 회의 링크로 받는 서비스와 호스트는 `everystudy.study.online.meeting-services`(서비스 코드·이름·호스트, PRD 4.2)다.
+- 비대면 회의 링크로 받는 서비스와 호스트는 `everystudy.study.online.meeting-services`(서비스 코드·이름·호스트, PRD 4.2)다.
 - 코드 곳곳에서 숫자를 직접 쓰지 않고 설정 객체를 주입한다. 운영 중 무배포 변경이 필요해지면 DB 설정 테이블로 옮긴다 (그때 ADR 추가).
 
 ## 5. 데이터 설계 원칙 (제안)

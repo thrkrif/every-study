@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.41"
+version: "0.42"
 based_on:
-  - docs/PRD.md@0.29
-  - docs/ARCHITECTURE.md@0.25
+  - docs/PRD.md@0.30
+  - docs/ARCHITECTURE.md@0.26
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -60,7 +60,7 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 | id | BIGINT PK | |
 | nickname | VARCHAR(20) NULL | 온보딩에서 정한다. 탈퇴 시 비운다 (화면은 "탈퇴한 사용자") |
 | email | VARCHAR(255) NULL | 이메일 알림용. 소셜 공급자가 확인한 이메일만 저장하고, 없으면 `NULL`. 탈퇴 시 삭제 |
-| region_codes | VARCHAR(100) NULL | 내 지역. **권역** 코드 1~3개(상한은 설정 `everystudy.user.max-regions`)를 화면 순서로 쉼표로 이어 저장한다(예: `GYEONGGI_SOUTH,BUSAN`). 온보딩에서 정한다. 탈퇴 시 비운다 (PRD 4.1) |
+| region_codes | VARCHAR(255) NULL | 내 지역. **권역** 코드 1개 이상(상한 없음, 권역 20개를 모두 골라도 212자. `V26`이 100자에서 넓힘)을 화면 순서로 쉼표로 이어 저장한다(예: `GYEONGGI_SOUTH,BUSAN`). 온보딩에서 정한다. 탈퇴 시 비운다 (PRD 4.1) |
 | job_code | VARCHAR(30) NULL | 내 직군. 대분류 코드, 또는 세부 직무를 골랐으면 그 코드 하나. 온보딩에서 정한다 (대분류는 필수, 세부는 선택. PRD 4.1) |
 | role | VARCHAR(10) | `USER` / `ADMIN`. `ADMIN`은 설정 목록(`everystudy.admin.emails`, 환경변수 `ADMIN_EMAILS`)에 있는 이메일로 소셜 로그인할 때 올라간다 (PLAN D-10). 내리는 일은 운영 DB 에서 직접 한다 |
 | status | VARCHAR(12) | `ACTIVE` / `WITHDRAWN` |
