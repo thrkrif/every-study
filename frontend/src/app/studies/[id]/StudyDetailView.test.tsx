@@ -225,7 +225,7 @@ describe("StudyDetailView", () => {
     );
     expect(conditions.getByText("디스코드")).toHaveAttribute(
       "data-tone",
-      "neutral",
+      "online",
     );
     expect(
       screen.queryByRole("link", { name: "회의 들어가기" }),

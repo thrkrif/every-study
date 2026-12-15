@@ -147,7 +147,7 @@ export function StudyDetailView({
                 (tag) => (
                   <li
                     key={tag.text}
-                    className={`${styles.condition} ${tag.tone === "neutral" ? "" : venueStyles[tag.tone]}`}
+                    className={`${styles.condition} ${venueStyles[tag.tone]}`}
                     data-tone={tag.tone}
                   >
                     {tag.text}

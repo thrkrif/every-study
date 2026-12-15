@@ -62,7 +62,7 @@ export function StudyCard({
             (tag) => (
               <li
                 key={tag.text}
-                className={`${styles.tag} ${tag.tone === "neutral" ? "" : venueStyles[tag.tone]}`}
+                className={`${styles.tag} ${venueStyles[tag.tone]}`}
                 data-tone={tag.tone}
               >
                 {tag.text}
