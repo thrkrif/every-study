@@ -43,9 +43,12 @@ type Props = {
 const CLOCK_TICK_MS = 15_000;
 
 /**
- * 체크인 (PRD 5장 SCR-07, PLAN T-029). 대면 스터디의 참여자·주최자가 쓴다. 버튼을 누른 순간에만 위치를 받아 보내고,
- * 위치를 쓸 수 없으면(권한 거부·GPS 실패) 주최자가 보여 주는 일회용 코드로 체크인한다(PRD 4.6).
- * 주최자는 체크인한 뒤 코드를 받아 보여 주고, 참여자의 체크인 여부를 본다.
+ * 체크인 (PRD 5장 SCR-07, PLAN T-029·T-089). 참여자·주최자가 쓴다.
+ * - 대면: 버튼을 누른 순간에만 위치를 받아 보내고, 위치를 쓸 수 없으면(권한 거부·GPS 실패) 주최자가 보여 주는
+ *   일회용 코드로 체크인한다(PRD 4.6). 주최자는 체크인한 뒤 코드를 받아 보여 준다.
+ * - 비대면: 위치를 묻지 않는다. 주최자는 "체크인하고 코드 받기" 한 번으로 체크인과 코드 발급을 하고(API 5장),
+ *   참여자는 화상 통화에서 들은 코드를 입력한다.
+ * 주최자는 참여자의 체크인 여부를 본다.
  */
 export function CheckinView({
   id,
@@ -66,10 +69,7 @@ export function CheckinView({
   const attendance = useQuery({
     queryKey: ["attendance", studyId],
     queryFn: ({ signal }) => fetchAttendance(studyId!, signal),
-    enabled:
-      member &&
-      study.data?.status === "ACTIVE" &&
-      study.data.kind === "OFFLINE",
+    enabled: member && study.data?.status === "ACTIVE",
   });
 
   if (studyId === undefined || isApiError(study.error, "NOT_FOUND")) {
@@ -102,15 +102,6 @@ export function CheckinView({
   }
   if (data.status !== "ACTIVE") {
     return <Message text="끝났거나 열리지 않은 스터디예요." {...back} />;
-  }
-  if (data.kind === "ONLINE") {
-    // 비대면 체크인(주최자 코드 발급, 참여자 코드 입력) 화면은 PLAN T-089 에서 만든다
-    return (
-      <Message
-        text={"비대면 스터디의 체크인 화면은 준비 중이에요."}
-        {...back}
-      />
-    );
   }
   if (!attendance.data) return <Loading />;
 
@@ -175,7 +166,10 @@ function CheckinPanel({
   const fail = (error: unknown, again: () => void) => {
     setNotice({ text: checkinErrorText(error, radiusM), tone: "error" });
     setRetry(isApiError(error, "LOCK_TIMEOUT") ? () => again : null);
-    if (isApiError(error, "STUDY_CLOSED")) {
+    if (
+      isApiError(error, "STUDY_CLOSED") ||
+      isApiError(error, "CHECKIN_METHOD_NOT_ALLOWED")
+    ) {
       void queryClient.invalidateQueries({ queryKey: ["study", study.id] });
     }
   };
@@ -255,10 +249,15 @@ function CheckinPanel({
       setNotice(null);
       setRetry(null);
     },
-    onSuccess: setIssued,
+    onSuccess: (data) => {
+      setIssued(data);
+      // 비대면은 첫 발급이 주최자 체크인이기도 하다
+      refresh();
+    },
     onError: (error) => fail(error, () => issue.mutate()),
   });
 
+  const online = study.kind === "ONLINE";
   const phase = checkinWindowOf(study, current);
   const mine = attendance.mine;
   const busy = locate.isPending || byCode.isPending || issue.isPending;
@@ -277,6 +276,52 @@ function CheckinPanel({
     <Button variant="secondary" disabled={busy} onClick={retry}>
       다시 시도
     </Button>
+  );
+
+  /** 코드 입력. 대면은 위치를 쓸 수 없을 때, 비대면 참여자는 처음부터 쓴다 */
+  const codeForm = (guide: string, locationRetry: boolean) => (
+    <form
+      className={styles.codeForm}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (codeValid) byCode.mutate(code);
+      }}
+    >
+      <p className={styles.band}>{guide}</p>
+      {noticeLine}
+      <TextField
+        label="체크인 코드"
+        value={code}
+        onChange={(value) => setCode(value.replace(/\D/g, "").slice(0, 6))}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        hint="숫자 6자리"
+      />
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={busy || !codeValid}
+        pending={byCode.isPending}
+        pendingLabel="확인하는 중…"
+      >
+        코드로 체크인
+      </Button>
+      {retryButton}
+      {locationRetry && (
+        <Button
+          variant="text"
+          disabled={busy}
+          onClick={() => {
+            setCodeReason(null);
+            setNotice(null);
+            setRetry(null);
+          }}
+        >
+          위치로 다시 시도
+        </Button>
+      )}
+    </form>
   );
 
   return (
@@ -305,6 +350,27 @@ function CheckinPanel({
           <div>
             <dt>장소</dt>
             <dd>{study.place.name}</dd>
+          </div>
+        )}
+        {online && (
+          <div>
+            <dt>진행</dt>
+            <dd>
+              비대면
+              {study.meetingUrl && (
+                <>
+                  {" · "}
+                  <a
+                    href={study.meetingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.link}
+                  >
+                    회의 들어가기
+                  </a>
+                </>
+              )}
+            </dd>
           </div>
         )}
       </dl>
@@ -337,6 +403,28 @@ function CheckinPanel({
               ? ""
               : "\n체크인하지 않았으면 노쇼 후보가 되고, 알림을 받은 뒤 이의를 신청할 수 있어요."}
           </p>
+        ) : online && host ? (
+          <>
+            <p className={styles.band}>
+              누르면 체크인되고 참여자에게 알려 줄 코드가 나와요.
+            </p>
+            {noticeLine}
+            <Button
+              variant="primary"
+              disabled={busy}
+              pending={issue.isPending}
+              pendingLabel="체크인하는 중…"
+              onClick={() => issue.mutate()}
+            >
+              체크인하고 코드 받기
+            </Button>
+            {retryButton}
+          </>
+        ) : online ? (
+          codeForm(
+            "주최자가 화상 통화에서 알려 주는 코드 6자리를 입력해 주세요.",
+            false,
+          )
         ) : codeReason === null ? (
           <>
             <p className={styles.band}>
@@ -356,48 +444,7 @@ function CheckinPanel({
             {retryButton}
           </>
         ) : (
-          <form
-            className={styles.codeForm}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (codeValid) byCode.mutate(code);
-            }}
-          >
-            <p className={styles.band}>{codeGuide(codeReason)}</p>
-            {noticeLine}
-            <TextField
-              label="체크인 코드"
-              value={code}
-              onChange={(value) =>
-                setCode(value.replace(/\D/g, "").slice(0, 6))
-              }
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              hint="주최자 화면의 숫자 6자리"
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={busy || !codeValid}
-              pending={byCode.isPending}
-              pendingLabel="확인하는 중…"
-            >
-              코드로 체크인
-            </Button>
-            {retryButton}
-            <Button
-              variant="text"
-              disabled={busy}
-              onClick={() => {
-                setCodeReason(null);
-                setNotice(null);
-                setRetry(null);
-              }}
-            >
-              위치로 다시 시도
-            </Button>
-          </form>
+          codeForm(codeGuide(codeReason), true)
         )}
       </section>
 
@@ -406,7 +453,11 @@ function CheckinPanel({
           <h2 id="checkin-code" className={styles.sectionTitle}>
             체크인 코드
           </h2>
-          <p className={styles.sub}>위치가 안 잡히는 참여자에게 보여 주세요.</p>
+          <p className={styles.sub}>
+            {online
+              ? "화상 통화에서 참여자에게 알려 주세요."
+              : "위치가 안 잡히는 참여자에게 보여 주세요."}
+          </p>
           {issued && (
             <>
               <p className={`${styles.code} num`} aria-label="발급한 코드">

@@ -178,3 +178,9 @@
   text-align: center;
   white-space: pre-line;
 }
+
+.link {
+  color: var(--color-primary);
+  font-weight: var(--text-label-weight);
+  text-decoration: underline;
+}

@@ -411,6 +411,116 @@ describe("CheckinView", () => {
     expect(screen.queryByLabelText("체크인 코드")).not.toBeInTheDocument();
   });
 
+  describe("비대면", () => {
+    const ONLINE = {
+      ...DETAIL,
+      kind: "ONLINE",
+      place: null,
+      districtCode: null,
+      meetingService: "DISCORD",
+      meetingUrl: "https://discord.gg/abc",
+    };
+
+    it("주최자는 한 번 눌러 체크인하고 코드를 받는다", async () => {
+      let issued = false;
+      mock({
+        detail: { ...ONLINE, myState: "HOST" },
+        extra: (path, method) => {
+          if (path === "/studies/1/checkin-code" && method === "PUT") {
+            issued = true;
+            return json(200, {
+              code: "135790",
+              expiresAt: "2026-11-20T05:30:00Z",
+            });
+          }
+          if (path === "/studies/1/attendance" && issued) {
+            return json(200, {
+              mine: {
+                checkedIn: true,
+                result: "ATTENDED",
+                method: "ONLINE_HOST",
+                checkedInAt: "2026-11-20T04:55:00Z",
+              },
+              members: [
+                { userId: 7, nickname: "주최자", checkedIn: true },
+                { userId: 8, nickname: "참여자", checkedIn: false },
+              ],
+            });
+          }
+          return undefined;
+        },
+      });
+      const getPosition = renderCheckin(OPEN);
+      const user = userEvent.setup();
+
+      expect(
+        screen.queryByRole("button", { name: "체크인하기" }),
+      ).not.toBeInTheDocument();
+      await user.click(
+        await screen.findByRole("button", { name: "체크인하고 코드 받기" }),
+      );
+
+      expect(await screen.findByLabelText("발급한 코드")).toHaveTextContent(
+        "135790",
+      );
+      expect(
+        await screen.findByText("출석으로 체크인했어요"),
+      ).toBeInTheDocument();
+      // 체크인 현황에 주최자의 방법(ONLINE_HOST)이 보인다
+      expect(screen.getByText(/코드 발급으로 체크인/)).toBeInTheDocument();
+      expect(
+        screen.getByText("화상 통화에서 참여자에게 알려 주세요."),
+      ).toBeInTheDocument();
+      expect(getPosition).not.toHaveBeenCalled();
+      expect(calls("POST", "/studies/1/checkins")).toHaveLength(0);
+    });
+
+    it("참여자는 위치를 묻지 않고 처음부터 코드를 입력한다", async () => {
+      mock({
+        detail: ONLINE,
+        extra: (path, method) =>
+          path === "/studies/1/checkins/code" && method === "POST"
+            ? json(200, { result: "ATTENDED" })
+            : undefined,
+      });
+      const getPosition = renderCheckin(OPEN);
+      const user = userEvent.setup();
+
+      await user.type(await screen.findByLabelText("체크인 코드"), "246810");
+      await user.click(screen.getByRole("button", { name: "코드로 체크인" }));
+
+      expect(
+        await screen.findByText("출석으로 체크인했어요."),
+      ).toBeInTheDocument();
+      expect(getPosition).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole("button", { name: "위치로 다시 시도" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "회의 들어가기" }),
+      ).toHaveAttribute("href", "https://discord.gg/abc");
+    });
+
+    it("주최자 체크인 전이면 주최자를 기다리라고 안내한다", async () => {
+      mock({
+        detail: ONLINE,
+        extra: (path, method) =>
+          path === "/studies/1/checkins/code" && method === "POST"
+            ? problem(422, "HOST_NOT_CHECKED_IN")
+            : undefined,
+      });
+      renderCheckin(OPEN);
+      const user = userEvent.setup();
+
+      await user.type(await screen.findByLabelText("체크인 코드"), "246810");
+      await user.click(screen.getByRole("button", { name: "코드로 체크인" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "주최자가 아직 체크인하지 않았어요.",
+      );
+    });
+  });
+
   it("참여자가 아니면 체크인할 수 없다고 안내한다", async () => {
     mock({ detail: { ...DETAIL, myState: "NONE" } });
     renderCheckin(OPEN);
