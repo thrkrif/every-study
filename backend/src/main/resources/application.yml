@@ -102,7 +102,7 @@ everystudy:
           name: 줌
           hosts: [zoom.us]
         - code: ZEP
-          name: 젭
+          name: ZEP
           hosts: [zep.us]
         - code: GOOGLE_MEET
           name: 구글 미트
