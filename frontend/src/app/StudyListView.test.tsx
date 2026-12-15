@@ -252,7 +252,7 @@ describe("StudyListView", () => {
       });
     });
 
-    it("회원은 내 지역이 기본으로 켜져 내 권역들로 부르고, 지역 필터는 숨긴다", async () => {
+    it("회원은 내 지역이 기본으로 켜져 내 권역들로 부르고, 지역 필터에서도 내 지역이 골라져 있다", async () => {
       renderList();
 
       expect(
@@ -263,9 +263,28 @@ describe("StudyListView", () => {
           "GYEONGGI_SOUTH,SEOUL",
         ),
       );
-      expect(
-        screen.queryByRole("group", { name: "지역" }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "내 지역" })).toBeChecked();
+    });
+
+    it("지역 필터에서 다른 지역을 고르면 내 지역이 꺼지고, 내 지역을 다시 고르면 켜진다", async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await user.click(await screen.findByRole("radio", { name: "서울" }));
+      await waitFor(() =>
+        expect(listQueries.at(-1)?.get("regionCodes")).toBe("SEOUL"),
+      );
+      expect(screen.getByRole("button", { name: /내 지역/ })).toHaveAttribute(
+        "data-active",
+        "false",
+      );
+
+      await user.click(screen.getByRole("radio", { name: "내 지역" }));
+      await waitFor(() =>
+        expect(listQueries.at(-1)?.get("regionCodes")).toBe(
+          "GYEONGGI_SOUTH,SEOUL",
+        ),
+      );
     });
 
     it("내 지역 시트에서 내 지역만 보기를 끄고 적용하면 지역 없이 부르고, 다음에도 꺼진 채로 연다", async () => {
