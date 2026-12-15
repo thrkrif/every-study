@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.83"
+version: "0.84"
 based_on:
   - docs/PRD.md@0.31
   - docs/ARCHITECTURE.md@0.26
-  - docs/DATA-MODEL.md@0.43
-  - docs/API.md@0.51
+  - docs/DATA-MODEL.md@0.44
+  - docs/API.md@0.52
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -336,13 +336,8 @@ based_on:
 - [x] T-095 [BE] 내 지역 개수 제한 없애기
   - FR: FR-0106
 
-- [ ] T-098 [BE] 이의에서 주최자 의견 걷어내기
-  - 선행: T-100 · 결정 D-26
-  - 참조: PRD 4.9 v0.31, API 5장, DATA-MODEL 5장(`appeal`), T-034·T-056(바꾸는 작업)
-  - 완료: `GET /studies/{id}/appeals`, `PUT /appeals/{id}/host-opinion`과 요청 DTO·서비스 메서드 제거 · 이의 응답(내 이의·운영자 큐)에서 `hostOpinion` 제거 · `appeal.host_opinion` 컬럼은 새 Flyway 마이그레이션으로 삭제 · 테스트: 두 경로가 `404`(없는 경로), 운영자 결정이 그대로 동작
+- [x] T-098 [BE] 이의에서 주최자 의견 걷어내기
   - FR: FR-0902
-  - 문서: API 5장·1장(`APPEAL_CLOSED` 설명), DATA-MODEL 5장
-  - 병합 보류: DB 마이그레이션·공개 API 제거 (AGENTS.md 4장)
 
 - [x] T-099 [BE] 사용자 신고는 함께 참여한 사람만
   - FR: FR-1101

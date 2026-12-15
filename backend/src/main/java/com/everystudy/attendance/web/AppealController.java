@@ -6,13 +6,11 @@ import com.everystudy.common.security.LoginUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -37,19 +35,6 @@ class AppealController {
             @PathVariable long eventId,
             @Valid @RequestBody AppealRequest request) {
         return appeals.file(user.userId(), eventId, request.reason().strip());
-    }
-
-    @PutMapping("/api/v1/appeals/{id}/host-opinion")
-    AppealService.View hostOpinion(
-            @AuthenticationPrincipal LoginUser user,
-            @PathVariable long id,
-            @Valid @RequestBody HostOpinionRequest request) {
-        return appeals.writeHostOpinion(user.userId(), id, request.opinion().strip());
-    }
-
-    @GetMapping("/api/v1/studies/{studyId}/appeals")
-    List<AppealService.HostView> studyAppeals(@AuthenticationPrincipal LoginUser user, @PathVariable long studyId) {
-        return appeals.forStudy(user.userId(), studyId);
     }
 
     @GetMapping("/api/v1/me/appeals")
