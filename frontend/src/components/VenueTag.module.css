@@ -1,0 +1,12 @@
+/* 진행 방식 칩의 색 (T-093, DESIGN 4장). 카드·상세의 조건 칩 클래스에 덧붙인다 */
+.offline {
+  background: var(--color-offline-bg);
+  color: var(--color-offline);
+  font-weight: 600;
+}
+
+.online {
+  background: var(--color-online-bg);
+  color: var(--color-online);
+  font-weight: 600;
+}

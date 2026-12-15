@@ -12,7 +12,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
-import { meetingServiceName, onlineLabel } from "@/lib/meeting";
+import { meetingServiceName, venueTags } from "@/lib/meeting";
 import { fetchStudy } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
@@ -28,6 +28,7 @@ import {
 import { formatDuration } from "../new/rules";
 import { StudyActions } from "./StudyActions";
 import styles from "./StudyDetailView.module.css";
+import venueStyles from "@/components/VenueTag.module.css";
 
 type DetailViewProps = {
   /** 주소의 id. 숫자가 아니면 없는 스터디로 본다 */
@@ -113,10 +114,9 @@ export function StudyDetailView({
             <div className={styles.chips}>
               <StatusChip phase={phase} />
               <span className={styles.sub}>
-                {names.get(data.topicCode) ?? data.topicCode} ·{" "}
-                {data.kind === "ONLINE"
-                  ? onlineLabel(data.meetingService, meetingServices)
-                  : districtLabel(data.districtCode ?? "")}
+                {names.get(data.topicCode) ?? data.topicCode}
+                {data.kind === "OFFLINE" &&
+                  ` · ${districtLabel(data.districtCode ?? "")}`}
               </span>
             </div>
             <h1 className={styles.title}>{data.title}</h1>
@@ -143,6 +143,17 @@ export function StudyDetailView({
 
           <Section title="참여 조건">
             <ul className={styles.conditions}>
+              {venueTags(data.kind, data.meetingService, meetingServices).map(
+                (tag) => (
+                  <li
+                    key={tag.text}
+                    className={`${styles.condition} ${tag.tone === "neutral" ? "" : venueStyles[tag.tone]}`}
+                    data-tone={tag.tone}
+                  >
+                    {tag.text}
+                  </li>
+                ),
+              )}
               {entryCriteriaTexts(data.entryCriteria).map((text) => (
                 <li key={text} className={styles.condition}>
                   {text === "누구나" ? "입장 기준 없음" : text}

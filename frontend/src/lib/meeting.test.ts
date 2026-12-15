@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MeetingService } from "./api/meta";
-import { meetingServiceOf, onlineLabel } from "./meeting";
+import { meetingServiceOf, onlineLabel, venueTags } from "./meeting";
 
 const SERVICES: MeetingService[] = [
   { code: "DISCORD", name: "디스코드", hosts: ["discord.gg", "discord.com"] },
@@ -35,5 +35,20 @@ describe("onlineLabel", () => {
   it("서비스 이름을 붙이고, 모르면 비대면만 쓴다", () => {
     expect(onlineLabel("DISCORD", SERVICES)).toBe("비대면 · 디스코드");
     expect(onlineLabel(null, SERVICES)).toBe("비대면");
+  });
+});
+
+describe("venueTags", () => {
+  it("대면은 대면 칩 하나, 비대면은 비대면 칩과 회의 서비스 칩을 준다", () => {
+    expect(venueTags("OFFLINE", null, SERVICES)).toEqual([
+      { text: "대면", tone: "offline" },
+    ]);
+    expect(venueTags("ONLINE", "ZOOM", SERVICES)).toEqual([
+      { text: "비대면", tone: "online" },
+      { text: "줌", tone: "neutral" },
+    ]);
+    expect(venueTags("ONLINE", null, SERVICES)).toEqual([
+      { text: "비대면", tone: "online" },
+    ]);
   });
 });
