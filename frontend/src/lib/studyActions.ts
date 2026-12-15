@@ -219,13 +219,16 @@ function formatUntil(until: string): string {
 }
 
 /** 나가기 확인 창의 제목과 설명 (사전 조회 결과로 정한다) */
-export function leaveConfirmText(preview: LeavePreview): {
+export function leaveConfirmText(
+  preview: LeavePreview,
+  online = false,
+): {
   title: string;
   lines: string[];
   confirm: string;
 } {
   if (preview.hostOutcome) {
-    return hostLeaveText(preview.hostOutcome, preview.penaltyApplies);
+    return hostLeaveText(preview.hostOutcome, preview.penaltyApplies, online);
   }
   return participantLeaveText(preview.cancelType, preview.penaltyApplies);
 }
@@ -248,7 +251,11 @@ function participantLeaveText(
   return { title: "참여를 취소할까요?", lines, confirm: "참여 취소" };
 }
 
-function hostLeaveText(outcome: HostOutcome, penaltyApplies: boolean) {
+function hostLeaveText(
+  outcome: HostOutcome,
+  penaltyApplies: boolean,
+  online: boolean,
+) {
   if (outcome === "CANCELLED") {
     return {
       title: "스터디를 취소할까요?",
@@ -270,7 +277,7 @@ function hostLeaveText(outcome: HostOutcome, penaltyApplies: boolean) {
     };
   }
   const lines = [
-    "남은 참여자 중 한 명이 무작위로 새 주최자가 돼요.\n일정과 장소는 그대로예요.",
+    `남은 참여자 중 한 명이 무작위로 새 주최자가 돼요.\n일정과 ${online ? "회의 링크" : "장소"}는 그대로예요.`,
   ];
   if (penaltyApplies) {
     lines.push("시작 3시간 안이라 주최자 지표에 -1점이 기록돼요.");
@@ -303,11 +310,15 @@ export function leftNotice(result: {
  * 스터디 관리(수정·정원 변경) 실패를 한 문장으로 (PLAN T-026). `memberCount` 는 정원 감소 안내에 쓴다.
  * 필드 오류(`VALIDATION_FAILED`)는 서버가 준 칸별 문구를 이어 붙인다.
  */
-export function manageErrorText(error: unknown, memberCount: number): string {
+export function manageErrorText(
+  error: unknown,
+  memberCount: number,
+  online = false,
+): string {
   if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
   switch (error.code) {
     case "SCHEDULE_LOCKED":
-      return "참여자가 있거나 이미 시작해서 일정·장소는 바꿀 수 없어요.\n새 스터디를 만들어 주세요.";
+      return `참여자가 있거나 이미 시작해서 ${online ? "일정은" : "일정·장소는"} 바꿀 수 없어요.\n새 스터디를 만들어 주세요.`;
     case "CAPACITY_BELOW_MEMBERS":
       return `지금 참여자가 ${memberCount}명이라 그보다 적게 줄일 수 없어요.`;
     case "STUDY_CLOSED":

@@ -181,7 +181,7 @@ function ManageForm({
 type Saved = { text: string; tone: "ok" | "error" } | null;
 
 function useSave<T>(
-  memberCount: number,
+  study: Pick<StudyDetail, "memberCount" | "kind">,
   request: (input: T) => Promise<StudyDetail>,
   onSaved: (data: StudyDetail) => void,
   okText: string,
@@ -194,7 +194,14 @@ function useSave<T>(
       setSaved({ text: okText, tone: "ok" });
     },
     onError: (error) =>
-      setSaved({ text: manageErrorText(error, memberCount), tone: "error" }),
+      setSaved({
+        text: manageErrorText(
+          error,
+          study.memberCount,
+          study.kind === "ONLINE",
+        ),
+        tone: "error",
+      }),
   });
   return { saved, setSaved, mutation };
 }
@@ -224,7 +231,7 @@ function TextSection({
   const [description, setDescription] = useState(study.description);
   const [touched, setTouched] = useState(false);
   const { saved, setSaved, mutation } = useSave(
-    study.memberCount,
+    study,
     (input: { title?: string; description?: string }) =>
       updateStudy(study.id, input),
     onSaved,
@@ -296,7 +303,7 @@ function MeetingSection({
   const [url, setUrl] = useState(study.meetingUrl ?? "");
   const [touched, setTouched] = useState(false);
   const { saved, setSaved, mutation } = useSave(
-    study.memberCount,
+    study,
     (meetingUrl: string) => updateStudy(study.id, { meetingUrl }),
     onSaved,
     "회의 링크를 바꿨어요.",
@@ -396,7 +403,7 @@ function ScheduleSection({
   const sectionTitle = online ? "일정" : "일정·장소";
   const [problem, setProblem] = useState<string>();
   const { saved, setSaved, mutation } = useSave(
-    study.memberCount,
+    study,
     (input: Parameters<typeof updateStudy>[1]) => updateStudy(study.id, input),
     onSaved,
     "일정과 장소를 저장했어요.",
@@ -550,7 +557,7 @@ function CapacitySection({
 }) {
   const [capacity, setCapacity] = useState(study.capacity);
   const { saved, setSaved, mutation } = useSave(
-    study.memberCount,
+    study,
     (value: number) => changeStudyCapacity(study.id, value),
     onSaved,
     "정원을 바꿨어요.",

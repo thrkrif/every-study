@@ -137,7 +137,7 @@ export function StudyActions({ study, now, names }: Props) {
   );
 
   if (preview) {
-    const confirm = leaveConfirmText(preview);
+    const confirm = leaveConfirmText(preview, study.kind === "ONLINE");
     return (
       <div
         role="alertdialog"

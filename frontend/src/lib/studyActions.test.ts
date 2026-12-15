@@ -8,6 +8,7 @@ import {
   jobCategoryOf,
   leaveConfirmText,
   leftNotice,
+  manageErrorText,
   shouldRefetchAfter,
   type ActionContext,
 } from "./studyActions";
@@ -272,5 +273,27 @@ describe("leftNotice", () => {
     expect(leftNotice({ cancelType: "EARLY" })).toBe("참여를 취소했어요.");
     expect(leftNotice({ outcome: "CANCELLED" })).toBe("스터디를 취소했어요.");
     expect(leftNotice({ outcome: "TRANSFERRED" })).toContain("새 주최자");
+  });
+});
+
+describe("진행 방식에 맞춘 문구 (T-090)", () => {
+  it("비대면 주최를 넘길 때는 장소 대신 회의 링크가 그대로라고 안내한다", () => {
+    const preview = {
+      hostOutcome: "TRANSFERRED" as const,
+      penaltyApplies: false,
+    };
+    expect(leaveConfirmText(preview, true).lines[0]).toContain(
+      "일정과 회의 링크는 그대로예요.",
+    );
+    expect(leaveConfirmText(preview).lines[0]).toContain(
+      "일정과 장소는 그대로예요.",
+    );
+  });
+
+  it("비대면 일정 잠금 오류에는 장소를 말하지 않는다", () => {
+    const locked = new ApiError({ status: 409, code: "SCHEDULE_LOCKED" });
+    expect(manageErrorText(locked, 2, true)).toContain("일정은 바꿀 수 없어요");
+    expect(manageErrorText(locked, 2, true)).not.toContain("장소");
+    expect(manageErrorText(locked, 2)).toContain("일정·장소는 바꿀 수 없어요");
   });
 });

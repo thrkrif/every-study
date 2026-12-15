@@ -376,7 +376,8 @@ function CreateStudyForm({
               언제 만날까요?
             </h1>
             <p className={styles.band}>
-              참여자가 한 명이라도 생기면 일정과 장소는 바꿀 수 없어요.
+              참여자가 한 명이라도 생기면 일정은 바꿀 수 없어요.
+              {"\n"}대면 스터디는 장소도 바꿀 수 없어요.
             </p>
             {date && minuteOfDay !== undefined && (
               <p className={`${styles.picked} num`} aria-live="polite">
