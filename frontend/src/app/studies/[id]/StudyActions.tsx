@@ -24,6 +24,7 @@ import {
   ratedAttendance,
   shouldRefetchAfter,
 } from "@/lib/studyActions";
+import { showsCheckinLink } from "@/lib/checkin";
 import { useMetaOptions, useSession } from "@/lib/session";
 import styles from "./StudyDetailView.module.css";
 
@@ -172,12 +173,25 @@ export function StudyActions({ study, now, names }: Props) {
     );
   }
 
+  // 체크인 시간에는 체크인이 이 화면의 주요 버튼이다 (DESIGN 5장 하단 고정 CTA "체크인하기")
+  const checkin = showsCheckinLink(study, now);
+  const checkinLink = checkin && (
+    <Link
+      href={`/studies/${study.id}/checkin`}
+      className={buttonStyles.button}
+      data-variant="primary"
+    >
+      체크인하기
+    </Link>
+  );
+
   switch (action.kind) {
     case "none":
       return (
         <>
           {result}
           {action.text && <p className={styles.guide}>{action.text}</p>}
+          {checkinLink}
         </>
       );
     case "login":
@@ -267,10 +281,11 @@ export function StudyActions({ study, now, names }: Props) {
         <>
           {result}
           <p className={styles.guide}>{action.text}</p>
+          {checkinLink}
           <Link
             href={`/studies/${study.id}/chat`}
             className={buttonStyles.button}
-            data-variant="primary"
+            data-variant={checkin ? "secondary" : "primary"}
           >
             채팅
           </Link>
