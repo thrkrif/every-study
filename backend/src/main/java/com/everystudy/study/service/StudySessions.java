@@ -96,6 +96,15 @@ public class StudySessions {
         return studies.findAllById(studyIds).stream().collect(Collectors.toMap(Study::getId, Study::getTitle));
     }
 
+    /**
+     * 두 회원이 이미 시작한 스터디에 함께 참여(참여·주최)했는가. 시작 전에 나간 사람은 빠진다. 사용자 신고를 함께 참여한 사람으로
+     * 한정할 때 쓴다 (PRD 4.11 v0.31, PLAN T-099).
+     */
+    @Transactional(readOnly = true)
+    public boolean metInStartedStudy(long first, long second, Instant now) {
+        return members.metInStartedStudy(first, second, now);
+    }
+
     /** 지금 {@code ACTIVE} 인 참여자 ID (주최자 포함, 참여 순서). */
     @Transactional(readOnly = true)
     public List<Long> activeMemberIds(long studyId) {

@@ -69,9 +69,9 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     void fileAndDuplicate() {
         assertThat(report(reporter, "STUDY", studyId, "SPAM_AD", null)).hasStatus(201);
         assertCode(report(reporter, "STUDY", studyId, "ABUSE", null), 409, "ALREADY_REPORTED");
+        member(outsiderId);
         assertThat(report(reporter, "USER", outsiderId, "HARASSMENT", "불쾌한 말")).hasStatus(201);
         long message = message(outsiderId, "TEXT", null);
-        member(outsiderId);
         assertThat(report(reporter, "MESSAGE", message, "ABUSE", null)).hasStatus(201);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM report", Integer.class))
                 .isEqualTo(3);
@@ -88,6 +88,34 @@ class ReportIntegrationTest extends IntegrationTestSupport {
         assertThat(report(reporter, "USER", 999999L, "ABUSE", null)).hasStatus(404);
         assertThat(report(reporter, "MESSAGE", 999999L, "ABUSE", null)).hasStatus(404);
         assertThat(report(reporter, "STUDY", studyId, "OTHER", "상세")).hasStatus(201);
+    }
+
+    @Test
+    @DisplayName("사용자 신고는 이미 시작한 스터디에 함께 있었던 사람만 하고, 아니면 403 이다 (시작 전에 나간 사람은 함께 있지 않았다)")
+    void userReportNeedsSharedStartedStudy() {
+        // 함께 참여한 적 없음
+        assertCode(report(reporter, "USER", outsiderId, "ABUSE", null), 403, "FORBIDDEN");
+
+        // 함께 참여했지만 아직 시작 전
+        member(outsiderId);
+        jdbc.update("UPDATE study SET start_at = DATE_ADD(NOW(6), INTERVAL 1 DAY) WHERE id = ?", studyId);
+        assertCode(report(reporter, "USER", outsiderId, "ABUSE", null), 403, "FORBIDDEN");
+
+        // 시작 전에 나갔으면 시작 뒤에도 함께 있지 않았다
+        jdbc.update("UPDATE study SET start_at = DATE_SUB(NOW(6), INTERVAL 2 HOUR) WHERE id = ?", studyId);
+        jdbc.update(
+                "UPDATE study_member SET status = 'LEFT', left_at = DATE_SUB(NOW(6), INTERVAL 3 HOUR) "
+                        + "WHERE study_id = ? AND user_id = ?",
+                studyId,
+                outsiderId);
+        assertCode(report(reporter, "USER", outsiderId, "ABUSE", null), 403, "FORBIDDEN");
+
+        // 시작 뒤에 나갔으면 함께 있었다
+        jdbc.update(
+                "UPDATE study_member SET left_at = DATE_SUB(NOW(6), INTERVAL 1 HOUR) WHERE study_id = ? AND user_id = ?",
+                studyId,
+                outsiderId);
+        assertThat(report(reporter, "USER", outsiderId, "ABUSE", null)).hasStatus(201);
     }
 
     @Test
@@ -110,6 +138,7 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     @DisplayName("신고 큐는 기본이 열린 신고이고 대상 요약이 붙는다. 반려·처리 완료는 사유 필수, 한 번만, 감사 로그가 남는다")
     void queueAndHandle() throws Exception {
         report(reporter, "STUDY", studyId, "SPAM_AD", null);
+        member(outsiderId);
         report(reporter, "USER", outsiderId, "ABUSE", null);
 
         MvcTestResult queue =

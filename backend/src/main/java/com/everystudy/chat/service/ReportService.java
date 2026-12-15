@@ -87,8 +87,8 @@ public class ReportService {
 
     /**
      * 신고를 접수한다. 검사 순서: 입력(사유 {@code VALIDATION_FAILED}, {@code OTHER} 는 상세 필수, 자기 자신 신고 불가) →
-     * 대상 없음 {@code NOT_FOUND}(메시지는 시스템 메시지·지워진 메시지도 없는 것으로 본다) → 메시지는 그 방의 참여자만
-     * {@code FORBIDDEN} → 같은 대상에 열린 신고가 이미 있음 {@code ALREADY_REPORTED}.
+     * 대상 없음 {@code NOT_FOUND}(메시지는 시스템 메시지·지워진 메시지도 없는 것으로 본다) → 메시지는 그 방의 참여자만,
+     * 사용자는 이미 시작한 스터디에 함께 참여한 사람만 {@code FORBIDDEN} → 같은 대상에 열린 신고가 이미 있음 {@code ALREADY_REPORTED}.
      *
      * @return 새 신고 ID
      */
@@ -172,6 +172,10 @@ public class ReportService {
                 }
                 if (!users.findPublic(Set.of(targetId)).containsKey(targetId)) {
                     throw new BusinessException(CommonErrorCode.NOT_FOUND);
+                }
+                // 함께 참여하지 않은 사람의 무관한 신고를 막는다 (PRD 4.11 v0.31, 결정 D-27)
+                if (!sessions.metInStartedStudy(reporterId, targetId, time.now())) {
+                    throw new BusinessException(CommonErrorCode.FORBIDDEN);
                 }
             }
             case MESSAGE -> requireReportableMessage(reporterId, targetId);
