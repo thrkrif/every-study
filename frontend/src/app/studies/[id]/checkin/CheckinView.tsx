@@ -464,8 +464,8 @@ function CheckinPanel({
                 {issued.code}
               </p>
               <p className={styles.sub}>
-                {formatClockOf(issued.expiresAt)}까지 쓸 수 있어요. 새 코드를
-                받으면 이 코드는 쓸 수 없어요.
+                {formatClockOf(issued.expiresAt)}까지 쓸 수 있어요.
+                {"\n"}새 코드를 받으면 이 코드는 쓸 수 없어요.
               </p>
             </>
           )}
@@ -522,7 +522,7 @@ function codeGuide(reason: LocationFailure): string {
 
 function hostLocationText(failure: LocationFailure): string {
   return failure === "denied"
-    ? "위치 권한이 꺼져 있어요.\n주최자는 위치로 체크인해야 코드를 받을 수 있어요. 브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요."
+    ? "위치 권한이 꺼져 있어요.\n주최자는 위치로 체크인해야 코드를 받을 수 있어요.\n브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요."
     : "위치를 확인하지 못했어요.\n창가나 바깥에서 다시 눌러 주세요.";
 }
 
