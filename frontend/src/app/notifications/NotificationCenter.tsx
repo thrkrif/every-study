@@ -16,6 +16,7 @@ import {
   markNotificationRead,
   type NotificationItem,
   type NotificationPage,
+  UNREAD_COUNT_QUERY_KEY,
 } from "@/lib/api/notifications";
 import { useSession } from "@/lib/session";
 import { formatWhen } from "@/lib/studyFormat";
@@ -78,16 +79,22 @@ export function NotificationCenter({ now = () => new Date() }: CenterProps) {
   const rollback = (previous: Cache | undefined) =>
     queryClient.setQueryData(QUERY_KEY, previous);
 
+  // 헤더 배지의 안 읽은 수도 다시 읽는다 (T-102)
+  const refreshUnread = () =>
+    queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_QUERY_KEY });
+
   const read = useMutation({
     mutationFn: (id: number) => markNotificationRead(id),
     onMutate: (id) =>
       patch((item) => (item.id === id ? { ...item, read: true } : item)),
     onError: (_error, _id, previous) => rollback(previous),
+    onSettled: refreshUnread,
   });
   const readAll = useMutation({
     mutationFn: () => markAllNotificationsRead(),
     onMutate: () => patch((item) => ({ ...item, read: true })),
     onError: (_error, _vars, previous) => rollback(previous),
+    onSettled: refreshUnread,
   });
 
   if (session.status === "loading") {

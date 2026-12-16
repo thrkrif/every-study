@@ -1,12 +1,32 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { logout } from "@/lib/api/me";
+import {
+  UNREAD_COUNT_QUERY_KEY,
+  fetchUnreadCount,
+} from "@/lib/api/notifications";
 import { useSession } from "@/lib/session";
 import styles from "./HeaderMenu.module.css";
+
+/** 안 읽은 수를 다시 읽는 간격(ms). 에이전트 결정(T-102): 서버 부담과 새 알림을 알아채는 시간 사이의 기본값 */
+const UNREAD_REFRESH_MS = 60_000;
+
+/** 안 읽은 알림 배지. 0이면 그리지 않고, 99를 넘으면 "99+" 로 줄인다 */
+function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <>
+      <span className={styles.badge} aria-hidden="true">
+        {count > 99 ? "99+" : count}
+      </span>
+      <span className="visually-hidden">안 읽은 알림 {count}개</span>
+    </>
+  );
+}
 
 /**
  * 헤더 오른쪽 메뉴 (DESIGN 5장 상단 헤더). 비회원은 로그인, 회원은 스터디 만들기와 로그아웃.
@@ -20,6 +40,15 @@ export function HeaderMenu() {
   const [leaving, setLeaving] = useState(false);
   const [open, setOpen] = useState(false);
   const menuId = useId();
+  // 안 읽은 알림 수 (PRD 4.5 v0.32). 휴대폰 알림이 없으니 화면에 돌아올 때와 1분마다 다시 읽는다
+  const unread = useQuery({
+    queryKey: UNREAD_COUNT_QUERY_KEY,
+    queryFn: ({ signal }) => fetchUnreadCount(signal),
+    enabled: session.status === "member",
+    refetchInterval: UNREAD_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+  const unreadCount = unread.data ?? 0;
 
   if (session.status === "anonymous") {
     return (
@@ -59,6 +88,7 @@ export function HeaderMenu() {
         onClick={() => setOpen((value) => !value)}
       >
         메뉴
+        <UnreadBadge count={unreadCount} />
       </button>
       <div
         id={menuId}
@@ -76,6 +106,7 @@ export function HeaderMenu() {
         </Link>
         <Link href="/notifications" className={styles.item} onClick={close}>
           알림
+          <UnreadBadge count={unreadCount} />
         </Link>
         {session.me.role === "ADMIN" && (
           <Link href="/admin" className={styles.item} onClick={close}>

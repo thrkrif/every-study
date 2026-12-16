@@ -29,6 +29,7 @@ const json = (status: number, body?: unknown) =>
 const fetchMock = vi.fn<typeof fetch>();
 let loggedIn: boolean;
 let role: "USER" | "ADMIN";
+let unread: number;
 
 function renderMenu() {
   const client = new QueryClient({
@@ -47,6 +48,7 @@ describe("HeaderMenu", () => {
     vi.stubGlobal("fetch", fetchMock);
     loggedIn = true;
     role = "USER";
+    unread = 0;
     fetchMock.mockImplementation(async (url, init) => {
       const path = new URL(String(url)).pathname.replace("/api/v1", "");
       if (path === "/auth/logout" && init?.method === "POST") {
@@ -54,6 +56,8 @@ describe("HeaderMenu", () => {
         return new Response(null, { status: 204 });
       }
       if (path === "/me" && loggedIn) return json(200, { ...ME, role });
+      if (path === "/me/notifications/unread-count" && loggedIn)
+        return json(200, { count: unread });
       return json(401, { status: 401, code: "UNAUTHENTICATED" });
     });
   });
@@ -122,5 +126,30 @@ describe("HeaderMenu", () => {
 
     await user.click(screen.getByRole("link", { name: "내 스터디" }));
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("안 읽은 알림이 있으면 알림 링크와 메뉴 버튼에 수를 보인다", async () => {
+    unread = 3;
+    renderMenu();
+
+    const link = await screen.findByRole("link", { name: /알림/ });
+    expect(await screen.findAllByText("안 읽은 알림 3개")).toHaveLength(2);
+    expect(link).toHaveTextContent("3");
+    expect(screen.getByRole("button", { name: /메뉴/ })).toHaveTextContent("3");
+  });
+
+  it("안 읽은 알림이 없으면 배지를 그리지 않는다", async () => {
+    renderMenu();
+
+    await screen.findByRole("link", { name: "알림" });
+    expect(screen.queryByText(/안 읽은 알림/)).not.toBeInTheDocument();
+  });
+
+  it("99개를 넘으면 99+ 로 줄인다", async () => {
+    unread = 120;
+    renderMenu();
+
+    expect(await screen.findAllByText("99+")).toHaveLength(2);
+    expect(screen.getAllByText("안 읽은 알림 120개")).toHaveLength(2);
   });
 });
