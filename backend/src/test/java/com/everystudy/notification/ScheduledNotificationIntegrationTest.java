@@ -66,7 +66,7 @@ class ScheduledNotificationIntegrationTest extends IntegrationTestSupport {
         assertThat(secondsBeforeStart("CHECKIN_REMINDER_HOUR", id)).isEqualTo(3600);
         assertThat(secondsBeforeStart("CHECKIN_OPEN", id)).isEqualTo(600);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
-                .isEqualTo(6);
+                .isEqualTo(3);
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM notification WHERE visible_at <= UTC_TIMESTAMP(6)", Integer.class))
                 .isZero();
@@ -110,7 +110,7 @@ class ScheduledNotificationIntegrationTest extends IntegrationTestSupport {
         assertThat(types(id, hostId)).hasSize(3);
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM notification_outbox WHERE status = 'PENDING'", Integer.class))
-                .isEqualTo(6);
+                .isEqualTo(3);
 
         publish(new MemberJoined(id, memberId));
         assertThat(types(id, memberId)).hasSize(3);
@@ -140,7 +140,7 @@ class ScheduledNotificationIntegrationTest extends IntegrationTestSupport {
         assertThat(types(other, memberId)).hasSize(3);
         assertThat(jdbc.queryForObject(
                         "SELECT COUNT(*) FROM notification_outbox WHERE status = 'PENDING'", Integer.class))
-                .isEqualTo(6);
+                .isEqualTo(3);
     }
 
     @Test
@@ -157,7 +157,7 @@ class ScheduledNotificationIntegrationTest extends IntegrationTestSupport {
         assertThat(types(id, hostId)).hasSize(3);
         assertThat(secondsBeforeStart("CHECKIN_OPEN", id)).isEqualTo(600);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
-                .isEqualTo(6);
+                .isEqualTo(3);
     }
 
     private void publish(Object event) {

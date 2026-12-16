@@ -32,6 +32,14 @@ class MyNotificationController {
         return center.list(user.userId(), cursor, size);
     }
 
+    /** 헤더 배지용 안 읽은 수 (API 3장). */
+    record UnreadCount(long count) {}
+
+    @GetMapping("/unread-count")
+    UnreadCount unreadCount(@AuthenticationPrincipal LoginUser user) {
+        return new UnreadCount(center.unreadCount(user.userId()));
+    }
+
     @PostMapping("/{id}/read")
     ResponseEntity<Void> read(@AuthenticationPrincipal LoginUser user, @PathVariable long id) {
         center.markRead(user.userId(), id);

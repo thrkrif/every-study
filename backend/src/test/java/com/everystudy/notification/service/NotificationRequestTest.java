@@ -13,12 +13,12 @@ class NotificationRequestTest {
     private static final Instant AT = Instant.parse("2026-11-24T10:00:00Z");
 
     @Test
-    @DisplayName("모든 채널 요청은 PUSH 와 EMAIL 을 담는다")
+    @DisplayName("모든 채널 요청은 웹 푸시만 담는다 (이메일 채널은 쓰지 않음, D-28)")
     void allChannels() {
         NotificationRequest request =
                 NotificationRequest.allChannels(1L, NotificationType.CHECKIN_OPEN, 3L, "제목", "본문", "K", AT, AT);
 
-        assertThat(request.channels()).containsExactlyInAnyOrder(NotificationChannel.PUSH, NotificationChannel.EMAIL);
+        assertThat(request.channels()).containsExactly(NotificationChannel.PUSH);
     }
 
     @Test
