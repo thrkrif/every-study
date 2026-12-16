@@ -1,6 +1,6 @@
 # agent-harness 가 적용된 버전과 스택. install·upgrade 가 쓴다. 직접 고치지 않는다.
 # 예외: 아래에 upgrade=off 줄을 넣으면 upgrade.sh 가 이 프로젝트를 갱신하지 않는다(하네스에서 갈라져 나온 프로젝트).
-version=0.3.0
+version=0.4.0
 stack=spring-next
 source=https://github.com/thrkrif/agent-harness
 # 파일 기록 (file: 하네스가 마지막으로 넣은 내용, keep: 프로젝트 것을 유지하기로 한 파일)
@@ -17,14 +17,14 @@ file bb77e00c36a44bb1fd6b1106d00eb18b0b37fd6aa3648dcd4b09df4c687aa9a8 tools/test
 file 185c3cac31f163c3fea7d2bbe749f5f8f9bea4204d0ed902b45d8ef545d97736 .githooks/commit-msg
 file 6fa86bc39650c99e782e1946da1bcea5495c0e9636bd0357bfd01b0bbd21ba2c .githooks/pre-commit
 file 319200b885f5173e73e74bba0136db70a4e672cb3d17fc7b11d723281ee1a2fb .githooks/pre-push
-file 05673bac6435be43982b6f79123514be61f89d49af979de975f18e632b823ffa tools/docs-check.sh
-file 3d35c1efe0d8fc2d6d57f9471abeae107e2945321debbba4262da9aba1f32ac1 tools/tests/docs-check.sh
+file 0d0b0e91cfc825f7bdeab2c2ff240d668a92822e756db28f121636e7f960981a tools/docs-check.sh
+file e3230ec99652369282bd7e21d74b76a5ce743f2a095ab10f5026d12ca564fd86 tools/tests/docs-check.sh
 file 0a25bacff4469a9c8e6f0ef439d6cfd4aa64a2f61c46a959601befba4aa00bec .github/pull_request_template.md
 file 7710fba683cb03bdde46aef39494648a308c6aa9be02ad1fea028b56de293193 .github/workflows/ci.yml
 file 31bcb4ebe4c3d57c17dc4c4b4493329914ae264defb2d01c575f251c639b9d39 AGENTS.md
-keep daf681ac694775358500785d7e57fad52bf3f4116aa1da247e47b49bec1e6e4d docs/guides/agent-hooks.md
-file 907389bd546cfdbeae28fdc6bcbd5d737eeb25133671a74e9f11b52de7972e5c docs/README.md
-file 5e3b33ddb61a13463db053641cf07b85a035b81c46bb00d16706c64b410f33f4 docs/PLAN.md
+keep cfb1215d14e510f26a2d1af58c98e1cbbc5d75bd6598cae1997ab2fee92d85b9 docs/guides/agent-hooks.md
+file fc771521d9abc511846eb838d3de33a4458ce5921ccc705cd897f40decddf140 docs/README.md
+file 9622985515f59a18a5a30a5b667370a08ce1b7991089d2dfa1a9e5d943624d0f docs/PLAN.md
 file 01603d407ae90d2b394b367ebd7638a1cd8b29203cc603954474a22925b3524e .gitignore
 file 708de9af0d49e206173d80d57bfb1e7df8b640569ad21605bbcb8877530c7bf0 tools/flyway-check.sh
 file 803931b690814033972de74113b4caf54c33ca2d5266e5c03abea8ff0eaca7e6 tools/tests/flyway-check.sh
