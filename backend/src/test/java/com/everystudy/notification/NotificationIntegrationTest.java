@@ -88,8 +88,8 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
                     jdbc.queryForList("SELECT notification_id, channel, dedupe_key, status, attempts, "
                             + "scheduled_at = next_attempt_at AS first_try_on_schedule "
                             + "FROM notification_outbox ORDER BY channel");
-            assertThat(outbox).extracting(row -> row.get("channel")).containsExactly("EMAIL", "PUSH");
-            assertThat(outbox).extracting(row -> row.get("dedupe_key")).containsExactly("K:1:EMAIL", "K:1:PUSH");
+            assertThat(outbox).extracting(row -> row.get("channel")).containsExactly("PUSH");
+            assertThat(outbox).extracting(row -> row.get("dedupe_key")).containsExactly("K:1:PUSH");
             assertThat(outbox).allSatisfy(row -> {
                 assertThat(row.get("notification_id")).isEqualTo(notification.get("id"));
                 assertThat(row.get("status")).isEqualTo("PENDING");
@@ -104,7 +104,7 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
         void rolledBackWithCaller() {
             tx.executeWithoutResult(status -> {
                 recorder.record(request(meId, "K:1", now));
-                assertThat(count("notification_outbox")).isEqualTo(2);
+                assertThat(count("notification_outbox")).isEqualTo(1);
                 status.setRollbackOnly();
             });
 
@@ -121,7 +121,7 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
             assertThat(first).isTrue();
             assertThat(second).isFalse();
             assertThat(count("notification")).isEqualTo(1);
-            assertThat(count("notification_outbox")).isEqualTo(2);
+            assertThat(count("notification_outbox")).isEqualTo(1);
         }
 
         @Test
@@ -233,6 +233,24 @@ class NotificationIntegrationTest extends IntegrationTestSupport {
             assertThat(jdbc.queryForObject(
                             "SELECT COUNT(*) FROM notification WHERE read_at IS NOT NULL", Integer.class))
                     .isZero();
+        }
+
+        @Test
+        @DisplayName("안 읽은 수는 보이는 내 알림 중 안 읽은 것만 센다 (읽은 것·예약 알림·남의 알림 제외)")
+        void unreadCount() {
+            long read = record(meId, "READ", now.minusSeconds(120));
+            record(meId, "N1", now.minusSeconds(60));
+            record(meId, "N2", now.minusSeconds(30));
+            record(meId, "FUTURE", now.plus(Duration.ofHours(1)));
+            record(otherId, "OTHER", now.minusSeconds(60));
+            assertThat(post(CENTER + "/" + read + "/read", csrf())).hasStatus(204);
+
+            assertThat(mvc.get().uri(CENTER + "/unread-count").cookie(meCookie).exchange())
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$.count")
+                    .isEqualTo(2);
+            assertThat(mvc.get().uri(CENTER + "/unread-count").exchange()).hasStatus(401);
         }
 
         @Test

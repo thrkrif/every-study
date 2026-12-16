@@ -71,6 +71,12 @@ public class NotificationCenterService {
         notification.markRead(now);
     }
 
+    /** 보이는 알림 중 안 읽은 수. 아직 보이지 않는 예약 알림은 세지 않는다. */
+    @Transactional(readOnly = true)
+    public long unreadCount(long userId) {
+        return notifications.countUnreadVisible(userId, time.now());
+    }
+
     /** 보이는 알림을 모두 읽음으로. */
     @Transactional
     public void markAllRead(long userId) {

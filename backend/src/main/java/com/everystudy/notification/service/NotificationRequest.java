@@ -49,7 +49,10 @@ public record NotificationRequest(
         channels = Set.copyOf(channels);
     }
 
-    /** 모든 채널로 보내는 요청. */
+    /**
+     * 서비스가 쓰는 모든 채널로 보내는 요청. 이메일 채널은 쓰지 않으므로(PRD 4.5 v0.32, 결정 D-28) 지금은 웹 푸시뿐이다.
+     * {@link NotificationChannel#EMAIL} 은 이미 저장된 설정·아웃박스 값을 읽으려고 남겨 둔다.
+     */
     public static NotificationRequest allChannels(
             long userId,
             NotificationType type,
@@ -68,7 +71,7 @@ public record NotificationRequest(
                 dedupeKey,
                 scheduledAt,
                 expiresAt,
-                Set.of(NotificationChannel.values()));
+                Set.of(NotificationChannel.PUSH));
     }
 
     private static void requireText(String value, int max, String name) {

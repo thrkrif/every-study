@@ -260,7 +260,7 @@ class StudyLeaveIntegrationTest extends IntegrationTestSupport {
             assertThat(noticeCount(waiterId)).isEqualTo(1);
             assertThat(noticeCount(restrictedId)).isZero();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
-                    .isEqualTo(2);
+                    .isEqualTo(1); // 웹 푸시 한 행 (이메일 없음, D-28)
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_waiting WHERE study_id = ?", Integer.class, id))
                     .as("자격을 잃은 대기자의 행도 지우지 않는다")
                     .isEqualTo(2);

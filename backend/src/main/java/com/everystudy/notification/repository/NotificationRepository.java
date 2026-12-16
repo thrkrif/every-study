@@ -35,6 +35,13 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("afterId") long afterId,
             Limit limit);
 
+    /** 보이는 알림 중 안 읽은 것의 수. 헤더 배지에 쓴다 (API 3장). */
+    @Query("""
+            SELECT COUNT(n) FROM Notification n
+            WHERE n.userId = :userId AND n.readAt IS NULL AND n.visibleAt <= :now
+            """)
+    long countUnreadVisible(@Param("userId") long userId, @Param("now") Instant now);
+
     /** 보이는 알림 중 안 읽은 것을 모두 읽음으로. 아직 보이지 않는 예약 알림은 건드리지 않는다. */
     @Modifying
     @Query("""

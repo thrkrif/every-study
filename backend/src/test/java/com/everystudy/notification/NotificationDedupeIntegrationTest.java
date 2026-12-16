@@ -67,6 +67,6 @@ class NotificationDedupeIntegrationTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = ?", Integer.class, type.name()))
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
-                .isEqualTo(2);
+                .isEqualTo(1);
     }
 }
