@@ -45,6 +45,19 @@ export function fetchNotifications(
 }
 
 /** 한 건을 읽음으로. 이미 읽었어도 성공한다 */
+/** 헤더 배지의 캐시 키. 읽음 처리 뒤 이 키를 무효화한다 */
+export const UNREAD_COUNT_QUERY_KEY = [
+  "notifications",
+  "unread-count",
+] as const;
+
+/** 보이는 내 알림 중 안 읽은 수 (`GET /me/notifications/unread-count`, PRD 4.5 v0.32) */
+export function fetchUnreadCount(signal?: AbortSignal): Promise<number> {
+  return apiFetch<{ count: number }>("/me/notifications/unread-count", {
+    signal,
+  }).then((body) => body.count);
+}
+
 export function markNotificationRead(id: number): Promise<void> {
   return apiFetch<void>(`/me/notifications/${id}/read`, { method: "POST" });
 }
