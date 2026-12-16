@@ -102,7 +102,7 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         assertThat(events(id, "VOIDED")).isEmpty();
         assertThat(notifiedUsers(id)).containsExactly(memberB);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
-                .isEqualTo(2);
+                .isEqualTo(1); // 웹 푸시 한 행 (이메일 없음, D-28)
         assertThat(voidedAt(id)).isNull();
         assertThat(hostPenalties(id)).isZero();
     }
