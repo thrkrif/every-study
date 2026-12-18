@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.89"
+version: "0.90"
 based_on:
   - docs/PRD.md@0.32
   - docs/ARCHITECTURE.md@0.27
@@ -346,6 +346,9 @@ based_on:
 
 - [x] T-102 [FE] 헤더의 안 읽은 알림 배지와 알림 설정 정리
   - FR: FR-0506
+
+- [x] T-103 [FE] 끝난 스터디 표시와 신고 폼·칩·상태 칩 화면 다듬기
+  - FR: FR-0302, FR-1001, FR-1101
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰
