@@ -1,6 +1,7 @@
 package com.everystudy.chat.web;
 
 import com.everystudy.chat.service.BlockService;
+import com.everystudy.chat.service.ChatRoomListService;
 import com.everystudy.chat.service.ChatRoomService;
 import com.everystudy.common.security.LoginUser;
 import jakarta.validation.Valid;
@@ -24,10 +25,18 @@ class ChatController {
 
     private final ChatRoomService chat;
     private final BlockService blocks;
+    private final ChatRoomListService roomList;
 
-    ChatController(ChatRoomService chat, BlockService blocks) {
+    ChatController(ChatRoomService chat, BlockService blocks, ChatRoomListService roomList) {
+        this.roomList = roomList;
         this.chat = chat;
         this.blocks = blocks;
+    }
+
+    /** 채팅 목록 (API 6장, PLAN T-106). */
+    @GetMapping("/api/v1/me/chat-rooms")
+    ChatRoomListService.RoomList myRooms(@AuthenticationPrincipal LoginUser user) {
+        return roomList.myRooms(user.userId());
     }
 
     @GetMapping("/api/v1/studies/{id}/chat")
