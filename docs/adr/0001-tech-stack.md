@@ -1,7 +1,7 @@
 ---
 status: draft
 based_on:
-  - docs/PRD.md@0.32
+  - docs/PRD.md@0.33
 ---
 
 # ADR-0001: 기술 스택
