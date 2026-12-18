@@ -7,6 +7,7 @@ import com.everystudy.common.error.InvalidInputException;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.MemberStatus;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.repository.StudyMemberRepository;
@@ -29,9 +30,15 @@ public class StudyUpdateService {
 
     /**
      * 수정할 값. {@code null} 인 항목은 바꾸지 않는다. 일정·장소 항목({@code startAt}, {@code durationMin}, {@code place})은
-     * 하나라도 있으면 일정 수정으로 본다.
+     * 하나라도 있으면 일정 수정으로 본다. 회의 링크({@code meetingUrl})는 비대면만이고 제목처럼 언제든 고친다 (PRD 4.2).
      */
-    public record Changes(String title, String description, Instant startAt, Integer durationMin, Study.Place place) {
+    public record Changes(
+            String title,
+            String description,
+            String meetingUrl,
+            Instant startAt,
+            Integer durationMin,
+            Study.Place place) {
 
         boolean touchesSchedule() {
             return startAt != null || durationMin != null || place != null;
@@ -43,16 +50,25 @@ public class StudyUpdateService {
     private final WaitingNotifier waitingNotifier;
     private final StudyScheduleNotifier scheduleNotifier;
     private final StudyProperties properties;
+    private final OnlineMeetingProperties online;
     private final StudyLockProperties lock;
     private final TimeProvider time;
 
-    StudyUpdateService(StudyRepository studies, StudyMemberRepository members, WaitingNotifier waitingNotifier,
-            StudyScheduleNotifier scheduleNotifier, StudyProperties properties, StudyLockProperties lock, TimeProvider time) {
+    StudyUpdateService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            WaitingNotifier waitingNotifier,
+            StudyScheduleNotifier scheduleNotifier,
+            StudyProperties properties,
+            OnlineMeetingProperties online,
+            StudyLockProperties lock,
+            TimeProvider time) {
         this.studies = studies;
         this.members = members;
         this.waitingNotifier = waitingNotifier;
         this.scheduleNotifier = scheduleNotifier;
         this.properties = properties;
+        this.online = online;
         this.lock = lock;
         this.time = time;
     }
@@ -71,10 +87,12 @@ public class StudyUpdateService {
     public void update(long studyId, long userId, Changes changes) {
         Study study = lockedHostStudy(studyId, userId);
         Instant now = time.now();
+        Study.Meeting meeting = checkVenueChanges(study, changes);
 
         if (changes.touchesSchedule()) {
             long others = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE) - 1;
-            if (!StudyTimeline.isScheduleEditable(study.getStatus(), study.getStartAt(), Math.toIntExact(others), now)) {
+            if (!StudyTimeline.isScheduleEditable(
+                    study.getStatus(), study.getStartAt(), Math.toIntExact(others), now)) {
                 throw new BusinessException(StudyErrorCode.SCHEDULE_LOCKED);
             }
             Instant startAt = changes.startAt() != null ? changes.startAt() : study.getStartAt();
@@ -83,14 +101,48 @@ public class StudyUpdateService {
             if (!violations.isEmpty()) {
                 throw new InvalidInputException(violations);
             }
-            study.reschedule(startAt, durationMin, StudyCreationRules.sessionDate(startAt),
-                    changes.place() != null ? changes.place() : study.getPlace(), now);
+            Study.Place place = changes.place() != null ? changes.place() : study.getPlace();
+            // 장소를 바꾸면 권역도 새 주소로 다시 정한다 (PRD 4.2). 비대면은 장소·권역이 없다.
+            String region = place == null
+                    ? null
+                    : StudyCreationRules.regionOf(place)
+                            .orElseThrow(
+                                    () -> new InvalidInputException(List.of(StudyCreationRules.addressViolation())));
+            study.reschedule(startAt, durationMin, StudyCreationRules.sessionDate(startAt), place, region, now);
             scheduleNotifier.reschedule(study, userId);
         }
-        if (changes.title() != null || changes.description() != null) {
-            study.editText(changes.title() != null ? changes.title() : study.getTitle(),
-                    changes.description() != null ? changes.description() : study.getDescription(), now);
+        if (meeting != null) {
+            study.changeMeeting(meeting, now);
         }
+        if (changes.title() != null || changes.description() != null) {
+            study.editText(
+                    changes.title() != null ? changes.title() : study.getTitle(),
+                    changes.description() != null ? changes.description() : study.getDescription(),
+                    now);
+        }
+    }
+
+    /**
+     * 진행 방식에 맞지 않는 항목(대면의 회의 링크, 비대면의 장소)과 받을 수 없는 회의 링크를 거절한다.
+     *
+     * @return 바꿀 회의. 링크를 보내지 않았으면 {@code null}
+     */
+    private Study.Meeting checkVenueChanges(Study study, Changes changes) {
+        boolean offline = study.getKind() == StudyKind.OFFLINE;
+        if (offline && changes.meetingUrl() != null) {
+            throw new InvalidInputException(List.of(new FieldViolation("meetingUrl", "대면 스터디에는 회의 링크를 넣지 않습니다")));
+        }
+        if (!offline && changes.place() != null) {
+            throw new InvalidInputException(List.of(new FieldViolation("place", "비대면 스터디에는 장소를 넣지 않습니다")));
+        }
+        if (changes.meetingUrl() == null) {
+            return null;
+        }
+        StudyCreationRules.meetingViolation(changes.meetingUrl(), online).ifPresent(violation -> {
+            throw new InvalidInputException(List.of(violation));
+        });
+        return new Study.Meeting(
+                changes.meetingUrl(), online.serviceOf(changes.meetingUrl()).orElseThrow());
     }
 
     /**
@@ -107,8 +159,8 @@ public class StudyUpdateService {
     public void changeCapacity(long studyId, long userId, int capacity) {
         Study study = lockedHostStudy(studyId, userId);
         if (!StudyCreationRules.capacityInRange(capacity, properties)) {
-            throw new InvalidInputException(List.of(new FieldViolation("capacity",
-                    "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다")));
+            throw new InvalidInputException(List.of(new FieldViolation(
+                    "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다")));
         }
         long active = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE);
         if (capacity < active) {
@@ -127,7 +179,9 @@ public class StudyUpdateService {
         Study study = studies.findByIdForUpdate(studyId, lock.timeout())
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         boolean activeHost = study.getHostId().equals(userId)
-                && members.findByStudyIdAndUserId(studyId, userId).filter(StudyMember::isActive).isPresent();
+                && members.findByStudyIdAndUserId(studyId, userId)
+                        .filter(StudyMember::isActive)
+                        .isPresent();
         if (!activeHost) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }

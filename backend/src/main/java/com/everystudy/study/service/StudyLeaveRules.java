@@ -8,8 +8,7 @@ import java.time.Instant;
 /** 나가기 규칙 (PRD 4.4·4.6). DB·Spring 에 의존하지 않는다. */
 final class StudyLeaveRules {
 
-    private StudyLeaveRules() {
-    }
+    private StudyLeaveRules() {}
 
     /**
      * 사전/직전 취소 판정. 시작 {@code lateCancelWithinMinutes} 분 전 시각까지는 사전, 그 뒤는 직전이다 (PRD 4.6). 경계 시각

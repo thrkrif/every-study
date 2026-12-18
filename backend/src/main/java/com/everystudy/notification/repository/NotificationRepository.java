@@ -28,8 +28,19 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
               AND (n.visibleAt < :afterVisibleAt OR (n.visibleAt = :afterVisibleAt AND n.id < :afterId))
             ORDER BY n.visibleAt DESC, n.id DESC
             """)
-    List<Notification> findVisibleAfter(@Param("userId") long userId, @Param("now") Instant now,
-            @Param("afterVisibleAt") Instant afterVisibleAt, @Param("afterId") long afterId, Limit limit);
+    List<Notification> findVisibleAfter(
+            @Param("userId") long userId,
+            @Param("now") Instant now,
+            @Param("afterVisibleAt") Instant afterVisibleAt,
+            @Param("afterId") long afterId,
+            Limit limit);
+
+    /** 보이는 알림 중 안 읽은 것의 수. 헤더 배지에 쓴다 (API 3장). */
+    @Query("""
+            SELECT COUNT(n) FROM Notification n
+            WHERE n.userId = :userId AND n.readAt IS NULL AND n.visibleAt <= :now
+            """)
+    long countUnreadVisible(@Param("userId") long userId, @Param("now") Instant now);
 
     /** 보이는 알림 중 안 읽은 것을 모두 읽음으로. 아직 보이지 않는 예약 알림은 건드리지 않는다. */
     @Modifying
@@ -46,11 +57,13 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             WHERE n.studyId = :studyId AND n.userId = :userId AND n.type IN :types
               AND NOT EXISTS (SELECT 1 FROM NotificationOutbox o WHERE o.notificationId = n.id)
             """)
-    int deleteWithoutOutbox(@Param("studyId") long studyId, @Param("userId") long userId,
+    int deleteWithoutOutbox(
+            @Param("studyId") long studyId,
+            @Param("userId") long userId,
             @Param("types") java.util.Collection<String> types);
 
     /** 이 스터디에 일정 알림이 남아 있는 사용자. */
     @Query("SELECT DISTINCT n.userId FROM Notification n WHERE n.studyId = :studyId AND n.type IN :types")
-    List<Long> findUserIdsByStudyAndTypes(@Param("studyId") long studyId,
-            @Param("types") java.util.Collection<String> types);
+    List<Long> findUserIdsByStudyAndTypes(
+            @Param("studyId") long studyId, @Param("types") java.util.Collection<String> types);
 }

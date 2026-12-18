@@ -14,8 +14,7 @@ import java.time.Instant;
 @IdClass(StudyWaiting.Key.class)
 public class StudyWaiting {
 
-    public record Key(Long studyId, Long userId) implements Serializable {
-    }
+    public record Key(Long studyId, Long userId) implements Serializable {}
 
     @Id
     @Column(name = "study_id")
@@ -28,8 +27,7 @@ public class StudyWaiting {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected StudyWaiting() {
-    }
+    protected StudyWaiting() {}
 
     public Long getUserId() {
         return userId;

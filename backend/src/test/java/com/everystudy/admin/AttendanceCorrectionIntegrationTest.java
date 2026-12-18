@@ -46,9 +46,16 @@ class AttendanceCorrectionIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void setUp() {
         cleanDatabase(jdbc);
-        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(6001L, "admin@example.com")).getCookie("access_token");
-        normal = FakeSocialProvider.login(mvc, "kakao", kakaoUser(6002L, "user@example.com")).getCookie("access_token");
-        csrf = mvc.get().uri("/api/v1/me").cookie(admin).exchange().getResponse().getCookie("XSRF-TOKEN");
+        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(6001L, "admin@example.com"))
+                .getCookie("access_token");
+        normal = FakeSocialProvider.login(mvc, "kakao", kakaoUser(6002L, "user@example.com"))
+                .getCookie("access_token");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(admin)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
         adminId = jdbc.queryForObject("SELECT id FROM user WHERE role = 'ADMIN'", Long.class);
         jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES ('참여자', 'USER', 'ACTIVE', NOW(6))");
         member = jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
@@ -66,7 +73,8 @@ class AttendanceCorrectionIntegrationTest extends IntegrationTestSupport {
         assertThat((String) JsonPath.read(body(result), "$.verdict")).isEqualTo("ATTENDED");
         assertThat(types(study)).containsExactly("NO_SHOW", "NO_SHOW_CLEARED", "ATTENDED");
         assertThat(jdbc.queryForMap("SELECT attended, no_show FROM user_trust_summary WHERE user_id = ?", member))
-                .containsEntry("attended", 1).containsEntry("no_show", 0);
+                .containsEntry("attended", 1)
+                .containsEntry("no_show", 0);
         assertThat(audit("ATTENDANCE_CORRECT")).isEqualTo(1);
     }
 
@@ -111,24 +119,36 @@ class AttendanceCorrectionIntegrationTest extends IntegrationTestSupport {
         event(study(), "NO_SHOW", now.minus(Duration.ofDays(3)));
         Instant lastAt = now.minus(Duration.ofDays(1));
         long event = event(study(), "NO_SHOW", lastAt);
-        jdbc.update("INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
-                + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', ?, ?)", member, utc(lastAt),
+        jdbc.update(
+                "INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
+                        + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', ?, ?)",
+                member,
+                utc(lastAt),
                 utc(now.plus(Duration.ofDays(6))));
 
-        assertThat(mvc.post().uri("/api/v1/admin/attendance-events/" + event + "/corrections").cookie(normal)
-                .contentType("application/json").content("{\"result\":\"CLEARED\",\"note\":\"x\"}").exchange())
+        assertThat(mvc.post()
+                        .uri("/api/v1/admin/attendance-events/" + event + "/corrections")
+                        .cookie(normal)
+                        .contentType("application/json")
+                        .content("{\"result\":\"CLEARED\",\"note\":\"x\"}")
+                        .exchange())
                 .hasStatus(403);
         assertThat(correct(event, "CLEARED", "오판정")).hasStatus(200);
 
-        assertThat(jdbc.queryForObject("SELECT revoked_at IS NOT NULL FROM user_sanction WHERE user_id = ?",
-                Boolean.class, member)).isTrue();
+        assertThat(jdbc.queryForObject(
+                        "SELECT revoked_at IS NOT NULL FROM user_sanction WHERE user_id = ?", Boolean.class, member))
+                .isTrue();
         assertThat(audit("SANCTION_REVOKE")).isEqualTo(1);
     }
 
     private MvcTestResult correct(long eventId, String result, String note) {
-        return mvc.post().uri("/api/v1/admin/attendance-events/" + eventId + "/corrections").cookie(admin, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType("application/json")
-                .content("{\"result\": \"" + result + "\", \"note\": \"" + note + "\"}").exchange();
+        return mvc.post()
+                .uri("/api/v1/admin/attendance-events/" + eventId + "/corrections")
+                .cookie(admin, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType("application/json")
+                .content("{\"result\": \"" + result + "\", \"note\": \"" + note + "\"}")
+                .exchange();
     }
 
     private static String body(MvcTestResult result) throws UnsupportedEncodingException {
@@ -143,23 +163,27 @@ class AttendanceCorrectionIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-20 03:00:00', 120, '2026-11-20', 4,
-                    NULL, TRUE, 'ENDED', NOW(6), NOW(6))
+                    NULL, 'ENDED', NOW(6), NOW(6))
                 """, adminId);
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
 
     private long event(long studyId, String type, Instant occurredAt) {
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, ?, ?)",
-                studyId, member, type, utc(occurredAt));
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) VALUES (?, ?, ?, ?)",
+                studyId,
+                member,
+                type,
+                utc(occurredAt));
         return jdbc.queryForObject("SELECT MAX(id) FROM attendance_event", Long.class);
     }
 
     private List<String> types(long studyId) {
-        return jdbc.queryForList("SELECT type FROM attendance_event WHERE study_id = ? ORDER BY id", String.class,
-                studyId);
+        return jdbc.queryForList(
+                "SELECT type FROM attendance_event WHERE study_id = ? ORDER BY id", String.class, studyId);
     }
 
     private int audit(String action) {

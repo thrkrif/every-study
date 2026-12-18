@@ -15,5 +15,4 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("everystudy.scheduler")
 public record SchedulerProperties(
         @DefaultValue("true") boolean enabled,
-        @Min(1) @DefaultValue("100") int batchLimit) {
-}
+        @Min(1) @DefaultValue("100") int batchLimit) {}

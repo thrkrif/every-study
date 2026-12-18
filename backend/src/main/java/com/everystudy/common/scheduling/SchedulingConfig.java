@@ -8,5 +8,4 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @ConditionalOnProperty(name = "everystudy.scheduler.enabled", havingValue = "true", matchIfMissing = true)
-class SchedulingConfig {
-}
+class SchedulingConfig {}

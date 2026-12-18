@@ -46,8 +46,11 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
                                        WHERE n.studyId = :studyId AND n.userId = :userId
                                          AND n.type IN :types)
             """)
-    int deleteUnseenPending(@Param("studyId") long studyId, @Param("userId") long userId,
-            @Param("types") Collection<String> types, @Param("now") Instant now);
+    int deleteUnseenPending(
+            @Param("studyId") long studyId,
+            @Param("userId") long userId,
+            @Param("types") Collection<String> types,
+            @Param("now") Instant now);
 
     /** 회원에게 가는 아직 안 보낸({@code PENDING}) 건을 모두 취소한다 (탈퇴, PLAN T-062). */
     @Modifying
@@ -67,6 +70,6 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
                                        WHERE n.studyId = :studyId AND n.userId = :userId
                                          AND n.type IN :types)
             """)
-    int cancelPending(@Param("studyId") long studyId, @Param("userId") long userId,
-            @Param("types") Collection<String> types);
+    int cancelPending(
+            @Param("studyId") long studyId, @Param("userId") long userId, @Param("types") Collection<String> types);
 }

@@ -34,16 +34,20 @@ class AdminAppealController {
 
     /** {@code status} 는 {@code open}(기본)·{@code accepted}·{@code rejected}·{@code all}. */
     @GetMapping
-    AppealDecisionService.Page list(@RequestParam(defaultValue = "open") String status,
+    AppealDecisionService.Page list(
+            @RequestParam(defaultValue = "open") String status,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return decisions.list(parse(status), cursor, size);
     }
 
     @PostMapping("/{id}/decision")
-    AppealDecisionService.AdminView decide(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    AppealDecisionService.AdminView decide(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody AppealDecisionRequest request) {
-        return decisions.decide(user.userId(), id, request.accept(), request.note().strip());
+        return decisions.decide(
+                user.userId(), id, request.accept(), request.note().strip());
     }
 
     private static AppealStatus parse(String status) {
@@ -53,8 +57,9 @@ class AdminAppealController {
             case "accepted" -> AppealStatus.ACCEPTED;
             case "rejected" -> AppealStatus.REJECTED;
             case "all" -> null;
-            default -> throw new InvalidInputException(List.of(new FieldViolation("status",
-                    "open, accepted, rejected, all 중 하나여야 합니다")));
+            default ->
+                throw new InvalidInputException(
+                        List.of(new FieldViolation("status", "open, accepted, rejected, all 중 하나여야 합니다")));
         };
     }
 }

@@ -61,12 +61,16 @@ public class NotificationOutbox {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected NotificationOutbox() {
-    }
+    protected NotificationOutbox() {}
 
     /** 첫 시도는 예정 시각에 한다. */
-    public static NotificationOutbox pending(long notificationId, String channel, String dedupeKey,
-            Instant scheduledAt, Instant expiresAt, Instant now) {
+    public static NotificationOutbox pending(
+            long notificationId,
+            String channel,
+            String dedupeKey,
+            Instant scheduledAt,
+            Instant expiresAt,
+            Instant now) {
         NotificationOutbox outbox = new NotificationOutbox();
         outbox.notificationId = notificationId;
         outbox.channel = channel;

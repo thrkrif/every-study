@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.everystudy.attendance.service.AttendanceProperties;
 import com.everystudy.meta.service.MetaOptions;
 import com.everystudy.meta.service.MetaOptionsService;
+import com.everystudy.study.service.OnlineMeetingProperties;
 import com.everystudy.study.service.StudyProperties;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -16,7 +17,12 @@ class MetaOptionsServiceTest {
             new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
     private static MetaOptions options(StudyProperties study, AttendanceProperties attendance) {
-        return new MetaOptionsService(study, attendance).options();
+        return new MetaOptionsService(
+                        study,
+                        attendance,
+                        new OnlineMeetingProperties(List.of(
+                                new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg")))))
+                .options();
     }
 
     @Test
@@ -24,7 +30,8 @@ class MetaOptionsServiceTest {
     void numbersComeFromSettings() {
         MetaOptions defaults = options(DEFAULT_STUDY, new AttendanceProperties(150, 10, 5, 48, 7, 3, 90, 30));
         MetaOptions changed = options(
-                new StudyProperties(3, 8, 7, 30, 15, 60, List.of(80, 90), 10, 30, 180), new AttendanceProperties(200, 10, 5, 48, 7, 3, 90, 30));
+                new StudyProperties(3, 8, 7, 30, 15, 60, List.of(80, 90), 10, 30, 180),
+                new AttendanceProperties(200, 10, 5, 48, 7, 3, 90, 30));
 
         assertThat(defaults.study())
                 .isEqualTo(new MetaOptions.Study(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100)));
@@ -34,7 +41,7 @@ class MetaOptionsServiceTest {
     }
 
     @Test
-    @DisplayName("직군은 대분류 아래 세부 직무를, 지역은 시·도 한 단계라 children 이 비어 있다")
+    @DisplayName("직군은 대분류 아래 세부 직무를, 지역은 경기 묶음 아래 권역 5개를 둔다")
     void codeTrees() {
         MetaOptions options = options(DEFAULT_STUDY, new AttendanceProperties(150, 10, 5, 48, 7, 3, 90, 30));
 
@@ -44,9 +51,25 @@ class MetaOptionsServiceTest {
         assertThat(options.jobs()).extracting(MetaOptions.Option::code).doesNotContain("IT_BACKEND");
 
         assertThat(options.regions()).hasSize(16);
-        assertThat(options.regions().getFirst()).isEqualTo(new MetaOptions.Option("SEOUL", "서울", List.of()));
-        assertThat(options.regions()).allSatisfy(region -> assertThat(region.children()).isEmpty());
-        assertThat(options.topics()).extracting(MetaOptions.Option::code)
+        assertThat(options.regions().getFirst())
+                .isEqualTo(new MetaOptions.Region("SEOUL", "서울", true, null, List.of()));
+        MetaOptions.Region gyeonggi = options.regions().get(1);
+        assertThat(gyeonggi.code()).isEqualTo("GYEONGGI");
+        assertThat(gyeonggi.selectable()).isFalse();
+        assertThat(gyeonggi.children())
+                .extracting(MetaOptions.Region::code)
+                .containsExactly(
+                        "GYEONGGI_SOUTH",
+                        "GYEONGGI_SOUTHWEST",
+                        "GYEONGGI_SOUTHEAST",
+                        "GYEONGGI_NORTHWEST",
+                        "GYEONGGI_NORTHEAST");
+        assertThat(gyeonggi.children().getFirst().description()).isEqualTo("수원·용인·화성·오산·평택·안성");
+        assertThat(options.regions().get(2).code()).isEqualTo("INCHEON");
+        assertThat(options.online().meetingServices())
+                .containsExactly(new MetaOptions.MeetingService("DISCORD", "디스코드", List.of("discord.gg")));
+        assertThat(options.topics())
+                .extracting(MetaOptions.Option::code)
                 .containsExactly("JOB_PREP", "CERTIFICATE", "LANGUAGE", "CIVIL_SERVICE", "DEVELOPMENT", "ETC");
     }
 }

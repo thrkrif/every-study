@@ -107,8 +107,12 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
     @Test
     @DisplayName("허용 목록 밖의 Origin 은 쿠키가 있어도 거부되고, 프론트 Origin 은 연결된다")
     void originAllowList() throws Exception {
-        assertThat(mvc.get().uri("/ws").cookie(new Cookie("access_token", memberToken))
-                .header("Origin", "http://evil.example").exchange()).hasStatus(403);
+        assertThat(mvc.get()
+                        .uri("/ws")
+                        .cookie(new Cookie("access_token", memberToken))
+                        .header("Origin", "http://evil.example")
+                        .exchange())
+                .hasStatus(403);
 
         StompSession ok = connect(memberToken, FRONTEND);
         assertThat(ok.isConnected()).isTrue();
@@ -153,7 +157,8 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
         StompSession second = connect(outsiderToken, FRONTEND, sendErrors);
         second.send("/app/studies/" + studyId + "/chat", Map.of("content", "몰래"));
         assertThat(sendErrors.poll(5, TimeUnit.SECONDS)).isEqualTo("FORBIDDEN");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class))
+                .isZero();
     }
 
     @Test
@@ -169,7 +174,8 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
         StompSession second = connect(memberToken, FRONTEND, others);
         second.send("/topic/studies/" + studyId + "/chat", Map.of("content", "위조"));
         assertThat(others.poll(5, TimeUnit.SECONDS)).isEqualTo("FORBIDDEN");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class))
+                .isZero();
     }
 
     @Test
@@ -188,7 +194,8 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
 
         session.send("/app/studies/" + studyId + "/chat", Map.of("content", "가".repeat(1001)));
         assertThat(personal.poll(5, TimeUnit.SECONDS)).isNotNull();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class))
+                .isZero();
         session.disconnect();
     }
 
@@ -207,7 +214,8 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
         });
 
         assertThat(received.poll(1, TimeUnit.SECONDS)).isNull();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message", Integer.class))
+                .isZero();
         hostSession.disconnect();
     }
 
@@ -219,11 +227,19 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
         session.subscribe("/topic/studies/" + studyId + "/chat", handler(received));
         Thread.sleep(300);
 
-        Cookie csrf = mvc.get().uri("/api/v1/me").cookie(new Cookie("access_token", hostToken)).exchange()
-                .getResponse().getCookie("XSRF-TOKEN");
-        assertThat(mvc.put().uri("/api/v1/studies/" + studyId + "/chat/notice")
-                .cookie(new Cookie("access_token", hostToken), csrf).header("X-XSRF-TOKEN", csrf.getValue())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"모두 7시에 만나요\"}").exchange())
+        Cookie csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(new Cookie("access_token", hostToken))
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
+        assertThat(mvc.put()
+                        .uri("/api/v1/studies/" + studyId + "/chat/notice")
+                        .cookie(new Cookie("access_token", hostToken), csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"모두 7시에 만나요\"}")
+                        .exchange())
                 .hasStatusOk();
 
         Map<String, Object> event = received.poll(5, TimeUnit.SECONDS);
@@ -241,22 +257,34 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
         Cookie outsiderCookie = new Cookie("access_token", outsiderToken);
         Cookie outsiderCsrf = csrfOf(outsiderCookie);
 
-        assertThat(mvc.post().uri("/api/v1/studies/" + studyId + "/members").cookie(outsiderCookie, outsiderCsrf)
-                .header("X-XSRF-TOKEN", outsiderCsrf.getValue()).exchange()).hasStatus(201);
+        assertThat(mvc.post()
+                        .uri("/api/v1/studies/" + studyId + "/members")
+                        .cookie(outsiderCookie, outsiderCsrf)
+                        .header("X-XSRF-TOKEN", outsiderCsrf.getValue())
+                        .exchange())
+                .hasStatus(201);
         assertThat(systemMessages(studyId)).containsExactly("외부인님이 입장했어요");
 
         // 참여자가 나간다
-        assertThat(mvc.delete().uri("/api/v1/studies/" + studyId + "/members/me").cookie(memberCookie, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).exchange()).hasStatusOk();
+        assertThat(mvc.delete()
+                        .uri("/api/v1/studies/" + studyId + "/members/me")
+                        .cookie(memberCookie, csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .exchange())
+                .hasStatusOk();
         assertThat(systemMessages(studyId)).containsExactly("외부인님이 입장했어요", "참여자님이 나갔어요");
 
         // 주최자가 시작 전에 나가면 남은 참여자(외부인)에게 승계된다
         Cookie hostCookie = new Cookie("access_token", hostToken);
         Cookie hostCsrf = csrfOf(hostCookie);
-        assertThat(mvc.delete().uri("/api/v1/studies/" + studyId + "/members/me").cookie(hostCookie, hostCsrf)
-                .header("X-XSRF-TOKEN", hostCsrf.getValue()).exchange()).hasStatusOk();
-        assertThat(systemMessages(studyId)).containsExactly("외부인님이 입장했어요", "참여자님이 나갔어요",
-                "주최자님이 나갔어요", "외부인님이 새 주최자가 됐어요");
+        assertThat(mvc.delete()
+                        .uri("/api/v1/studies/" + studyId + "/members/me")
+                        .cookie(hostCookie, hostCsrf)
+                        .header("X-XSRF-TOKEN", hostCsrf.getValue())
+                        .exchange())
+                .hasStatusOk();
+        assertThat(systemMessages(studyId))
+                .containsExactly("외부인님이 입장했어요", "참여자님이 나갔어요", "주최자님이 나갔어요", "외부인님이 새 주최자가 됐어요");
         assertThat(newcomer).isEqualTo(outsiderId);
     }
 
@@ -276,8 +304,12 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
 
         Cookie memberCookie = new Cookie("access_token", memberToken);
         Cookie csrf = csrfOf(memberCookie);
-        assertThat(mvc.delete().uri("/api/v1/studies/" + studyId + "/members/me").cookie(memberCookie, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).exchange()).hasStatusOk();
+        assertThat(mvc.delete()
+                        .uri("/api/v1/studies/" + studyId + "/members/me")
+                        .cookie(memberCookie, csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .exchange())
+                .hasStatusOk();
 
         Map<String, Object> ended = memberPersonal.poll(5, TimeUnit.SECONDS);
         assertThat(ended).isNotNull();
@@ -296,8 +328,9 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
         // 나간 직후 전송은 거부된다
         memberSession.send("/app/studies/" + studyId + "/chat", Map.of("content", "나간 뒤"));
         assertThat(memberErrors.poll(5, TimeUnit.SECONDS)).isEqualTo("FORBIDDEN");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message WHERE kind = 'TEXT' AND content = '나간 뒤'",
-                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM chat_message WHERE kind = 'TEXT' AND content = '나간 뒤'", Integer.class))
+                .isZero();
         hostSession.disconnect();
     }
 
@@ -330,7 +363,12 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
     // ---- 도우미 ----
 
     private Cookie csrfOf(Cookie access) {
-        return mvc.get().uri("/api/v1/me").cookie(access).exchange().getResponse().getCookie("XSRF-TOKEN");
+        return mvc.get()
+                .uri("/api/v1/me")
+                .cookie(access)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     private java.util.List<String> systemMessages(long studyId) {
@@ -387,17 +425,21 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
     }
 
     private String login(long kakaoId) {
-        return FakeSocialProvider.login(mvc, "kakao", kakaoUser(kakaoId, null)).getCookie("access_token").getValue();
+        return FakeSocialProvider.login(mvc, "kakao", kakaoUser(kakaoId, null))
+                .getCookie("access_token")
+                .getValue();
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', region_codes = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private static LocalDateTime utc(Instant instant) {
@@ -405,14 +447,19 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
     }
 
     private long study() {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
-                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, 6, NULL, TRUE, 'ACTIVE', ?, ?)
-                """, hostId, utc(now.plus(Duration.ofDays(1))),
-                now.plus(Duration.ofDays(1)).atZone(TimeProvider.KOREA).toLocalDate(), utc(now), utc(now));
+                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, 6, NULL, 'ACTIVE', ?, ?)
+                """,
+                hostId,
+                utc(now.plus(Duration.ofDays(1))),
+                now.plus(Duration.ofDays(1)).atZone(TimeProvider.KOREA).toLocalDate(),
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         jdbc.update("INSERT INTO chat_room (study_id, status, created_at) VALUES (?, 'OPEN', ?)", id, utc(now));
         roomId = jdbc.queryForObject("SELECT MAX(id) FROM chat_room", Long.class);
@@ -420,7 +467,10 @@ class ChatRealtimeIntegrationTest extends WebSocketIntegrationTestSupport {
     }
 
     private void member(long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 }

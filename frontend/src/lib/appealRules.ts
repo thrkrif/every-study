@@ -36,7 +36,7 @@ export function appealErrorText(error: unknown): string {
   if (isApiError(error, "VALIDATION_FAILED")) {
     return "입력한 내용을 확인해 주세요.";
   }
-  return "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  return "처리하지 못했어요.\n잠시 뒤 다시 시도해 주세요.";
 }
 
 export function appealStatusText(status: AppealStatus): string {

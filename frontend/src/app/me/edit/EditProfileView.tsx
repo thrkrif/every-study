@@ -3,14 +3,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { TextField } from "@/components/TextField";
 import { isApiError } from "@/lib/api/errors";
 import { updateProfile, type Me } from "@/lib/api/me";
-import { districtsOf, type CodeOption } from "@/lib/api/meta";
+import type { CodeOption } from "@/lib/api/meta";
 import { ME_QUERY_KEY, useMetaOptions, useSession } from "@/lib/session";
 import { NICKNAME_MAX, nicknameProblem } from "../../onboarding/rules";
 import styles from "./EditProfileView.module.css";
@@ -69,11 +69,7 @@ function EditProfileForm({ me }: { me: Me }) {
   const [nicknameError, setNicknameError] = useState<string>();
   // 직군은 목록을 받은 뒤에야 대분류·세부 직무로 나눌 수 있다. 고르기 전까지는 저장된 값에서 꺼낸다
   const [picked, setPicked] = useState<{ category?: string; detail: string }>();
-  const [district, setDistrict] = useState(me.districtCode ?? undefined);
-  const [fieldErrors, setFieldErrors] = useState<{
-    job?: string;
-    region?: string;
-  }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ job?: string }>({});
 
   const job =
     picked ??
@@ -81,17 +77,14 @@ function EditProfileForm({ me }: { me: Me }) {
   const categoryOption = meta.data?.jobs.find(
     (option) => option.code === job.category,
   );
-  const districts = useMemo(
-    () => (meta.data ? districtsOf(meta.data.regions) : []),
-    [meta.data],
-  );
 
   const save = useMutation({
     mutationFn: () =>
       updateProfile({
         nickname: nickname.trim(),
         jobCode: job.detail || job.category!,
-        districtCode: district!,
+        // 내 지역은 목록의 "내 지역"에서 고친다 (T-092). 여기서는 지금 값을 그대로 보낸다
+        regionCodes: me.regionCodes,
       }),
     onSuccess: (saved: Me) => {
       queryClient.setQueryData(ME_QUERY_KEY, saved);
@@ -101,7 +94,7 @@ function EditProfileForm({ me }: { me: Me }) {
     onError: (error) => {
       if (isApiError(error, "NICKNAME_TAKEN")) {
         setNicknameError(
-          "이미 쓰는 닉네임이에요. 다른 닉네임을 입력해 주세요.",
+          "이미 쓰는 닉네임이에요.\n다른 닉네임을 입력해 주세요.",
         );
         return;
       }
@@ -109,11 +102,9 @@ function EditProfileForm({ me }: { me: Me }) {
         const errors: typeof fieldErrors = {};
         for (const fieldError of error.fieldErrors) {
           if (fieldError.field === "nickname")
-            setNicknameError("이 닉네임은 쓸 수 없어요. 다시 확인해 주세요.");
+            setNicknameError("이 닉네임은 쓸 수 없어요.\n다시 확인해 주세요.");
           if (fieldError.field === "jobCode")
             errors.job = "직군을 다시 골라 주세요.";
-          if (fieldError.field === "districtCode")
-            errors.region = "지역을 다시 골라 주세요.";
         }
         setFieldErrors(errors);
       }
@@ -131,7 +122,7 @@ function EditProfileForm({ me }: { me: Me }) {
       setNicknameError(problem);
       return;
     }
-    if (!job.category || !district) return;
+    if (!job.category) return;
     save.mutate();
   }
 
@@ -164,7 +155,7 @@ function EditProfileForm({ me }: { me: Me }) {
         {meta.isPending && <p className={styles.note}>불러오는 중…</p>}
         {meta.isError && (
           <p className={styles.failure} role="alert">
-            목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.
+            목록을 불러오지 못했어요.{"\n"}잠시 뒤 새로고침해 주세요.
           </p>
         )}
         {meta.data && (
@@ -203,29 +194,15 @@ function EditProfileForm({ me }: { me: Me }) {
               </p>
             )}
 
-            <ChoiceChips
-              legend="활동 지역"
-              choices={districts.map((item) => ({
-                value: item.code,
-                label: item.label,
-              }))}
-              value={district}
-              onChange={(value) => {
-                setDistrict(value);
-                setFieldErrors((errors) => ({ ...errors, region: undefined }));
-              }}
-            />
-            {fieldErrors.region && (
-              <p className={styles.fieldError} role="alert">
-                {fieldErrors.region}
-              </p>
-            )}
+            <p className={styles.note}>
+              내 지역은 스터디 목록의 &quot;내 지역&quot;에서 고칠 수 있어요.
+            </p>
           </>
         )}
 
         {saveFailed && (
           <p className={styles.failure} role="alert">
-            저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.
+            저장하지 못했어요.{"\n"}잠시 뒤 다시 시도해 주세요.
           </p>
         )}
 

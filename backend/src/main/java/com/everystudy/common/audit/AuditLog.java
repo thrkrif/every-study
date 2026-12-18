@@ -41,11 +41,15 @@ public class AuditLog {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected AuditLog() {
-    }
+    protected AuditLog() {}
 
-    static AuditLog of(Long actorId, AuditAction action, String targetType, long targetId,
-            Map<String, Object> detail, Instant now) {
+    static AuditLog of(
+            Long actorId,
+            AuditAction action,
+            String targetType,
+            long targetId,
+            Map<String, Object> detail,
+            Instant now) {
         AuditLog log = new AuditLog();
         log.actorId = actorId;
         log.action = action.name();

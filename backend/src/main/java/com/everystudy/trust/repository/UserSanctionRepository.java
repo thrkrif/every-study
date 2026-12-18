@@ -17,8 +17,8 @@ public interface UserSanctionRepository extends JpaRepository<UserSanction, Long
             where s.userId = :userId and s.kind in :kinds
               and s.startsAt <= :now and s.endsAt > :now and s.revokedAt is null
             """)
-    Optional<Instant> findLatestActiveEnd(@Param("userId") long userId, @Param("kinds") Collection<SanctionKind> kinds,
-            @Param("now") Instant now);
+    Optional<Instant> findLatestActiveEnd(
+            @Param("userId") long userId, @Param("kinds") Collection<SanctionKind> kinds, @Param("now") Instant now);
 
     /** 자동으로 건 제재 중 해제되지 않은 것의 가장 늦은 시작 시각. 없으면 빈 값이다. */
     @Query("""
@@ -34,8 +34,8 @@ public interface UserSanctionRepository extends JpaRepository<UserSanction, Long
             where s.userId = :userId and s.kind in :kinds and s.source = com.everystudy.trust.domain.SanctionSource.AUTO
               and s.revokedAt is null and s.endsAt > :now
             """)
-    java.util.List<UserSanction> findActiveAuto(@Param("userId") long userId,
-            @Param("kinds") Collection<SanctionKind> kinds, @Param("now") Instant now);
+    java.util.List<UserSanction> findActiveAuto(
+            @Param("userId") long userId, @Param("kinds") Collection<SanctionKind> kinds, @Param("now") Instant now);
 
     /**
      * 운영자 조회: 최근 것부터. {@code userId} 가 0 이면 모든 회원, {@code activeOnly} 면 지금 유효한 것만,
@@ -48,7 +48,11 @@ public interface UserSanctionRepository extends JpaRepository<UserSanction, Long
               and (:reviewOnly = false or s.reviewRequired = true)
             order by s.id desc
             """)
-    java.util.List<UserSanction> findForAdmin(@Param("beforeId") long beforeId, @Param("userId") long userId,
-            @Param("activeOnly") boolean activeOnly, @Param("reviewOnly") boolean reviewOnly,
-            @Param("now") Instant now, org.springframework.data.domain.Limit limit);
+    java.util.List<UserSanction> findForAdmin(
+            @Param("beforeId") long beforeId,
+            @Param("userId") long userId,
+            @Param("activeOnly") boolean activeOnly,
+            @Param("reviewOnly") boolean reviewOnly,
+            @Param("now") Instant now,
+            org.springframework.data.domain.Limit limit);
 }

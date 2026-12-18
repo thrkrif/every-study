@@ -66,7 +66,12 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
         applicantId = userIdOf(1002L);
         onboard(hostId, "주최자", "IT");
         onboard(applicantId, "신청자", "IT_BACKEND");
-        csrf = mvc.get().uri("/api/v1/me").cookie(applicant).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(applicant)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     @Test
@@ -100,7 +105,8 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
 
         Map<String, Object> row = jdbc.queryForMap(
                 "SELECT id, status, left_at, cancel_type FROM study_member WHERE study_id = ? AND user_id = ?",
-                id, applicantId);
+                id,
+                applicantId);
         assertThat(row).containsEntry("id", rowId).containsEntry("status", "ACTIVE");
         assertThat(row.get("left_at")).isNull();
         assertThat(row.get("cancel_type")).isNull();
@@ -115,8 +121,10 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
         void requiresLogin() {
             long id = study(inHours(48), 4, List.of());
 
-            assertThat(mvc.post().uri("/api/v1/studies/{id}/members", id)
-                    .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+            assertThat(mvc.post()
+                            .uri("/api/v1/studies/{id}/members", id)
+                            .cookie(csrf)
+                            .header("X-XSRF-TOKEN", csrf.getValue()))
                     .hasStatus(401);
         }
 
@@ -191,19 +199,19 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("지표 데이터가 없으면 신규로 보고, 신규 불허 스터디는 409 ENTRY_CRITERIA_NOT_MET")
-        void newcomerNotAllowed() {
+        @DisplayName("지표 데이터가 없으면 신규로 보고, 최소 출석률이 있어도 참여할 수 있다")
+        void newcomerIgnoresMinimumRate() {
             long id = study(inHours(48), 4, List.of());
-            jdbc.update("UPDATE study SET allow_newcomer = FALSE, min_attendance_rate = NULL WHERE id = ?", id);
+            jdbc.update("UPDATE study SET min_attendance_rate = 90 WHERE id = ?", id);
 
-            assertCode(join(id, applicant), 409, "ENTRY_CRITERIA_NOT_MET");
+            assertThat(join(id, applicant)).hasStatus(201);
         }
 
         @Test
         @DisplayName("출석률이 최소 출석률보다 낮으면 409 ENTRY_CRITERIA_NOT_MET, 같거나 높으면 통과한다")
         void belowMinimumRate() {
             long id = study(inHours(48), 4, List.of());
-            jdbc.update("UPDATE study SET allow_newcomer = FALSE, min_attendance_rate = 70 WHERE id = ?", id);
+            jdbc.update("UPDATE study SET min_attendance_rate = 70 WHERE id = ?", id);
             trustSummary(applicantId, 10, "69.99");
 
             assertCode(join(id, applicant), 409, "ENTRY_CRITERIA_NOT_MET");
@@ -272,8 +280,12 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
             release.countDown();
             executor.shutdownNow();
         }
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_member WHERE study_id = ? AND user_id = ?",
-                Integer.class, id, applicantId)).isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM study_member WHERE study_id = ? AND user_id = ?",
+                        Integer.class,
+                        id,
+                        applicantId))
+                .isZero();
         // 락이 풀리면 같은 요청이 성공한다 (재시도 가능).
         assertThat(join(id, applicant)).hasStatus(201);
     }
@@ -286,13 +298,16 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
         tx.executeWithoutResult(status -> {
             Long before = jdbc.queryForObject("SELECT @@SESSION.innodb_lock_wait_timeout", Long.class);
             assertThat(studies.findByIdForUpdate(id, Duration.ofSeconds(1))).isPresent();
-            assertThat(jdbc.queryForObject("SELECT @@SESSION.innodb_lock_wait_timeout", Long.class)).isEqualTo(before);
+            assertThat(jdbc.queryForObject("SELECT @@SESSION.innodb_lock_wait_timeout", Long.class))
+                    .isEqualTo(before);
         });
     }
 
     private MvcTestResult join(long studyId, Cookie user) {
-        return mvc.post().uri("/api/v1/studies/{id}/members", studyId)
-                .cookie(user, csrf).header("X-XSRF-TOKEN", csrf.getValue())
+        return mvc.post()
+                .uri("/api/v1/studies/{id}/members", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
                 .exchange();
     }
 
@@ -313,8 +328,8 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     /** 로그인과 온보딩을 마친 다른 회원. */
@@ -326,29 +341,42 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
     }
 
     private void onboard(long userId, String nickname, String jobCode) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = ?, district_code = 'SEOUL' WHERE id = ?",
-                nickname, jobCode, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = ?, region_codes = 'SEOUL' WHERE id = ?",
+                nickname,
+                jobCode,
+                userId);
     }
 
-    /** 주최자가 연 스터디 하나와 주최자 참여 행을 넣는다. 입장 기준은 신규 허용, 최소 출석률 없음. */
+    /** 주최자가 연 스터디 하나와 주최자 참여 행을 넣는다. 입장 기준은 최소 출석률 없음. */
     private long study(Instant startAt, int capacity, List<String> targetJobs) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
-                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, TRUE, 'ACTIVE', ?, ?)
-                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity,
-                utc(now), utc(now));
+                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, 'ACTIVE', ?, ?)
+                """,
+                hostId,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
-        targetJobs.forEach(job -> jdbc.update("INSERT INTO study_target_job (study_id, job_code) VALUES (?, ?)", id, job));
+        targetJobs.forEach(
+                job -> jdbc.update("INSERT INTO study_target_job (study_id, job_code) VALUES (?, ?)", id, job));
         return id;
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 
     private void sanction(String kind, Instant startsAt, Instant endsAt, Instant revokedAt) {
@@ -367,12 +395,12 @@ class StudyJoinIntegrationTest extends IntegrationTestSupport {
     }
 
     private String memberStatus(long studyId, long userId) {
-        return jdbc.queryForObject("SELECT status FROM study_member WHERE study_id = ? AND user_id = ?", String.class,
-                studyId, userId);
+        return jdbc.queryForObject(
+                "SELECT status FROM study_member WHERE study_id = ? AND user_id = ?", String.class, studyId, userId);
     }
 
     private long memberRowId(long studyId, long userId) {
-        return jdbc.queryForObject("SELECT id FROM study_member WHERE study_id = ? AND user_id = ?", Long.class,
-                studyId, userId);
+        return jdbc.queryForObject(
+                "SELECT id FROM study_member WHERE study_id = ? AND user_id = ?", Long.class, studyId, userId);
     }
 }

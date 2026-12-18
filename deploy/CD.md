@@ -61,6 +61,8 @@ IAM > ID 공급자 > **공급자 추가** > OpenID Connect. 공급자 URL `https
 
 IAM > 역할 > 역할 생성 > **웹 자격 증명** > 위 공급자 선택. 역할 이름은 `every-study-github-deploy`. 신뢰 정책은 아래처럼 `main`·`develop` 브랜치의 이 저장소만 허용한다(저장소 이름이 다르면 바꾼다).
 
+GitHub는 저장소 설정에 따라 OIDC `sub`를 두 형식 중 하나로 보낸다. 새 저장소는 소유자·저장소 숫자 ID가 들어간 `repo:thrkrif@<소유자 ID>/every-study@<저장소 ID>:ref:refs/heads/main` 형식이고(불변 주체), 예전 저장소는 `repo:thrkrif/every-study:ref:refs/heads/main`이다. 어느 쪽인지는 `gh api repos/thrkrif/every-study/actions/oidc/customization/sub`의 `sub_claim_prefix`로 확인한다(`use_immutable_subject: true`면 새 형식). 정책에는 두 형식을 모두 적어 두면 설정이 바뀌어도 동작한다. 이 저장소의 값은 아래 예시의 `<...>` 자리에 `thrkrif@103479629`, `every-study@1450016386`을 넣는다. 형식이 맞지 않으면 build 단계에서 `Not authorized to perform sts:AssumeRoleWithWebIdentity`가 난다.
+
 ```json
 {
   "Version": "2012-10-17",
@@ -71,6 +73,8 @@ IAM > 역할 > 역할 생성 > **웹 자격 증명** > 위 공급자 선택. 역
     "Condition": {
       "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
       "StringLike": { "token.actions.githubusercontent.com:sub": [
+        "repo:<소유자>@<소유자 ID>/<저장소>@<저장소 ID>:ref:refs/heads/main",
+        "repo:<소유자>@<소유자 ID>/<저장소>@<저장소 ID>:ref:refs/heads/develop",
         "repo:thrkrif/every-study:ref:refs/heads/main",
         "repo:thrkrif/every-study:ref:refs/heads/develop"
       ] }
@@ -148,7 +152,8 @@ Actions > Deploy > **Run workflow** > 브랜치 `develop`(또는 `main`), target
 | 증상 | 확인 |
 |---|---|
 | plan 단계에서 "저장소 변수가 없습니다" | 위 5번 변수 이름 |
-| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | 4번 신뢰 정책의 저장소 이름·브랜치, OIDC 공급자 |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | 4번 신뢰 정책의 `sub` 형식(숫자 ID가 들어간 새 형식인지), 저장소 이름·브랜치, OIDC 공급자 |
+| push 단계 `not authorized to perform: ecr:...` | 배포 역할 인라인 정책의 ECR 액션 8개가 빠짐없이 들어 있는지(`CompleteLayerUpload` 등) |
 | build 단계 `denied`/`no basic auth` | 배포 역할의 ECR 권한, 저장소 이름이 `every-study-backend`·`every-study-frontend`인지 |
 | SSM 단계에서 `InvalidInstanceId` | 2번 역할이 인스턴스에 붙었는지, 플릿 관리자에서 온라인인지 |
 | 서버 출력에 `AWS CLI 가 없습니다` | 3번 |

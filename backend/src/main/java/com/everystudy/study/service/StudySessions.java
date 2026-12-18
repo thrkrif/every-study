@@ -30,13 +30,22 @@ public class StudySessions {
      *
      * @param active          진행 중({@code ACTIVE})인가. 종료·파투면 {@code false}
      * @param hostId          지금의 주최자
+     * @param online          비대면인가. 비대면이면 장소 좌표({@code latitude}, {@code longitude})가 {@code null} 이다
      * @param activeMember    물어본 사람이 {@code ACTIVE} 참여자인가 (주최자도 참여자다)
      * @param checkinOpensAt  체크인 시작 시각 (PRD 4.6, 시작 10분 전)
      * @param checkinClosesAt 체크인 마감 시각 (PRD 4.6, 시작 30분 뒤)
      */
-    public record Session(long studyId, boolean active, long hostId, Instant startAt, double latitude,
-            double longitude, boolean activeMember, Instant checkinOpensAt, Instant checkinClosesAt) {
-    }
+    public record Session(
+            long studyId,
+            boolean active,
+            long hostId,
+            Instant startAt,
+            boolean online,
+            Double latitude,
+            Double longitude,
+            boolean activeMember,
+            Instant checkinOpensAt,
+            Instant checkinClosesAt) {}
 
     /**
      * 출석 판정 대상 하나의 사실 (PLAN T-031).
@@ -44,16 +53,18 @@ public class StudySessions {
      * @param cancelled       파투({@code CANCELLED})인가. 주최자 포기·운영자 강제 종료 모두 해당한다
      * @param activeMemberIds 지금 {@code ACTIVE} 인 참여자 (주최자가 아직 참여자면 포함)
      */
-    public record JudgementTarget(long studyId, String title, boolean cancelled, long hostId,
-            List<Long> activeMemberIds) {
-    }
+    public record JudgementTarget(
+            long studyId, String title, boolean cancelled, long hostId, List<Long> activeMemberIds) {}
 
     private final StudyRepository studies;
     private final StudyMemberRepository members;
     private final StudyProperties properties;
     private final StudyLockProperties lock;
 
-    StudySessions(StudyRepository studies, StudyMemberRepository members, StudyProperties properties,
+    StudySessions(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            StudyProperties properties,
             StudyLockProperties lock) {
         this.studies = studies;
         this.members = members;
@@ -85,6 +96,15 @@ public class StudySessions {
         return studies.findAllById(studyIds).stream().collect(Collectors.toMap(Study::getId, Study::getTitle));
     }
 
+    /**
+     * 두 회원이 이미 시작한 스터디에 함께 참여(참여·주최)했는가. 시작 전에 나간 사람은 빠진다. 사용자 신고를 함께 참여한 사람으로
+     * 한정할 때 쓴다 (PRD 4.11 v0.31, PLAN T-099).
+     */
+    @Transactional(readOnly = true)
+    public boolean metInStartedStudy(long first, long second, Instant now) {
+        return members.metInStartedStudy(first, second, now);
+    }
+
     /** 지금 {@code ACTIVE} 인 참여자 ID (주최자 포함, 참여 순서). */
     @Transactional(readOnly = true)
     public List<Long> activeMemberIds(long studyId) {
@@ -113,8 +133,11 @@ public class StudySessions {
         return studies.findByIdForUpdate(studyId, lock.timeout())
                 .filter(study -> study.getJudgedAt() == null)
                 .filter(study -> now.isAfter(StudyTimeline.checkinClosesAt(study.getStartAt(), properties)))
-                .map(study -> new JudgementTarget(study.getId(), study.getTitle(),
-                        study.getStatus() == StudyStatus.CANCELLED, study.getHostId(),
+                .map(study -> new JudgementTarget(
+                        study.getId(),
+                        study.getTitle(),
+                        study.getStatus() == StudyStatus.CANCELLED,
+                        study.getHostId(),
                         activeMemberIds(study.getId())));
     }
 
@@ -129,8 +152,15 @@ public class StudySessions {
                 .filter(StudyMember::isActive)
                 .isPresent();
         Study.Place place = study.getPlace();
-        return new Session(study.getId(), study.getStatus() == StudyStatus.ACTIVE, study.getHostId(),
-                study.getStartAt(), place.latitude().doubleValue(), place.longitude().doubleValue(), activeMember,
+        return new Session(
+                study.getId(),
+                study.getStatus() == StudyStatus.ACTIVE,
+                study.getHostId(),
+                study.getStartAt(),
+                place == null,
+                place == null ? null : place.latitude().doubleValue(),
+                place == null ? null : place.longitude().doubleValue(),
+                activeMember,
                 StudyTimeline.checkinOpensAt(study.getStartAt(), properties),
                 StudyTimeline.checkinClosesAt(study.getStartAt(), properties));
     }

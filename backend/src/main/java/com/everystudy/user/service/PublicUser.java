@@ -6,5 +6,4 @@ package com.everystudy.user.service;
  * @param nickname 탈퇴했거나 온보딩 전이면 {@code null}. 화면은 "탈퇴한 사용자" 등으로 표시한다
  * @param jobCode  직군 대분류 또는 세부 직무 코드. 없으면 {@code null}
  */
-public record PublicUser(long userId, String nickname, String jobCode) {
-}
+public record PublicUser(long userId, String nickname, String jobCode) {}

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ProfileRequestTest {
 
-    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
+    private static final Validator VALIDATOR =
+            Validation.buildDefaultValidatorFactory().getValidator();
 
     private static Set<String> invalidFields(ProfileRequest request) {
         return VALIDATOR.validate(request).stream()
@@ -23,7 +25,7 @@ class ProfileRequestTest {
     }
 
     private static ProfileRequest withNickname(String nickname) {
-        return new ProfileRequest(nickname, "IT", "SEOUL");
+        return new ProfileRequest(nickname, "IT", List.of("SEOUL"));
     }
 
     @ParameterizedTest
@@ -53,18 +55,26 @@ class ProfileRequestTest {
     @Test
     @DisplayName("직군은 대분류와 세부 직무 모두 받고, 모르는 코드는 거절한다")
     void jobCode() {
-        assertThat(invalidFields(new ProfileRequest("준비생", "PUBLIC", "SEOUL"))).isEmpty();
-        assertThat(invalidFields(new ProfileRequest("준비생", "IT_BACKEND", "SEOUL"))).isEmpty();
-        assertThat(invalidFields(new ProfileRequest("준비생", "ANY", "SEOUL"))).containsExactly("jobCode");
-        assertThat(invalidFields(new ProfileRequest("준비생", null, "SEOUL"))).containsExactly("jobCode");
+        assertThat(invalidFields(new ProfileRequest("준비생", "PUBLIC", List.of("SEOUL"))))
+                .isEmpty();
+        assertThat(invalidFields(new ProfileRequest("준비생", "IT_BACKEND", List.of("SEOUL"))))
+                .isEmpty();
+        assertThat(invalidFields(new ProfileRequest("준비생", "ANY", List.of("SEOUL"))))
+                .containsExactly("jobCode");
+        assertThat(invalidFields(new ProfileRequest("준비생", null, List.of("SEOUL"))))
+                .containsExactly("jobCode");
     }
 
     @Test
-    @DisplayName("지역은 시·도 코드만 받는다 (예전 구 코드는 거절)")
-    void districtCode() {
-        assertThat(invalidFields(new ProfileRequest("준비생", "IT", "GYEONGGI"))).isEmpty();
-        assertThat(invalidFields(new ProfileRequest("준비생", "IT", "SUWON_JANGAN"))).containsExactly("districtCode");
-        assertThat(invalidFields(new ProfileRequest("준비생", "IT", "GANGNAM"))).containsExactly("districtCode");
-        assertThat(invalidFields(new ProfileRequest("준비생", "IT", null))).containsExactly("districtCode");
+    @DisplayName("내 지역은 권역 코드만 받는다 (묶음 이름·예전 코드는 거절, 비우면 거절)")
+    void regionCodes() {
+        assertThat(invalidFields(new ProfileRequest("준비생", "IT", List.of("GYEONGGI_SOUTH", "SEOUL"))))
+                .isEmpty();
+        assertThat(invalidFields(new ProfileRequest("준비생", "IT", List.of("GYEONGGI"))))
+                .containsExactly("regionCodes[0].<list element>");
+        assertThat(invalidFields(new ProfileRequest("준비생", "IT", List.of("SEOUL", "SUWON_JANGAN"))))
+                .containsExactly("regionCodes[1].<list element>");
+        assertThat(invalidFields(new ProfileRequest("준비생", "IT", List.of()))).containsExactly("regionCodes");
+        assertThat(invalidFields(new ProfileRequest("준비생", "IT", null))).containsExactly("regionCodes");
     }
 }

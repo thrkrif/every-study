@@ -30,19 +30,37 @@ import org.springframework.transaction.annotation.Transactional;
 public class SanctionAdminService {
 
     /** 제재 한 건. */
-    public record View(long id, long userId, String kind, String source, String reason, Instant startsAt,
-            Instant endsAt, Instant revokedAt, Long createdBy, boolean reviewRequired, boolean active) {
+    public record View(
+            long id,
+            long userId,
+            String kind,
+            String source,
+            String reason,
+            Instant startsAt,
+            Instant endsAt,
+            Instant revokedAt,
+            Long createdBy,
+            boolean reviewRequired,
+            boolean active) {
 
         static View of(UserSanction s, Instant now) {
-            return new View(s.getId(), s.getUserId(), s.getKind().name(), s.getSource().name(), s.getReason(),
-                    s.getStartsAt(), s.getEndsAt(), s.getRevokedAt(), s.getCreatedBy(), s.isReviewRequired(),
+            return new View(
+                    s.getId(),
+                    s.getUserId(),
+                    s.getKind().name(),
+                    s.getSource().name(),
+                    s.getReason(),
+                    s.getStartsAt(),
+                    s.getEndsAt(),
+                    s.getRevokedAt(),
+                    s.getCreatedBy(),
+                    s.isReviewRequired(),
                     !s.isRevoked() && s.getEndsAt().isAfter(now));
         }
     }
 
     /** @param nextCursor 다음 쪽이 없으면 {@code null} */
-    public record Page(List<View> items, String nextCursor) {
-    }
+    public record Page(List<View> items, String nextCursor) {}
 
     private final UserSanctionRepository sanctions;
     private final UserDirectory users;
@@ -51,8 +69,13 @@ public class SanctionAdminService {
     private final TrustProperties properties;
     private final TimeProvider time;
 
-    SanctionAdminService(UserSanctionRepository sanctions, UserDirectory users, NotificationRecorder notifications,
-            AuditLogger audit, TrustProperties properties, TimeProvider time) {
+    SanctionAdminService(
+            UserSanctionRepository sanctions,
+            UserDirectory users,
+            NotificationRecorder notifications,
+            AuditLogger audit,
+            TrustProperties properties,
+            TimeProvider time) {
         this.sanctions = sanctions;
         this.users = users;
         this.notifications = notifications;
@@ -70,11 +93,12 @@ public class SanctionAdminService {
     @Transactional(readOnly = true)
     public Page list(long userId, boolean activeOnly, boolean reviewOnly, String cursor, int size) {
         Instant now = time.now();
-        List<UserSanction> rows = sanctions.findForAdmin(IdCursor.decode(cursor), Math.max(userId, 0), activeOnly,
-                reviewOnly, now, Limit.of(size + 1));
+        List<UserSanction> rows = sanctions.findForAdmin(
+                IdCursor.decode(cursor), Math.max(userId, 0), activeOnly, reviewOnly, now, Limit.of(size + 1));
         boolean hasNext = rows.size() > size;
         List<UserSanction> page = hasNext ? rows.subList(0, size) : rows;
-        return new Page(page.stream().map(s -> View.of(s, now)).toList(),
+        return new Page(
+                page.stream().map(s -> View.of(s, now)).toList(),
                 hasNext ? IdCursor.encode(page.get(page.size() - 1).getId()) : null);
     }
 
@@ -91,14 +115,34 @@ public class SanctionAdminService {
         }
         Instant now = time.now();
         Instant endsAt = now.plus(Duration.ofDays(days));
-        UserSanction sanction = sanctions.saveAndFlush(
-                UserSanction.operatorSuspend(userId, note, now, endsAt, operatorId));
-        audit.record(operatorId, AuditAction.SANCTION_GRANT, "USER", userId,
-                Map.of("kind", SanctionKind.SUSPEND.name(), "source", "OPERATOR", "days", days, "note", note,
-                        "endsAt", endsAt.toString(), "sanctionId", sanction.getId()));
-        notifications.record(NotificationRequest.allChannels(userId, NotificationType.SANCTION_APPLIED, null,
-                "이용이 정지됐어요", days + "일간 이용이 정지돼요. 정지가 끝나면 다시 이용할 수 있어요.",
-                "SANCTION_APPLIED:MANUAL:" + sanction.getId(), now,
+        UserSanction sanction =
+                sanctions.saveAndFlush(UserSanction.operatorSuspend(userId, note, now, endsAt, operatorId));
+        audit.record(
+                operatorId,
+                AuditAction.SANCTION_GRANT,
+                "USER",
+                userId,
+                Map.of(
+                        "kind",
+                        SanctionKind.SUSPEND.name(),
+                        "source",
+                        "OPERATOR",
+                        "days",
+                        days,
+                        "note",
+                        note,
+                        "endsAt",
+                        endsAt.toString(),
+                        "sanctionId",
+                        sanction.getId()));
+        notifications.record(NotificationRequest.allChannels(
+                userId,
+                NotificationType.SANCTION_APPLIED,
+                null,
+                "이용이 정지됐어요",
+                days + "일간 이용이 정지돼요. 정지가 끝나면 다시 이용할 수 있어요.",
+                "SANCTION_APPLIED:MANUAL:" + sanction.getId(),
+                now,
                 now.plus(Duration.ofDays(properties.noticeValidDays()))));
         return View.of(sanction, now);
     }
@@ -111,15 +155,27 @@ public class SanctionAdminService {
      */
     @Transactional
     public void revoke(long operatorId, long userId, long sanctionId, String note) {
-        UserSanction sanction = sanctions.findById(sanctionId)
+        UserSanction sanction = sanctions
+                .findById(sanctionId)
                 .filter(s -> userId <= 0 || s.getUserId() == userId)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (sanction.isRevoked()) {
             return;
         }
         sanction.revoke(time.now());
-        audit.record(operatorId, AuditAction.SANCTION_REVOKE, "USER", sanction.getUserId(),
-                Map.of("kind", sanction.getKind().name(), "source", sanction.getSource().name(),
-                        "sanctionId", sanctionId, "note", note));
+        audit.record(
+                operatorId,
+                AuditAction.SANCTION_REVOKE,
+                "USER",
+                sanction.getUserId(),
+                Map.of(
+                        "kind",
+                        sanction.getKind().name(),
+                        "source",
+                        sanction.getSource().name(),
+                        "sanctionId",
+                        sanctionId,
+                        "note",
+                        note));
     }
 }

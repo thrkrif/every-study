@@ -21,7 +21,9 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("everystudy.auth.token")
 public record TokenProperties(
-        @NotBlank @Size(min = 32, message = "서명 키는 32자 이상이어야 합니다") String signingKey,
+        @NotBlank @Size(min = 32, message = "서명 키는 32자 이상이어야 합니다")
+        String signingKey,
+
         @NotNull @DefaultValue("15m") Duration accessTtl,
         @NotNull @DefaultValue("14d") Duration refreshTtl) {
 

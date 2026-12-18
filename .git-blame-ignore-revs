@@ -1,0 +1,6 @@
+# git blame 에서 건너뛸 커밋 (포맷만 바꾼 대량 커밋).
+# GitHub 은 이 파일을 자동으로 읽는다. 로컬에서는 한 번:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# palantir-java-format 전체 적용 (ADR-0001 후속 결정 2026-12-14)
+a739fce33bf53976adede85673621d8bc32e606b

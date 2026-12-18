@@ -47,9 +47,16 @@ public class NoShowConfirmationService {
     private final TimeProvider time;
     private final TransactionTemplate tx;
 
-    NoShowConfirmationService(AttendanceLedger ledger, AppealRepository appeals, AttendanceEventRecorder events,
-            ParticipantSanctionService sanctions, AuditLogger audit, AttendanceProperties properties,
-            SchedulerProperties scheduler, TimeProvider time, PlatformTransactionManager transactionManager) {
+    NoShowConfirmationService(
+            AttendanceLedger ledger,
+            AppealRepository appeals,
+            AttendanceEventRecorder events,
+            ParticipantSanctionService sanctions,
+            AuditLogger audit,
+            AttendanceProperties properties,
+            SchedulerProperties scheduler,
+            TimeProvider time,
+            PlatformTransactionManager transactionManager) {
         this.ledger = ledger;
         this.appeals = appeals;
         this.events = events;
@@ -104,7 +111,11 @@ public class NoShowConfirmationService {
         if (!events.recordNoShow(candidate.studyId(), candidate.userId(), now)) {
             return false;
         }
-        audit.record(null, AuditAction.NO_SHOW_CONFIRM, "STUDY", candidate.studyId(),
+        audit.record(
+                null,
+                AuditAction.NO_SHOW_CONFIRM,
+                "STUDY",
+                candidate.studyId(),
                 Map.of("userId", candidate.userId(), "candidateEventId", candidate.id()));
         sanctions.judgeAfterNoShow(candidate.userId(), candidate.studyId(), now);
         return true;

@@ -14,11 +14,23 @@ import {
 } from "./rules";
 
 const DISTRICTS = [
-  { code: "SEOUL", label: "서울" },
-  { code: "GYEONGGI", label: "경기" },
-  { code: "GANGWON", label: "강원" },
-  { code: "DAEJEON_SEJONG", label: "대전/세종" },
-  { code: "CHUNGNAM", label: "충남" },
+  { code: "SEOUL", label: "서울", cities: [] },
+  {
+    code: "GYEONGGI_SOUTH",
+    label: "경기 남부",
+    group: "경기",
+    cities: ["수원", "용인", "오산"],
+  },
+  {
+    code: "GYEONGGI_SOUTHEAST",
+    label: "경기 동남부",
+    group: "경기",
+    cities: ["성남", "광주", "양평"],
+  },
+  { code: "GANGWON", label: "강원", cities: [] },
+  { code: "DAEJEON_SEJONG", label: "대전/세종", cities: [] },
+  { code: "CHUNGNAM", label: "충남", cities: [] },
+  { code: "GWANGJU", label: "광주", cities: [] },
 ];
 
 describe("dateOptions", () => {
@@ -73,10 +85,17 @@ describe("시작 시각", () => {
 });
 
 describe("districtOfAddress", () => {
-  it("주소의 첫 낱말로 시·도를 찾는다", () => {
+  it("주소의 첫 낱말로 시·도를, 경기면 둘째 낱말(시·군)로 권역을 찾는다", () => {
     expect(
       districtOfAddress("경기 수원시 팔달구 매산로1가 18", DISTRICTS),
-    ).toBe("GYEONGGI");
+    ).toBe("GYEONGGI_SOUTH");
+    expect(districtOfAddress("경기도 양평군 양평읍 1", DISTRICTS)).toBe(
+      "GYEONGGI_SOUTHEAST",
+    );
+    expect(districtOfAddress("경기 광주시 오포읍 1", DISTRICTS)).toBe(
+      "GYEONGGI_SOUTHEAST",
+    );
+    expect(districtOfAddress("광주 북구 1", DISTRICTS)).toBe("GWANGJU");
     expect(districtOfAddress("서울 강남구 역삼동 1", DISTRICTS)).toBe("SEOUL");
   });
 
@@ -103,6 +122,7 @@ describe("districtOfAddress", () => {
       districtOfAddress("일본 도쿄도 신주쿠구 1", DISTRICTS),
     ).toBeUndefined();
     expect(districtOfAddress("", DISTRICTS)).toBeUndefined();
+    expect(districtOfAddress("경기 없는시 1", DISTRICTS)).toBeUndefined();
   });
 });
 

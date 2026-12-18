@@ -36,8 +36,7 @@ public class AttendanceCorrectionService {
     }
 
     /** 정정으로 남은 현재 판정. */
-    public record Corrected(long eventId, long studyId, long userId, String verdict) {
-    }
+    public record Corrected(long eventId, long studyId, long userId, String verdict) {}
 
     private static final Set<String> CORRECTABLE = Set.of("NO_SHOW_CANDIDATE", "LATE", "NO_SHOW");
 
@@ -48,8 +47,13 @@ public class AttendanceCorrectionService {
     private final AuditLogger audit;
     private final TimeProvider time;
 
-    AttendanceCorrectionService(AttendanceLedger ledger, AttendanceEventRecorder events,
-            ParticipantSanctionService sanctions, AppealRepository appeals, AuditLogger audit, TimeProvider time) {
+    AttendanceCorrectionService(
+            AttendanceLedger ledger,
+            AttendanceEventRecorder events,
+            ParticipantSanctionService sanctions,
+            AppealRepository appeals,
+            AuditLogger audit,
+            TimeProvider time) {
         this.ledger = ledger;
         this.events = events;
         this.sanctions = sanctions;
@@ -75,10 +79,26 @@ public class AttendanceCorrectionService {
         Instant now = time.now();
         events.recordCorrection(verdict.studyId(), verdict.userId(), result == Result.ATTENDED, now, note);
         sanctions.reassessAfterCorrection(verdict.userId(), verdict.occurredAt(), operatorId, now);
-        audit.record(operatorId, AuditAction.ATTENDANCE_CORRECT, "STUDY", verdict.studyId(),
-                Map.of("userId", verdict.userId(), "eventId", eventId, "from", verdict.type(),
-                        "to", result == Result.ATTENDED ? "ATTENDED" : "NO_SHOW_CLEARED", "note", note));
-        return new Corrected(eventId, verdict.studyId(), verdict.userId(),
+        audit.record(
+                operatorId,
+                AuditAction.ATTENDANCE_CORRECT,
+                "STUDY",
+                verdict.studyId(),
+                Map.of(
+                        "userId",
+                        verdict.userId(),
+                        "eventId",
+                        eventId,
+                        "from",
+                        verdict.type(),
+                        "to",
+                        result == Result.ATTENDED ? "ATTENDED" : "NO_SHOW_CLEARED",
+                        "note",
+                        note));
+        return new Corrected(
+                eventId,
+                verdict.studyId(),
+                verdict.userId(),
                 result == Result.ATTENDED ? "ATTENDED" : "NO_SHOW_CLEARED");
     }
 }

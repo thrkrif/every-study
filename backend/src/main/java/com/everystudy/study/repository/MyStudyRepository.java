@@ -19,17 +19,24 @@ import org.springframework.stereotype.Repository;
 public class MyStudyRepository {
 
     /** @param upcoming {@code true} 면 진행 중({@code ACTIVE}), {@code false} 면 끝난 것(종료·파투) */
-    public record Condition(long userId, MyRole role, boolean upcoming, Cursor cursor, int size) {
-    }
+    public record Condition(long userId, MyRole role, boolean upcoming, Cursor cursor, int size) {}
 
     /** 직전 페이지의 마지막 항목. */
-    public record Cursor(Instant startAt, long id) {
-    }
+    public record Cursor(Instant startAt, long id) {}
 
     /** @param role 이 스터디에서 내 역할 */
-    public record Row(long id, String title, String topicCode, String districtCode, Instant startAt, int durationMin,
-            int capacity, int memberCount, String status, MyRole role) {
-    }
+    public record Row(
+            long id,
+            String title,
+            String topicCode,
+            String kind,
+            String districtCode,
+            Instant startAt,
+            int durationMin,
+            int capacity,
+            int memberCount,
+            String status,
+            MyRole role) {}
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -43,7 +50,7 @@ public class MyStudyRepository {
      */
     public List<Row> find(Condition condition) {
         StringBuilder sql = new StringBuilder("""
-                SELECT s.id, s.title, s.topic_code, s.district_code, s.start_at, s.duration_min, s.capacity, s.status,
+                SELECT s.id, s.title, s.topic_code, s.kind, s.district_code, s.start_at, s.duration_min, s.capacity, s.status,
                        CASE WHEN s.host_id = :userId THEN 'HOST' ELSE 'MEMBER' END AS my_role,
                        (SELECT COUNT(*) FROM study_member a WHERE a.study_id = s.id AND a.status = 'ACTIVE')
                            AS member_count
@@ -64,11 +71,15 @@ public class MyStudyRepository {
         Cursor cursor = condition.cursor();
         String comparison = condition.upcoming() ? ">" : "<";
         if (cursor != null) {
-            sql.append(" AND (s.start_at ").append(comparison).append(" :cursorStart OR (s.start_at = :cursorStart AND s.id ")
-                    .append(comparison).append(" :cursorId))");
+            sql.append(" AND (s.start_at ")
+                    .append(comparison)
+                    .append(" :cursorStart OR (s.start_at = :cursorStart AND s.id ")
+                    .append(comparison)
+                    .append(" :cursorId))");
             params.addValue("cursorStart", utc(cursor.startAt())).addValue("cursorId", cursor.id());
         }
-        sql.append(condition.upcoming() ? " ORDER BY s.start_at ASC, s.id ASC" : " ORDER BY s.start_at DESC, s.id DESC");
+        sql.append(
+                condition.upcoming() ? " ORDER BY s.start_at ASC, s.id ASC" : " ORDER BY s.start_at DESC, s.id DESC");
         sql.append(" LIMIT :limit");
         return jdbc.query(sql.toString(), params, MyStudyRepository::row);
     }
@@ -78,6 +89,7 @@ public class MyStudyRepository {
                 rs.getLong("id"),
                 rs.getString("title"),
                 rs.getString("topic_code"),
+                rs.getString("kind"),
                 rs.getString("district_code"),
                 rs.getObject("start_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                 rs.getInt("duration_min"),

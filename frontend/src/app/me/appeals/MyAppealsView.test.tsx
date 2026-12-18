@@ -9,7 +9,7 @@ const ME = {
   id: 7,
   nickname: "나",
   jobCode: "IT",
-  districtCode: "X",
+  regionCodes: ["X"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",
@@ -22,7 +22,6 @@ const appeal = (id: number, over = {}) => ({
   studyTitle: `스터디 ${id}`,
   verdictType: "NO_SHOW_CANDIDATE",
   reason: `사유 ${id}`,
-  hostOpinion: null,
   status: "OPEN",
   dueAt: "2026-11-20T05:00:00Z",
   createdAt: "2026-11-18T05:00:00Z",
@@ -61,16 +60,13 @@ describe("MyAppealsView", () => {
     fetchMock.mockReset();
   });
 
-  it("사유·주최자 의견·처리 상태를 보여 준다", async () => {
+  it("사유와 처리 상태를 보여 주고 주최자 의견 칸은 없다", async () => {
     fetchMock.mockImplementation(async (url) => {
       const path = new URL(String(url)).pathname.replace("/api/v1", "");
       if (path === "/me") return json(200, ME);
       if (path === "/me/appeals")
         return json(200, {
-          items: [
-            appeal(2, { status: "ACCEPTED", hostOpinion: "사정이 확인돼요" }),
-            appeal(1),
-          ],
+          items: [appeal(2, { status: "ACCEPTED" }), appeal(1)],
           nextCursor: null,
         });
       return json(404, { status: 404, code: "NOT_FOUND" });
@@ -79,8 +75,7 @@ describe("MyAppealsView", () => {
 
     expect(await screen.findByText("인정됨")).toBeInTheDocument();
     expect(screen.getByText("검토 중")).toBeInTheDocument();
-    expect(screen.getByText("사정이 확인돼요")).toBeInTheDocument();
-    expect(screen.getByText("아직 의견이 없어요.")).toBeInTheDocument();
+    expect(screen.queryByText("주최자 의견")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "스터디 2" })).toHaveAttribute(
       "href",
       "/studies/200",

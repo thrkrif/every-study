@@ -27,8 +27,7 @@ public class NotificationSetting {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected NotificationSetting() {
-    }
+    protected NotificationSetting() {}
 
     public static NotificationSetting of(long userId, String channel, boolean enabled, Instant now) {
         NotificationSetting setting = new NotificationSetting();

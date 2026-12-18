@@ -24,8 +24,8 @@ class NotificationCursorTest {
     @Test
     @DisplayName("없으면 첫 페이지, 망가졌거나 다른 목록의 커서면 VALIDATION_FAILED")
     void rejectsBrokenCursor() {
-        String studyCursor = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("L|42".getBytes(StandardCharsets.UTF_8));
+        String studyCursor =
+                Base64.getUrlEncoder().withoutPadding().encodeToString("L|42".getBytes(StandardCharsets.UTF_8));
 
         assertThat(NotificationCursor.decode(null)).isNull();
         assertThat(NotificationCursor.decode(" ")).isNull();

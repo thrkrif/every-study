@@ -14,5 +14,4 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("everystudy.study.lock")
 public record StudyLockProperties(
-        @DurationMin(seconds = 1) @DefaultValue("3s") Duration timeout) {
-}
+        @DurationMin(seconds = 1) @DefaultValue("3s") Duration timeout) {}

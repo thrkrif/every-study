@@ -15,5 +15,4 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("everystudy.study.reminder")
 public record ReminderProperties(
         @Min(2) @DefaultValue("24") int dayBeforeHours,
-        @Min(1) @DefaultValue("60") int hourBeforeMinutes) {
-}
+        @Min(1) @DefaultValue("60") int hourBeforeMinutes) {}

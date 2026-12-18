@@ -8,7 +8,7 @@ import styles from "./LoginView.module.css";
 
 export const LOGIN_ERROR_MESSAGES: Record<string, string> = {
   social_login_failed:
-    "로그인을 마치지 못했어요. 동의 화면에서 취소했다면 다시 시도해 주세요.",
+    "로그인을 마치지 못했어요.\n동의 화면에서 취소했다면 다시 시도해 주세요.",
 };
 
 /**
@@ -30,12 +30,8 @@ export function LoginView({ error }: { error?: string }) {
     <main className={styles.page}>
       <div className={styles.card}>
         <div className={styles.intro}>
-          <h1 className={styles.title}>약속 지키는 사람들의 스터디</h1>
-          <p className={styles.lead}>
-            근처에서 열리는 오프라인 스터디를 찾고,
-            <br />
-            출석 기록으로 믿을 수 있는 사람과 만나요.
-          </p>
+          <h1 className={styles.title}>혼자 하던 공부, 이제 같이 해요</h1>
+          <p className={styles.lead}>함께 공부하며, 성장해요.</p>
         </div>
 
         {errorMessage && (
@@ -59,7 +55,7 @@ export function LoginView({ error }: { error?: string }) {
           {session.status === "anonymous" && <SocialLoginButtons />}
           {session.status === "error" && (
             <p className={styles.error} role="alert">
-              서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.
+              서버에 연결하지 못했어요.{"\n"}잠시 뒤 새로고침해 주세요.
             </p>
           )}
         </div>

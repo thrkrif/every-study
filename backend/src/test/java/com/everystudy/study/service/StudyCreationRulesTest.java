@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.everystudy.common.error.FieldViolation;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,17 +23,52 @@ class StudyCreationRulesTest {
     private static final StudyProperties PROPERTIES =
             new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
+    static final OnlineMeetingProperties ONLINE = new OnlineMeetingProperties(List.of(
+            new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
+            new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"))));
+
+    private static CreateStudyCommand online(Study.Place place, String meetingUrl) {
+        return new CreateStudyCommand(
+                StudyKind.ONLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                place,
+                meetingUrl,
+                Instant.parse("2026-11-12T01:00:00Z"),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+    }
+
     /** 2026-11-11 (수) 10:00 KST. 개설 가능 범위의 마지막 날은 2026-11-25 (KST). */
     private static final Instant NOW = Instant.parse("2026-11-11T01:00:00Z");
 
     private static CreateStudyCommand command(String startAt, int durationMin, int capacity, Integer rate) {
-        return new CreateStudyCommand("모각코", "같이 공부해요. 조용히 집중하는 모임입니다.", "DEVELOPMENT", "SEOUL",
-                Set.of(), new Study.Place("카페", "수원시 장안구", new BigDecimal("37.300000"), new BigDecimal("127.010000")),
-                Instant.parse(startAt), durationMin, capacity, new Study.EntryCriteria(rate, true));
+        return command(startAt, durationMin, capacity, rate, "경기 수원시 장안구");
+    }
+
+    private static CreateStudyCommand command(
+            String startAt, int durationMin, int capacity, Integer rate, String address) {
+        return new CreateStudyCommand(
+                StudyKind.OFFLINE,
+                "모각코",
+                "같이 공부해요. 조용히 집중하는 모임입니다.",
+                "DEVELOPMENT",
+                Set.of(),
+                new Study.Place("카페", address, new BigDecimal("37.300000"), new BigDecimal("127.010000")),
+                null,
+                Instant.parse(startAt),
+                durationMin,
+                capacity,
+                new Study.EntryCriteria(rate));
     }
 
     private static List<String> violatedFields(CreateStudyCommand command) {
-        return StudyCreationRules.check(command, NOW, PROPERTIES).stream().map(FieldViolation::field).toList();
+        return StudyCreationRules.check(command, NOW, PROPERTIES, ONLINE).stream()
+                .map(FieldViolation::field)
+                .toList();
     }
 
     @Test
@@ -47,9 +83,10 @@ class StudyCreationRulesTest {
 
         @ParameterizedTest(name = "{0} (KST {1})")
         @CsvSource({
-                "2026-11-25T14:50:00Z, '25일 23:50 — 마지막 날'",
-                "2026-11-24T15:00:00Z, '25일 00:00 — 마지막 날의 시작'",
-                "2026-11-11T01:10:00Z, '오늘 10:10 — 10분 뒤'"})
+            "2026-11-25T14:50:00Z, '25일 23:50 — 마지막 날'",
+            "2026-11-24T15:00:00Z, '25일 00:00 — 마지막 날의 시작'",
+            "2026-11-11T01:10:00Z, '오늘 10:10 — 10분 뒤'"
+        })
         @DisplayName("오늘부터 14일 뒤(KST)까지 받는다")
         void acceptsWithinOpenableRange(String startAt, String description) {
             assertThat(violatedFields(command(startAt, 10 * 3, 4, null))).doesNotContain("startAt");
@@ -58,7 +95,8 @@ class StudyCreationRulesTest {
         @Test
         @DisplayName("마지막 날 다음 날(26일 00:00 KST)은 거절한다")
         void rejectsDayAfterLastOpenableDay() {
-            assertThat(violatedFields(command("2026-11-25T15:00:00Z", 30, 4, null))).containsExactly("startAt");
+            assertThat(violatedFields(command("2026-11-25T15:00:00Z", 30, 4, null)))
+                    .containsExactly("startAt");
         }
 
         @ParameterizedTest
@@ -91,13 +129,15 @@ class StudyCreationRulesTest {
         @DisplayName("자정(24:00 KST)에 끝나는 것까지 받는다")
         void acceptsEndingAtMidnight() {
             // 22:00 KST 시작 + 120분 = 24:00
-            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 120, 4, null))).isEmpty();
+            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 120, 4, null)))
+                    .isEmpty();
         }
 
         @Test
         @DisplayName("자정을 넘기면 거절한다")
         void rejectsCrossingMidnight() {
-            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 130, 4, null))).containsExactly("durationMin");
+            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 130, 4, null)))
+                    .containsExactly("durationMin");
         }
 
         @ParameterizedTest
@@ -132,8 +172,64 @@ class StudyCreationRulesTest {
         @Test
         @DisplayName("최소 출석률이 없으면(기준 없음) 받는다")
         void noAttendanceCriteria() {
-            assertThat(violatedFields(command("2026-11-12T01:00:00Z", 60, 4, null))).isEmpty();
+            assertThat(violatedFields(command("2026-11-12T01:00:00Z", 60, 4, null)))
+                    .isEmpty();
         }
+    }
+
+    @Test
+    @DisplayName("권역은 장소 주소로 정하고, 정할 수 없는 주소는 place.address 위반이다")
+    void regionFromAddress() {
+        CreateStudyCommand suwon = command("2026-11-12T01:00:00Z", 60, 4, null);
+        CreateStudyCommand unknown = command("2026-11-12T01:00:00Z", 60, 4, null, "평양 중구 1");
+
+        assertThat(StudyCreationRules.regionOf(suwon.place())).contains("GYEONGGI_SOUTH");
+        assertThat(violatedFields(suwon)).isEmpty();
+        assertThat(violatedFields(unknown)).containsExactly("place.address");
+    }
+
+    @Test
+    @DisplayName("비대면은 받는 서비스의 회의 링크가 있어야 하고 장소를 넣을 수 없다")
+    void onlineVenue() {
+        Study.Place place = command("2026-11-12T01:00:00Z", 60, 4, null).place();
+
+        assertThat(violatedFields(online(null, "https://discord.gg/abc"))).isEmpty();
+        assertThat(violatedFields(online(null, null))).containsExactly("meetingUrl");
+        assertThat(violatedFields(online(null, "https://example.com/meet"))).containsExactly("meetingUrl");
+        assertThat(violatedFields(online(place, "https://discord.gg/abc"))).containsExactly("place");
+    }
+
+    @Test
+    @DisplayName("대면은 장소가 있어야 하고 회의 링크를 넣을 수 없다")
+    void offlineVenue() {
+        CreateStudyCommand valid = command("2026-11-12T01:00:00Z", 60, 4, null);
+        CreateStudyCommand noPlace = new CreateStudyCommand(
+                StudyKind.OFFLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                null,
+                null,
+                valid.startAt(),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+        CreateStudyCommand withLink = new CreateStudyCommand(
+                StudyKind.OFFLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                valid.place(),
+                "https://zoom.us/j/1",
+                valid.startAt(),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+
+        assertThat(violatedFields(noPlace)).containsExactly("place");
+        assertThat(violatedFields(withLink)).containsExactly("meetingUrl");
     }
 
     @Test

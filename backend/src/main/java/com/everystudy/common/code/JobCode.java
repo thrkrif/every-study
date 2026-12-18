@@ -17,7 +17,6 @@ import java.util.Optional;
  * <p>값 추가는 코드 변경이다. 이미 저장된 코드는 지우거나 이름을 바꾸지 않는다.
  */
 public enum JobCode {
-
     IT(null, "IT·개발"),
     IT_BACKEND(IT, "백엔드"),
     IT_FRONTEND(IT, "프론트엔드"),

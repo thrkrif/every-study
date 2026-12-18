@@ -1,32 +1,41 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import buttonStyles from "@/components/Button.module.css";
 import { Button } from "@/components/Button";
 import { CheckChips } from "@/components/CheckChips";
 import { ChoiceChips } from "@/components/ChoiceChips";
+import { DateStrip } from "@/components/DateStrip";
+import { RegionSheet } from "@/components/RegionSheet";
 import { StudyCard } from "@/components/StudyCard";
 import { districtsOf } from "@/lib/api/meta";
 import {
   fetchStudies,
   type StudyFilters,
+  type StudyKind,
   type StudySort,
 } from "@/lib/api/studies";
-import { useMetaOptions, useSession } from "@/lib/session";
-import { codeNames, regionChoices } from "@/lib/studyFormat";
+import { useMyRegionOnly } from "@/lib/myRegionPreference";
+import { updateProfile, type Me } from "@/lib/api/me";
+import { ME_QUERY_KEY, useMetaOptions, useSession } from "@/lib/session";
+import { codeNames } from "@/lib/studyFormat";
+import { dateOptions } from "./studies/new/rules";
 import styles from "./StudyListView.module.css";
 
 const ALL = "";
+/** 지역 필터의 "내 지역" 선택지. 고르면 내 지역만 보기를 켠다 (T-094) */
 const MY_REGION = "MY_REGION";
 const MY_JOB = "myJob";
-const INCLUDE_CLOSED = "includeClosed";
+const HIDE_CLOSED = "hideClosed";
 
-const SORTS = [
-  { value: "latest", label: "최신순" },
-  { value: "deadline", label: "마감임박순" },
-] as const;
+/** 목록 순서는 시작이 빠른 순 하나로 둔다. 날짜 띠로 고르는 화면이라 정렬 칩을 두지 않는다 (DESIGN 6장) */
+const SORT: StudySort = "deadline";
 
 type ListViewProps = {
   /** 지금 시각. 테스트에서 바꿔 끼운다 */
@@ -47,28 +56,48 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
       : undefined;
 
   const [region, setRegion] = useState(ALL);
+  const [kind, setKind] = useState(ALL);
   const [topic, setTopic] = useState(ALL);
   const [job, setJob] = useState(ALL);
   const [toggles, setToggles] = useState<string[]>([]);
-  const [sort, setSort] = useState<StudySort>("latest");
+  // 정렬 옆 "마감 가리기". 기본은 켜짐(모집 중만, PRD 4.3). 끄면 마감도 함께 본다
+  const [hideClosed, setHideClosed] = useState(true);
+  // 날짜 띠. 빈 문자열이 전체다
+  const [date, setDate] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // "내 지역"은 회원의 활동 지역(시·도) 그대로다 (PRD 4.3)
-  const myRegion = me?.districtCode ?? undefined;
+  // "내 지역만"(PRD 4.3): 온보딩한 회원만. 켜면 내 지역(권역 1~3개)으로 거르고 지역 필터는 숨긴다.
+  // 비대면은 지역이 없어 켜도 보인다 (서버가 넣어 준다)
+  const [myRegionOnlyPreferred, setMyRegionOnly] = useMyRegionOnly();
+  const myRegions = me?.regionCodes ?? [];
+  const myRegionOnly = myRegions.length > 0 && myRegionOnlyPreferred;
+  // "내 지역" 칩을 누르면 여는 지역 선택 시트 (T-092). 적용하면 내 지역을 저장하고 켜기·끄기를 바꾼다
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const saveRegions = useMutation({
+    mutationFn: (regionCodes: string[]) =>
+      updateProfile({
+        nickname: me!.nickname!,
+        jobCode: me!.jobCode!,
+        regionCodes,
+      }),
+    onSuccess: (saved: Me) => queryClient.setQueryData(ME_QUERY_KEY, saved),
+  });
 
   const filters: StudyFilters = {
-    regionCode: region === MY_REGION ? myRegion : region || undefined,
+    regionCodes: myRegionOnly ? myRegions : region ? [region] : undefined,
+    kind: (kind || undefined) as StudyKind | undefined,
     topicCode: topic || undefined,
     jobCode: job || undefined,
     // 내 직군 필터는 온보딩을 마친 회원만 쓸 수 있다 (API 4장)
     myJob: me !== undefined && toggles.includes(MY_JOB),
-    includeClosed: toggles.includes(INCLUDE_CLOSED),
-    sort,
+    includeClosed: !hideClosed,
+    date: date || undefined,
+    sort: SORT,
   };
   const activeCount =
-    [region, topic, job].filter(Boolean).length +
-    (filters.myJob ? 1 : 0) +
-    (filters.includeClosed ? 1 : 0);
+    [myRegionOnly ? ALL : region, kind, topic, job, date].filter(Boolean)
+      .length + (filters.myJob ? 1 : 0);
 
   const studies = useInfiniteQuery({
     queryKey: ["studies", filters],
@@ -118,9 +147,11 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
 
   const clearFilters = () => {
     setRegion(ALL);
+    setKind(ALL);
     setTopic(ALL);
     setJob(ALL);
     setToggles([]);
+    setDate("");
   };
 
   const items = studies.data?.pages.flatMap((page) => page.items) ?? [];
@@ -149,18 +180,42 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
         >
           {meta.data && (
             <>
+              {/* 지역 칸은 늘 둔다. "내 지역"을 고르면 내 지역만 보기를 켜고, 다른 지역을 고르면 끈다 (T-094) */}
               <ChoiceChips
                 legend="지역"
                 choices={[
+                  ...(myRegions.length > 0
+                    ? [{ value: MY_REGION, label: "내 지역" }]
+                    : []),
                   { value: ALL, label: "전체" },
-                  ...(myRegion ? [{ value: MY_REGION, label: "내 지역" }] : []),
-                  ...regionChoices(meta.data.regions).map((choice) => ({
-                    value: choice.code,
-                    label: choice.label,
+                  // 경기 권역은 이름만으로 어느 시인지 알기 어려워 시·군을 붙인다 (T-092)
+                  ...districtsOf(meta.data.regions).map((district) => ({
+                    value: district.code,
+                    label:
+                      district.cities.length > 0
+                        ? `${district.label} · ${district.cities.join("·")}`
+                        : district.label,
                   })),
                 ]}
-                value={region}
-                onChange={setRegion}
+                value={myRegionOnly ? MY_REGION : region}
+                onChange={(value) => {
+                  if (value === MY_REGION) {
+                    setMyRegionOnly(true);
+                    return;
+                  }
+                  setRegion(value);
+                  if (myRegionOnly) setMyRegionOnly(false);
+                }}
+              />
+              <ChoiceChips
+                legend="진행 방식"
+                choices={[
+                  { value: ALL, label: "전체" },
+                  { value: "OFFLINE", label: "대면" },
+                  { value: "ONLINE", label: "비대면" },
+                ]}
+                value={kind}
+                onChange={setKind}
               />
               <ChoiceChips
                 legend="주제"
@@ -186,17 +241,16 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
                 value={job}
                 onChange={setJob}
               />
-              <CheckChips
-                legend="더 보기"
-                choices={[
-                  ...(me
-                    ? [{ value: MY_JOB, label: "내가 신청할 수 있는 스터디" }]
-                    : []),
-                  { value: INCLUDE_CLOSED, label: "마감 포함" },
-                ]}
-                values={toggles}
-                onChange={setToggles}
-              />
+              {me && (
+                <CheckChips
+                  legend="더 보기"
+                  choices={[
+                    { value: MY_JOB, label: "내가 신청할 수 있는 스터디" },
+                  ]}
+                  values={toggles}
+                  onChange={setToggles}
+                />
+              )}
               {activeCount > 0 && (
                 <Button variant="text" onClick={clearFilters}>
                   조건 지우기
@@ -210,13 +264,36 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
           <h2 id="study-results" className="visually-hidden">
             스터디 목록
           </h2>
-          <ChoiceChips
-            legend="정렬"
-            hideLegend
-            choices={SORTS}
-            value={sort}
-            onChange={(value) => setSort(value as StudySort)}
-          />
+          <div className={styles.viewBar}>
+            {meta.data && (
+              <DateStrip
+                options={dateOptions(now(), meta.data.study.openableDays)}
+                value={date}
+                onChange={setDate}
+              />
+            )}
+            {myRegions.length > 0 && (
+              <button
+                type="button"
+                className={styles.regionChip}
+                data-active={myRegionOnly}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  saveRegions.reset();
+                  setSheetOpen(true);
+                }}
+              >
+                {myRegionOnly ? "✓ " : ""}내 지역
+              </button>
+            )}
+            <CheckChips
+              legend="보기"
+              hideLegend
+              choices={[{ value: HIDE_CLOSED, label: "마감 가리기" }]}
+              values={hideClosed ? [HIDE_CLOSED] : []}
+              onChange={(values) => setHideClosed(values.includes(HIDE_CLOSED))}
+            />
+          </div>
 
           {studies.isPending && <p className={styles.note}>불러오는 중…</p>}
 
@@ -231,8 +308,8 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
             <div className={styles.empty}>
               <p>
                 {activeCount > 0
-                  ? "조건에 맞는 모집 중인 스터디가 없어요."
-                  : "아직 모집 중인 스터디가 없어요."}
+                  ? `조건에 맞는 ${hideClosed ? "모집 중인 " : ""}스터디가 없어요.`
+                  : `아직 ${hideClosed ? "모집 중인 " : ""}스터디가 없어요.`}
               </p>
               {activeCount > 0 ? (
                 <Button onClick={clearFilters}>조건 지우기</Button>
@@ -256,6 +333,7 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
                     study={study}
                     now={current}
                     names={names}
+                    meetingServices={meta.data?.online.meetingServices}
                     districtLabel={(code) =>
                       districtLabels.get(code) ?? names.get(code) ?? code
                     }
@@ -278,6 +356,31 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
           )}
         </section>
       </div>
+      {sheetOpen && me && meta.data && (
+        <RegionSheet
+          districts={districtsOf(meta.data.regions)}
+          regions={myRegions}
+          myRegionOnly={myRegionOnlyPreferred}
+          saving={saveRegions.isPending}
+          error={
+            saveRegions.isError
+              ? "지역을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+              : undefined
+          }
+          onClose={() => setSheetOpen(false)}
+          onApply={(regionCodes, only) => {
+            const done = () => {
+              setMyRegionOnly(only);
+              setSheetOpen(false);
+            };
+            const same =
+              regionCodes.length === myRegions.length &&
+              regionCodes.every((code) => myRegions.includes(code));
+            if (same) done();
+            else saveRegions.mutate(regionCodes, { onSuccess: done });
+          }}
+        />
+      )}
     </main>
   );
 }

@@ -29,5 +29,4 @@ public record AttendanceProperties(
         @Min(1) @DefaultValue("7") int appealResultNoticeDays,
         @Min(1) @DefaultValue("3") int appealRejectLimit,
         @Min(1) @DefaultValue("90") int appealRejectWindowDays,
-        @Min(1) @DefaultValue("30") int appealRestrictDays) {
-}
+        @Min(1) @DefaultValue("30") int appealRestrictDays) {}

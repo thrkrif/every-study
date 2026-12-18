@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StudyDetailView } from "./StudyDetailView";
@@ -17,9 +17,32 @@ const NOW = new Date("2026-11-18T01:00:00Z");
 const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
+  online: {
+    meetingServices: [
+      {
+        code: "DISCORD",
+        name: "디스코드",
+        hosts: ["discord.gg", "discord.com"],
+      },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+    ],
+  },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {
     capacityMin: 2,
@@ -44,10 +67,13 @@ const newcomer = {
 
 const DETAIL = {
   id: 1,
+  kind: "OFFLINE",
+  meetingService: null,
+  meetingUrl: null,
   title: "면접 스터디",
   description: "모의 면접을 서로 해 줘요",
   topicCode: "JOB_PREP",
-  districtCode: "GYEONGGI",
+  districtCode: "GYEONGGI_SOUTH",
   place: {
     name: "예시 장소 (팔달구)",
     address: "경기 수원시 팔달구",
@@ -62,7 +88,7 @@ const DETAIL = {
   capacity: 4,
   memberCount: 2,
   targetJobCodes: [],
-  entryCriteria: { minAttendanceRate: null, allowNewcomer: true },
+  entryCriteria: { minAttendanceRate: null },
   host: {
     userId: 7,
     nickname: "주최자",
@@ -162,6 +188,77 @@ describe("StudyDetailView", () => {
     ).toHaveAttribute("href", "/login");
   });
 
+  it("비대면은 회의 서비스를 보여 주고, 링크가 없으면(참여 전) 참여 뒤에 보인다고 안내한다", async () => {
+    const online = {
+      ...DETAIL,
+      kind: "ONLINE",
+      districtCode: null,
+      place: null,
+      meetingService: "DISCORD",
+      meetingUrl: null,
+    };
+    fetchMock.mockImplementation(async (url) => {
+      const path = new URL(String(url)).pathname.replace("/api/v1", "");
+      if (path === "/me" || path === "/auth/refresh")
+        return json(401, { status: 401, code: "UNAUTHENTICATED" });
+      if (path === "/meta/options") return json(200, META);
+      if (path === "/studies/1") return json(200, online);
+      return json(404, { status: 404, code: "NOT_FOUND" });
+    });
+    renderDetail("1");
+
+    expect(
+      await screen.findByRole("heading", { name: "회의" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/비대면 · 디스코드/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("참여가 확정되면 회의 링크가 보여요."),
+    ).toBeInTheDocument();
+    // 진행 방식과 회의 서비스는 참여 조건 칩 줄에 둔다 (T-093)
+    const conditions = within(
+      screen.getByRole("heading", { name: "참여 조건" }).closest("section")!,
+    );
+    expect(conditions.getByText("비대면")).toHaveAttribute(
+      "data-tone",
+      "online",
+    );
+    expect(conditions.getByText("디스코드")).toHaveAttribute(
+      "data-tone",
+      "online",
+    );
+    expect(
+      screen.queryByRole("link", { name: "회의 들어가기" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "카카오맵에서 보기" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("비대면 링크를 받은 참여자는 새 창으로 회의에 들어간다", async () => {
+    fetchMock.mockImplementation(async (url) => {
+      const path = new URL(String(url)).pathname.replace("/api/v1", "");
+      if (path === "/me" || path === "/auth/refresh")
+        return json(401, { status: 401, code: "UNAUTHENTICATED" });
+      if (path === "/meta/options") return json(200, META);
+      if (path === "/studies/1")
+        return json(200, {
+          ...DETAIL,
+          kind: "ONLINE",
+          districtCode: null,
+          place: null,
+          meetingService: "ZOOM",
+          meetingUrl: "https://zoom.us/j/1",
+        });
+      return json(404, { status: 404, code: "NOT_FOUND" });
+    });
+    renderDetail("1");
+
+    const link = await screen.findByRole("link", { name: "회의 들어가기" });
+    expect(link).toHaveAttribute("href", "https://zoom.us/j/1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
   it("없는 스터디면 목록으로 돌아가는 안내를 보여 준다", async () => {
     renderDetail("999");
 
@@ -188,7 +285,7 @@ describe("StudyDetailView", () => {
       id: 9,
       nickname: "나",
       jobCode: "IT",
-      districtCode: "GYEONGGI",
+      regionCodes: ["GYEONGGI_SOUTH"],
       role: "USER",
       onboarded: true,
       joinedAt: "2026-11-01T00:00:00Z",
@@ -239,6 +336,39 @@ describe("StudyDetailView", () => {
       );
     });
 
+    it("체크인 시간에는 참여자에게 체크인 화면으로 가는 주요 버튼을 보인다", async () => {
+      // 지금(NOW)이 체크인 시간 안이고, 시작 5분 전이다
+      mockMember({
+        ...DETAIL,
+        myState: "MEMBER",
+        recruiting: false,
+        startAt: "2026-11-18T01:05:00Z",
+        checkinOpensAt: "2026-11-18T00:55:00Z",
+        checkinClosesAt: "2026-11-18T01:35:00Z",
+      });
+      renderDetail("1");
+
+      const checkin = await screen.findByRole("link", { name: "체크인하기" });
+      expect(checkin).toHaveAttribute("href", "/studies/1/checkin");
+      expect(checkin).toHaveAttribute("data-variant", "primary");
+      expect(screen.getByRole("link", { name: "채팅" })).toHaveAttribute(
+        "data-variant",
+        "secondary",
+      );
+    });
+
+    it("체크인 시간 전에는 체크인 버튼이 없다", async () => {
+      mockMember({ ...DETAIL, myState: "MEMBER" });
+      renderDetail("1");
+
+      expect(
+        await screen.findByRole("link", { name: "채팅" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "체크인하기" }),
+      ).not.toBeInTheDocument();
+    });
+
     it("정원이 찼으면 대기하기로 바뀌고, 대기 중이면 대기 취소가 나온다", async () => {
       mockMember({ ...DETAIL, memberCount: 4, recruiting: false });
       const first = renderDetail("1");
@@ -281,7 +411,7 @@ describe("StudyDetailView", () => {
     });
 
     it.each([
-      ["ENTRY_CRITERIA_NOT_MET", /입장 기준/],
+      ["ENTRY_CRITERIA_NOT_MET", /최소 출석률|출석률 .*% 이상/],
       ["LOCK_TIMEOUT", /한 번 더 눌러/],
     ])("신청이 %s 로 거절되면 그 이유를 알려 준다", async (code, text) => {
       mockMember(DETAIL, (path, method) =>
@@ -379,19 +509,69 @@ describe("StudyDetailView", () => {
       expect(calls("DELETE", "/studies/1/members/me")).toHaveLength(0);
     });
 
-    it("주최자에게만 들어온 이의 보기 링크가 있다", async () => {
+    it("들어온 이의 보기 링크는 주최자에게도 없다 (주최자 의견 절차 없음, T-100)", async () => {
       mockMember({ ...DETAIL, myState: "HOST" });
-      const host = renderDetail("1");
-      expect(
-        await screen.findByRole("link", { name: "들어온 이의 보기" }),
-      ).toHaveAttribute("href", "/studies/1/appeals");
-      host.unmount();
-
-      mockMember({ ...DETAIL, myState: "MEMBER" });
       renderDetail("1");
       await screen.findByRole("heading", { name: "참여자 2명" });
       expect(
         screen.queryByRole("link", { name: "들어온 이의 보기" }),
+      ).not.toBeInTheDocument();
+    });
+
+    // 시작한 스터디: 나(9)는 참여자, 주최자(7)와 탈퇴한 사용자(8)가 함께 있다
+    const STARTED = {
+      ...DETAIL,
+      recruiting: false,
+      startAt: "2026-11-18T00:30:00Z",
+      checkinOpensAt: "2026-11-18T00:20:00Z",
+      checkinClosesAt: "2026-11-18T00:50:00Z",
+      members: [
+        ...DETAIL.members,
+        { userId: 9, nickname: "나", trust: newcomer },
+      ],
+      memberCount: 3,
+    };
+
+    it("함께 참여한 사람은 시작 뒤 다른 참여자를 신고하고, 스터디 신고는 보이지 않는다", async () => {
+      mockMember({ ...STARTED, myState: "MEMBER" });
+      renderDetail("1");
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "주최자 신고" }),
+      );
+
+      expect(
+        screen.getByRole("form", { name: "주최자 님 신고" }),
+      ).toBeInTheDocument();
+      // 나 자신과 탈퇴한 사용자는 신고 버튼이 없다
+      expect(
+        screen.queryByRole("button", { name: "나 신고" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /신고$/ })).toHaveLength(1);
+      expect(
+        screen.queryByRole("button", { name: "이 스터디 신고" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("시작 전에는 참여자도 다른 참여자를 신고할 수 없다", async () => {
+      mockMember({ ...DETAIL, myState: "MEMBER" });
+      renderDetail("1");
+
+      await screen.findByRole("heading", { name: "참여자 2명" });
+      expect(
+        screen.queryByRole("button", { name: "주최자 신고" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("참여하지 않은 회원에게는 스터디 신고만 보인다", async () => {
+      mockMember({ ...STARTED, myState: "NONE" });
+      renderDetail("1");
+
+      expect(
+        await screen.findByRole("button", { name: "이 스터디 신고" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "주최자 신고" }),
       ).not.toBeInTheDocument();
     });
 

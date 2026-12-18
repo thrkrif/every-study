@@ -30,6 +30,6 @@ class MeController {
     /** 온보딩과 이후 수정이 같은 경로다. 바뀐 내 정보를 돌려준다. */
     @PutMapping("/profile")
     MyProfile updateProfile(@AuthenticationPrincipal LoginUser user, @Valid @RequestBody ProfileRequest request) {
-        return profiles.updateProfile(user.userId(), request.nickname(), request.jobCode(), request.districtCode());
+        return profiles.updateProfile(user.userId(), request.nickname(), request.jobCode(), request.regionCodes());
     }
 }

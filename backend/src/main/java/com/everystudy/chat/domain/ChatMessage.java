@@ -42,8 +42,7 @@ public class ChatMessage {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected ChatMessage() {
-    }
+    protected ChatMessage() {}
 
     /** 참여자가 보낸 텍스트 메시지. */
     public static ChatMessage text(long roomId, long senderId, String content, Instant now) {

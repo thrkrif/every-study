@@ -29,8 +29,8 @@ public interface AttendanceEventRepository extends JpaRepository<AttendanceEvent
                                 and (n.occurredAt > e.occurredAt or (n.occurredAt = e.occurredAt and n.id > e.id)))
             order by e.id desc
             """)
-    List<AttendanceEvent> findCurrentVerdicts(@Param("userId") Long userId, @Param("beforeId") Long beforeId,
-            Pageable pageable);
+    List<AttendanceEvent> findCurrentVerdicts(
+            @Param("userId") Long userId, @Param("beforeId") Long beforeId, Pageable pageable);
 
     @Query("select distinct e.userId from AttendanceEvent e order by e.userId")
     List<Long> findAllUserIds();
@@ -48,6 +48,6 @@ public interface AttendanceEventRepository extends JpaRepository<AttendanceEvent
                                 and (n.occurredAt > e.occurredAt or (n.occurredAt = e.occurredAt and n.id > e.id)))
             order by e.id
             """)
-    List<AttendanceEvent> findConfirmableCandidates(@Param("cutoff") Instant cutoff, @Param("afterId") Long afterId,
-            Pageable pageable);
+    List<AttendanceEvent> findConfirmableCandidates(
+            @Param("cutoff") Instant cutoff, @Param("afterId") Long afterId, Pageable pageable);
 }

@@ -25,6 +25,7 @@ class StudyJoinRulesTest {
     private static final Instant START = Instant.parse("2026-11-20T10:00:00Z");
     /** 체크인 오픈(09:50) 전. */
     private static final Instant NOW = Instant.parse("2026-11-20T09:00:00Z");
+
     private static final Instant RESTRICTED_UNTIL = Instant.parse("2026-11-25T00:00:00Z");
 
     /** 모든 검사를 통과하는 사실. 테스트는 여기서 하나씩 어긋나게 바꾼다. */
@@ -39,7 +40,7 @@ class StudyJoinRulesTest {
         private int memberCount = 2;
         private Instant restrictedUntil;
         private AttendanceStanding standing = AttendanceStanding.rated(new BigDecimal("80.00"));
-        private Study.EntryCriteria entryCriteria = new Study.EntryCriteria(70, true);
+        private Study.EntryCriteria entryCriteria = new Study.EntryCriteria(70);
         private Set<String> targetJobCodes = Set.of("IT");
         private String myJobCategory = "IT";
         private boolean alreadyMember;
@@ -86,15 +87,25 @@ class StudyJoinRulesTest {
 
         /** 정원 4, 시작 {@link #START}. */
         StudyJoinRules.JoinFacts build() {
-            return new StudyJoinRules.JoinFacts(status, START, 4, memberCount, restrictedUntil, standing,
-                    entryCriteria, targetJobCodes, myJobCategory, alreadyMember);
+            return new StudyJoinRules.JoinFacts(
+                    status,
+                    START,
+                    4,
+                    memberCount,
+                    restrictedUntil,
+                    standing,
+                    entryCriteria,
+                    targetJobCodes,
+                    myJobCategory,
+                    alreadyMember);
         }
     }
 
     @Test
     @DisplayName("모든 조건을 만족하면 통과한다")
     void passes() {
-        assertThatCode(() -> StudyJoinRules.check(passing().build(), NOW, PROPERTIES)).doesNotThrowAnyException();
+        assertThatCode(() -> StudyJoinRules.check(passing().build(), NOW, PROPERTIES))
+                .doesNotThrowAnyException();
     }
 
     @Nested
@@ -114,7 +125,8 @@ class StudyJoinRulesTest {
         @DisplayName("체크인 오픈 순간부터 STUDY_NOT_RECRUITING, 1초 전까지는 신청할 수 있다")
         void checkinOpened() {
             assertThat(codeOf(passing(), Instant.parse("2026-11-20T09:50:00Z"))).isEqualTo("STUDY_NOT_RECRUITING");
-            assertThatCode(() -> StudyJoinRules.check(passing().build(), Instant.parse("2026-11-20T09:49:59Z"), PROPERTIES))
+            assertThatCode(() ->
+                            StudyJoinRules.check(passing().build(), Instant.parse("2026-11-20T09:49:59Z"), PROPERTIES))
                     .doesNotThrowAnyException();
         }
     }
@@ -139,23 +151,13 @@ class StudyJoinRulesTest {
     class EntryCriteria {
 
         @Test
-        @DisplayName("신규 불허 스터디에 신규가 신청하면 ENTRY_CRITERIA_NOT_MET")
-        void newcomerNotAllowed() {
-            Facts facts = passing()
-                    .withStanding(AttendanceStanding.NEWCOMER)
-                    .withEntryCriteria(new Study.EntryCriteria(null, false));
+        @DisplayName("신규는 최소 출석률이 있어도 통과한다")
+        void newcomerIgnoresRate() {
+            Facts facts =
+                    passing().withStanding(AttendanceStanding.NEWCOMER).withEntryCriteria(new Study.EntryCriteria(90));
 
-            assertThat(codeOf(facts, NOW)).isEqualTo("ENTRY_CRITERIA_NOT_MET");
-        }
-
-        @Test
-        @DisplayName("신규 허용이면 최소 출석률이 있어도 신규는 통과한다")
-        void newcomerAllowedIgnoresRate() {
-            Facts facts = passing()
-                    .withStanding(AttendanceStanding.NEWCOMER)
-                    .withEntryCriteria(new Study.EntryCriteria(90, true));
-
-            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES)).doesNotThrowAnyException();
+            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
+                    .doesNotThrowAnyException();
         }
 
         @ParameterizedTest(name = "출석률 {0}%, 기준 {1}% → 통과 {2}")
@@ -164,10 +166,11 @@ class StudyJoinRulesTest {
         void minimumRate(String rate, int minimum, boolean passes) {
             Facts facts = passing()
                     .withStanding(AttendanceStanding.rated(new BigDecimal(rate)))
-                    .withEntryCriteria(new Study.EntryCriteria(minimum, false));
+                    .withEntryCriteria(new Study.EntryCriteria(minimum));
 
             if (passes) {
-                assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES)).doesNotThrowAnyException();
+                assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
+                        .doesNotThrowAnyException();
             } else {
                 assertThat(codeOf(facts, NOW)).isEqualTo("ENTRY_CRITERIA_NOT_MET");
             }
@@ -178,9 +181,10 @@ class StudyJoinRulesTest {
         void noMinimum() {
             Facts facts = passing()
                     .withStanding(AttendanceStanding.rated(BigDecimal.ZERO))
-                    .withEntryCriteria(new Study.EntryCriteria(null, false));
+                    .withEntryCriteria(new Study.EntryCriteria(null));
 
-            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES)).doesNotThrowAnyException();
+            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
+                    .doesNotThrowAnyException();
         }
     }
 
@@ -199,7 +203,8 @@ class StudyJoinRulesTest {
         void anyJob() {
             Facts facts = passing().withTargetJobCodes(Set.of()).withMyJobCategory("PUBLIC");
 
-            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES)).doesNotThrowAnyException();
+            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
+                    .doesNotThrowAnyException();
         }
     }
 
@@ -216,8 +221,8 @@ class StudyJoinRulesTest {
                 .withStatus(StudyStatus.ENDED)
                 .withMemberCount(4)
                 .withRestrictedUntil(RESTRICTED_UNTIL)
-                .withStanding(AttendanceStanding.NEWCOMER)
-                .withEntryCriteria(new Study.EntryCriteria(null, false))
+                .withStanding(AttendanceStanding.rated(BigDecimal.ZERO))
+                .withEntryCriteria(new Study.EntryCriteria(70))
                 .withMyJobCategory("PUBLIC")
                 .withAlreadyMember(true);
 
@@ -228,7 +233,7 @@ class StudyJoinRulesTest {
         assertThat(codeOf(afterCapacity, NOW)).isEqualTo("USER_RESTRICTED");
         Facts afterRestriction = afterCapacity.withRestrictedUntil(null);
         assertThat(codeOf(afterRestriction, NOW)).isEqualTo("ENTRY_CRITERIA_NOT_MET");
-        Facts afterCriteria = afterRestriction.withEntryCriteria(new Study.EntryCriteria(null, true));
+        Facts afterCriteria = afterRestriction.withEntryCriteria(new Study.EntryCriteria(null));
         assertThat(codeOf(afterCriteria, NOW)).isEqualTo("JOB_NOT_ALLOWED");
         Facts afterJob = afterCriteria.withMyJobCategory("IT");
         assertThat(codeOf(afterJob, NOW)).isEqualTo("ALREADY_JOINED");
@@ -240,8 +245,8 @@ class StudyJoinRulesTest {
 
     private static BusinessException rejection(Facts facts, Instant now) {
         StudyJoinRules.JoinFacts built = facts.build();
-        BusinessException ex = catchThrowableOfType(BusinessException.class,
-                () -> StudyJoinRules.check(built, now, PROPERTIES));
+        BusinessException ex =
+                catchThrowableOfType(BusinessException.class, () -> StudyJoinRules.check(built, now, PROPERTIES));
         assertThat(ex).as("거절되어야 한다").isNotNull();
         return ex;
     }

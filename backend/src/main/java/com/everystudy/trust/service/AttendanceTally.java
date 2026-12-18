@@ -23,8 +23,8 @@ record AttendanceTally(int counted, int attended, int late, int noShow, int late
      * @param recentSessions 분모에 드는 세션 중 최근 몇 회까지 세는가
      * @param newcomerBelowSessions 집계 대상 세션이 이 값보다 적으면 출석률을 비운다
      */
-    static AttendanceTally of(List<AttendanceEventType> currentVerdictsNewestFirst, int recentSessions,
-            int newcomerBelowSessions) {
+    static AttendanceTally of(
+            List<AttendanceEventType> currentVerdictsNewestFirst, int recentSessions, int newcomerBelowSessions) {
         int attended = 0;
         int late = 0;
         int noShow = 0;

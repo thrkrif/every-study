@@ -17,8 +17,16 @@ import java.util.Set;
  * @param expiresAt   이 시각이 지나면 보내지 않는다 (ARCHITECTURE 4.6). {@code scheduledAt} 이후여야 한다
  * @param channels    보낼 채널. 수신 설정은 발송 시점에 확인한다 (ADR-0005)
  */
-public record NotificationRequest(long userId, NotificationType type, Long studyId, String title, String body,
-        String dedupeKey, Instant scheduledAt, Instant expiresAt, Set<NotificationChannel> channels) {
+public record NotificationRequest(
+        long userId,
+        NotificationType type,
+        Long studyId,
+        String title,
+        String body,
+        String dedupeKey,
+        Instant scheduledAt,
+        Instant expiresAt,
+        Set<NotificationChannel> channels) {
 
     public static final int TITLE_MAX = 100;
     public static final int BODY_MAX = 300;
@@ -41,11 +49,29 @@ public record NotificationRequest(long userId, NotificationType type, Long study
         channels = Set.copyOf(channels);
     }
 
-    /** 모든 채널로 보내는 요청. */
-    public static NotificationRequest allChannels(long userId, NotificationType type, Long studyId, String title,
-            String body, String dedupeKey, Instant scheduledAt, Instant expiresAt) {
-        return new NotificationRequest(userId, type, studyId, title, body, dedupeKey, scheduledAt, expiresAt,
-                Set.of(NotificationChannel.values()));
+    /**
+     * 서비스가 쓰는 모든 채널로 보내는 요청. 이메일 채널은 쓰지 않으므로(PRD 4.5 v0.32, 결정 D-28) 지금은 웹 푸시뿐이다.
+     * {@link NotificationChannel#EMAIL} 은 이미 저장된 설정·아웃박스 값을 읽으려고 남겨 둔다.
+     */
+    public static NotificationRequest allChannels(
+            long userId,
+            NotificationType type,
+            Long studyId,
+            String title,
+            String body,
+            String dedupeKey,
+            Instant scheduledAt,
+            Instant expiresAt) {
+        return new NotificationRequest(
+                userId,
+                type,
+                studyId,
+                title,
+                body,
+                dedupeKey,
+                scheduledAt,
+                expiresAt,
+                Set.of(NotificationChannel.PUSH));
     }
 
     private static void requireText(String value, int max, String name) {

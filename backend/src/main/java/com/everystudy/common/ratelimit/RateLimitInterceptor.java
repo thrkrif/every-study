@@ -4,10 +4,10 @@ import com.everystudy.common.security.LoginUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -49,14 +49,16 @@ class RateLimitInterceptor implements HandlerInterceptor {
             } else if (PATHS.match("/api/v1/reports", path)) {
                 limitUser(limiter, "report", userId, request, properties.reportPerHour(), HOUR);
             }
-        } else if (HttpMethod.GET.matches(method) && userId == null
+        } else if (HttpMethod.GET.matches(method)
+                && userId == null
                 && (PATHS.match("/api/v1/studies", path) || PATHS.match("/api/v1/studies/*", path))) {
             limiter.check("public-read", request.getRemoteAddr(), properties.publicReadPerMinute(), MINUTE);
         }
         return true;
     }
 
-    private void limitUser(RateLimiter limiter, String bucket, Long userId, HttpServletRequest request, int limit, Duration window) {
+    private void limitUser(
+            RateLimiter limiter, String bucket, Long userId, HttpServletRequest request, int limit, Duration window) {
         // 인증이 필요한 경로라 보통 회원이 있다. 없으면 IP 로 센다.
         limiter.check(bucket, userId != null ? "u" + userId : "ip" + request.getRemoteAddr(), limit, window);
     }

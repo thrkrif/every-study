@@ -31,8 +31,7 @@ public class SocialAccount {
     @Column(name = "provider_user_id", nullable = false, length = 100)
     private String providerUserId;
 
-    protected SocialAccount() {
-    }
+    protected SocialAccount() {}
 
     public SocialAccount(Long userId, SocialProvider provider, String providerUserId) {
         this.userId = userId;

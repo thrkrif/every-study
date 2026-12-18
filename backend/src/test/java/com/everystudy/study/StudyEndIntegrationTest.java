@@ -97,32 +97,40 @@ class StudyEndIntegrationTest extends IntegrationTestSupport {
 
         assertThat(cleanup.deleteExpired()).isEqualTo(2);
         assertThat(cleanup.deleteExpired()).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM refresh_token", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT family_id FROM refresh_token", String.class)).isEqualTo(family("alive"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM refresh_token", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT family_id FROM refresh_token", String.class))
+                .isEqualTo(family("alive"));
     }
 
     private long study(String sessionDate, String status) {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-20 03:00:00', 120, ?, 4,
-                    NULL, TRUE, ?, '2026-11-20 00:00:00', '2026-11-20 00:00:00')
+                    NULL, ?, '2026-11-20 00:00:00', '2026-11-20 00:00:00')
                 """, hostId, sessionDate, status);
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
 
     private void waiter(long studyId) {
-        jdbc.update("INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, '2026-11-20 00:00:00')",
-                studyId, hostId);
+        jdbc.update(
+                "INSERT INTO study_waiting (study_id, user_id, created_at) VALUES (?, ?, '2026-11-20 00:00:00')",
+                studyId,
+                hostId);
     }
 
     private void token(String name, String expiresAtUtc) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO refresh_token (user_id, family_id, token_hash, expires_at)
                 VALUES (?, ?, ?, ?)
-                """, hostId, family(name), ("h" + name + "0".repeat(64)).substring(0, 64),
+                """,
+                hostId,
+                family(name),
+                ("h" + name + "0".repeat(64)).substring(0, 64),
                 expiresAtUtc.replace("T", " ").replace("Z", ""));
     }
 

@@ -1,0 +1,64 @@
+package com.everystudy.study.service;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * 비대면 회의 링크로 받는 서비스 (PRD 4.2, ARCHITECTURE 4.9). 링크의 호스트가 이 목록의 호스트이거나 그 하위 도메인이어야 한다.
+ *
+ * @param meetingServices 화면 순서. 코드는 {@code study.meeting_service} 에 저장된다
+ */
+@Validated
+@ConfigurationProperties("everystudy.study.online")
+public record OnlineMeetingProperties(@NotEmpty @Valid List<MeetingService> meetingServices) {
+
+    /**
+     * 회의 서비스 하나.
+     *
+     * @param code  저장·응답 코드 (예: {@code DISCORD})
+     * @param name  화면 이름 (예: 디스코드)
+     * @param hosts 받는 호스트 (예: {@code discord.gg}). 하위 도메인도 받는다
+     */
+    public record MeetingService(
+            @NotBlank String code,
+            @NotBlank String name,
+            @NotEmpty List<String> hosts) {}
+
+    /**
+     * 링크의 회의 서비스 코드. {@code https} 이고 호스트가 목록에 있어야 한다.
+     *
+     * @return 받을 수 없는 링크면 빈 값
+     */
+    public Optional<String> serviceOf(String url) {
+        Optional<String> host = httpsHost(url);
+        return host.flatMap(value -> meetingServices.stream()
+                .filter(service -> service.hosts().stream()
+                        .map(allowed -> allowed.toLowerCase(Locale.ROOT))
+                        .anyMatch(allowed -> value.equals(allowed) || value.endsWith("." + allowed)))
+                .map(MeetingService::code)
+                .findFirst());
+    }
+
+    private static Optional<String> httpsHost(String url) {
+        if (url == null) {
+            return Optional.empty();
+        }
+        try {
+            URI uri = new URI(url.strip());
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) {
+                return Optional.empty();
+            }
+            return Optional.of(uri.getHost().toLowerCase(Locale.ROOT));
+        } catch (URISyntaxException ex) {
+            return Optional.empty();
+        }
+    }
+}

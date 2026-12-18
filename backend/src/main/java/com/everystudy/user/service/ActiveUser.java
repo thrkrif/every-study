@@ -5,5 +5,4 @@ package com.everystudy.user.service;
  *
  * @param role 역할 이름 ({@code USER}, {@code ADMIN})
  */
-public record ActiveUser(long userId, String role) {
-}
+public record ActiveUser(long userId, String role) {}

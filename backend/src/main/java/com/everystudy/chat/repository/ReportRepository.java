@@ -14,8 +14,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ReportRepository extends JpaRepository<Report, Long> {
 
-    boolean existsByReporterIdAndTargetTypeAndTargetIdAndStatus(Long reporterId, ReportTargetType targetType,
-            Long targetId, ReportStatus status);
+    boolean existsByReporterIdAndTargetTypeAndTargetIdAndStatus(
+            Long reporterId, ReportTargetType targetType, Long targetId, ReportStatus status);
 
     /** 처리할 신고를 잠그고 읽는다. 두 운영자가 같은 신고를 동시에 처리하지 못하게 한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

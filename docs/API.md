@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.45"
+version: "0.53"
 based_on:
-  - docs/PRD.md@0.22
-  - docs/ARCHITECTURE.md@0.23
-  - docs/DATA-MODEL.md@0.36
+  - docs/PRD.md@0.32
+  - docs/ARCHITECTURE.md@0.27
+  - docs/DATA-MODEL.md@0.45
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -58,13 +58,13 @@ covers:
 | 401 | `UNAUTHENTICATED` | 로그인 필요, 액세스 토큰 만료·위조 (클라이언트는 `/auth/refresh` 후 1회 재시도). `/auth/refresh`가 이 코드를 주면 다시 로그인해야 한다 |
 | 403 | `FORBIDDEN` / `CSRF_INVALID` | 권한 없음 / CSRF 헤더 없음·불일치 (클라이언트는 CSRF 쿠키를 다시 읽어 1회 재시도) |
 | 403 | `USER_RESTRICTED` | 제재로 신청·대기·개설 불가. `until` 포함 |
-| 403 | `ONBOARDING_REQUIRED` | 온보딩(닉네임·직군·지역)을 마치지 않아 쓸 수 없는 기능 (스터디 개설 등). 클라이언트는 온보딩 화면으로 보낸다 |
+| 403 | `ONBOARDING_REQUIRED` | 온보딩(닉네임·직군·내 지역)을 마치지 않아 쓸 수 없는 기능 (스터디 개설 등). 클라이언트는 온보딩 화면으로 보낸다 |
 | 404 | `NOT_FOUND` | 대상 없음 |
 | 409 | `NICKNAME_TAKEN` | 다른 회원이 쓰는 닉네임 (영문 대소문자 무시). 클라이언트는 닉네임 입력란에 안내한다 |
 | 409 | `STUDY_FULL` | 정원 참 → 클라이언트는 대기 안내 |
 | 409 | `STUDY_NOT_RECRUITING` | 종료·파투 상태이거나 체크인 오픈 이후 |
 | 409 | `ALREADY_JOINED` / `ALREADY_WAITING` | 중복 |
-| 409 | `APPEAL_CLOSED` | 이의를 받는 기간(PRD 4.9)이 지났거나, 주최자 의견을 낼 이의가 이미 결정됨 |
+| 409 | `APPEAL_CLOSED` | 이의를 받는 기간(PRD 4.9)이 지났음 |
 | 409 | `APPEAL_NOT_ALLOWED` | 이의 대상이 아닌 판정(출석·취소 등), 또는 이미 정정·확정이 뒤따른 판정 |
 | 403 | `APPEAL_RESTRICTED` | 이의가 반복해서 기각되어 한동안 새 이의를 낼 수 없음(PRD 4.9). `until` 포함 |
 | 409 | `ALREADY_REPORTED` | 같은 대상에 이미 열린 신고가 있음 |
@@ -73,7 +73,7 @@ covers:
 | 409 | `CHAT_CLOSED` | 채팅방이 닫혀(`CLOSED`) 이전 대화·공지·읽음을 쓸 수 없음 (방 상태 조회는 된다, PRD 4.14) |
 | 409 | `SESSION_STARTED` | 이미 시작했거나 종료·파투된 스터디라 참여자가 나갈 수 없음 (PRD 4.6) |
 | 409 | `STUDY_NOT_FULL` | 정원에 여유가 있어 대기할 수 없음 (참여 신청을 안내) |
-| 409 | `ENTRY_CRITERIA_NOT_MET` | 입장 기준(출석률·신규 불허) 미충족 |
+| 409 | `ENTRY_CRITERIA_NOT_MET` | 입장 기준(최소 출석률) 미충족. 신규는 해당하지 않는다 |
 | 409 | `JOB_NOT_ALLOWED` | 내 직군의 대분류가 스터디의 희망 직군에 없음 (PRD 4.4) |
 | 409 | `CAPACITY_BELOW_MEMBERS` | 정원을 현재 참여자 수 미만으로 줄이려 함 |
 | 409 | `SCHEDULE_LOCKED` | 참여자가 있거나 이미 시작해 일정·장소를 수정할 수 없음 (PRD 4.2). 새 스터디를 만들도록 안내 |
@@ -83,6 +83,7 @@ covers:
 | 422 | `CHECKIN_WINDOW_CLOSED` | 체크인 가능 시간 아님 |
 | 422 | `CHECKIN_CODE_INVALID` | 코드 오류·만료·시도 초과 |
 | 422 | `HOST_NOT_CHECKED_IN` | 주최자 체크인 전이라 코드 체크인 불가 |
+| 422 | `CHECKIN_METHOD_NOT_ALLOWED` | 진행 방식에 맞지 않는 체크인 (비대면 스터디의 위치 체크인) |
 | 429 | `RATE_LIMITED` | 호출 제한. 응답 헤더 `Retry-After`(초)에 다시 시도할 수 있는 시점을 준다. 대상과 한도는 9장 |
 | 500 | `INTERNAL_ERROR` | 서버가 처리하지 못한 오류. 원인은 응답에 넣지 않는다(`detail` 없음). `traceId`로 서버 로그를 찾는다 |
 
@@ -155,22 +156,23 @@ covers:
 
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
-| `GET /api/v1/me` | 회원 | FR-0102, FR-0103 | 프로필, `onboarded` 여부. 이용 제한 현황은 제재 작업(PLAN T-035a)에서 더한다 |
-| `PUT /api/v1/me/profile` | 회원 | FR-0102, FR-0103 | 온보딩·수정: `nickname`, `jobCode`, `districtCode`. 바뀐 내 정보를 돌려준다 |
+| `GET /api/v1/me` | 회원 | FR-0102, FR-0103, FR-0106 | 프로필, `onboarded` 여부. 이용 제한 현황은 제재 작업(PLAN T-035a)에서 더한다 |
+| `PUT /api/v1/me/profile` | 회원 | FR-0102, FR-0103, FR-0106 | 온보딩·수정: `nickname`, `jobCode`, `regionCodes`. 바뀐 내 정보를 돌려준다 |
 | `DELETE /api/v1/me` | 회원 | FR-0104 | 탈퇴 (PRD 4.1). 진행 중 스터디에 나가기 규칙을 먼저 적용하고(참여 취소·주최자 승계·파투, 대기 삭제) 개인정보 삭제·미발송 알림 취소·토큰 폐기를 한 트랜잭션으로 처리한다. `204`, 로그인 쿠키를 지우고 새 CSRF 토큰을 받게 한다. 이미 탈퇴했어도 `204`(멱등). 이미 시작한 스터디의 참여자는 그대로 두고 출석 판정에 맡긴다. 이미 발급된 액세스 토큰은 만료(최대 15분)까지 일부 API 에서 통과할 수 있고 `GET /me`는 `401`이다 |
-| `GET /api/v1/me/studies?role=host\|member&state=upcoming\|past&cursor&size` | 회원 | FR-1001 | 내 스터디 (마이페이지). 내가 `ACTIVE` 참여자인 스터디만 나온다(나간 스터디·대기 중인 스터디 제외). `role` 생략 시 주최·참여 모두, `host`는 지금 내가 주최자인 것, `member`는 주최자가 아닌 참여. `state` 기본 `upcoming`: 진행 중(`ACTIVE`)은 시작이 빠른 순, `past`: 종료·파투(`ENDED`/`CANCELLED`)는 최근 것부터. `cursor`·`size`(1~50, 기본 20)는 목록과 같고 다른 `state`의 커서는 `400`. 응답 `{ items: [{ id, title, topicCode, districtCode, startAt, durationMin, capacity, memberCount, status, role }], nextCursor }` (`role`은 `HOST`/`MEMBER`). 잘못된 `role`·`state`·`size`는 `400 VALIDATION_FAILED` |
+| `GET /api/v1/me/studies?role=host\|member&state=upcoming\|past&cursor&size` | 회원 | FR-1001 | 내 스터디 (마이페이지). 내가 `ACTIVE` 참여자인 스터디만 나온다(나간 스터디·대기 중인 스터디 제외). `role` 생략 시 주최·참여 모두, `host`는 지금 내가 주최자인 것, `member`는 주최자가 아닌 참여. `state` 기본 `upcoming`: 진행 중(`ACTIVE`)은 시작이 빠른 순, `past`: 종료·파투(`ENDED`/`CANCELLED`)는 최근 것부터. `cursor`·`size`(1~50, 기본 20)는 목록과 같고 다른 `state`의 커서는 `400`. 응답 `{ items: [{ id, title, kind, topicCode, districtCode, startAt, durationMin, capacity, memberCount, status, role }], nextCursor }` (`role`은 `HOST`/`MEMBER`). 잘못된 `role`·`state`·`size`는 `400 VALIDATION_FAILED` |
 | `GET /api/v1/me/attendance?cursor&size` | 회원 | FR-1002 | 지난 출석 기록. 스터디마다 **현재 판정** 하나씩, 최근에 쌓인 판정부터(커서, `size` 1~50 기본 20). 응답 `{ items: [{ eventId, studyId, studyTitle, type, occurredAt, appealable, appealDueAt, appealId }], nextCursor }`. `type`은 현재 판정(DATA-MODEL 5장). `appealable`은 이의 대상 판정이고 아직 내지 않았고 기한 안일 때만 `true`, `appealDueAt`은 이의 대상 판정에만 값이 있고 `appealId`는 이미 낸 이의가 있을 때만 값이 있다. `eventId`가 이의 신청 경로(5장)의 값이다 |
 | `GET /api/v1/me/notifications` | 회원 | FR-0506 | 알림 센터 (커서). `POST /{id}/read`, `POST /read-all` (아래) |
-| `GET/PUT /api/v1/me/notification-settings` | 회원 | FR-0505 | 채널별 on/off. 응답 `{ "push": true, "email": true }`(저장된 값이 없으면 둘 다 `true`). `PUT`은 보낸 채널만 바꾸고(`null`·생략은 유지) 바뀐 전체 설정을 돌려준다. 꺼진 채널은 발송 시점에 건너뛴다(알림 센터에는 남음) |
+| `GET /api/v1/me/notifications/unread-count` | 회원 | FR-0506 | 헤더 배지용 안 읽은 수 `{ "count": 3 }`. 보이는 시각이 지난 내 알림 중 안 읽은 것만 센다(예약 알림 제외) |
+| `GET/PUT /api/v1/me/notification-settings` | 회원 | FR-0505 | 채널별 on/off. 응답 `{ "push": true, "email": true }`(저장된 값이 없으면 둘 다 `true`). **`email`은 쓰지 않는다**(PRD 4.5 v0.32, 이메일 알림 없음): 값은 저장되지만 아무 알림도 이메일로 나가지 않는다. 화면에서는 보이지 않으며, 필드를 걷어내는 일은 웹 푸시(T-042) 때 함께 정한다. `PUT`은 보낸 채널만 바꾸고(`null`·생략은 유지) 바뀐 전체 설정을 돌려준다. 꺼진 채널은 발송 시점에 건너뛴다(알림 센터에는 남음) |
 | `PUT /api/v1/me/push-subscription` · `DELETE` | 회원 | FR-0504 | 웹 푸시 구독 등록·해지 |
 | `GET /api/v1/users/{id}` | 공개 | FR-0105, FR-0701, FR-1303 | 공개 프로필: 닉네임, 직군, 지역, 출석 지표, 주최 지표, 가입일 (PRD 4.1). 응답은 아래 **공개 프로필 응답** |
 
 **내 정보 응답** (`GET /me`, `PUT /me/profile`)
 ```json
-{ "id": 42, "nickname": "준비생", "jobCode": "IT_BACKEND", "districtCode": "GYEONGGI",
+{ "id": 42, "nickname": "준비생", "jobCode": "IT_BACKEND", "regionCodes": ["GYEONGGI_SOUTH"],
   "role": "USER", "onboarded": true, "joinedAt": "2026-11-17T05:00:00Z" }
 ```
-- 온보딩 전에는 `nickname`·`jobCode`·`districtCode`가 `null`이고 `onboarded: false`다. 셋을 모두 저장하면 `true`가 된다.
+- 온보딩 전에는 `nickname`·`jobCode`가 `null`, `regionCodes`가 `[]`이고 `onboarded: false`다. 셋을 모두 저장하면 `true`가 된다.
 - 탈퇴한 회원은 액세스 토큰이 남아 있어도 `401 UNAUTHENTICATED`다.
 
 **온보딩·수정 요청** (`PUT /me/profile`) — 온보딩과 이후 수정이 같은 경로이고, 세 값을 모두 보낸다.
@@ -179,7 +181,7 @@ covers:
 |---|---|
 | `nickname` | 2~20자의 한글(완성형)·영문·숫자·밑줄(`_`). 앞뒤 공백은 서버가 잘라 낸다. 다른 회원이 쓰면 `409 NICKNAME_TAKEN` |
 | `jobCode` | 직군 대분류(필수), 또는 그 아래 세부 직무를 골랐으면 그 코드. `/meta/options`의 `jobs` 어느 단계의 코드든 된다 |
-| `districtCode` | 활동 지역. **시·도** 코드 (`/meta/options`의 `regions`). 이름은 구 단위였던 때의 것이다 (DATA-MODEL 1장) |
+| `regionCodes` | 내 지역. **권역** 코드 1개 이상(상한 없음, PRD 4.1 v0.30), 중복 없음 (`/meta/options`의 `regions`에서 `selectable: true`인 코드). 순서는 저장하지 않고 응답은 `regions` 순서다 (PRD 4.1) |
 
 형식이 틀리면 `400 VALIDATION_FAILED`이고 `errors`에 필드가 담긴다.
 
@@ -203,23 +205,23 @@ covers:
 
 **공개 프로필 응답** (`GET /users/{id}`, 비회원도 가능)
 ```json
-{ "id": 42, "nickname": "준비생", "jobCode": "IT_BACKEND", "districtCode": "GYEONGGI",
+{ "id": 42, "nickname": "준비생", "jobCode": "IT_BACKEND", "regionCodes": ["GYEONGGI_SOUTH"],
   "joinedAt": "2026-11-17T05:00:00Z",
   "attendance": { "attendanceRate": 92, "windowCount": 10, "noShow": 0, "late": 1, "lateCancel": 0, "isNewcomer": false },
   "hostStats": { "hostedCount": 7, "leftWithinWindowCount": 1, "showCountOnly": false } }
 ```
-- 탈퇴한 회원은 `nickname`·`jobCode`·`districtCode`가 `null`이다(화면은 "탈퇴한 사용자"). 지표와 `joinedAt`은 그대로 준다.
+- 탈퇴한 회원은 `nickname`·`jobCode`가 `null`, `regionCodes`가 `[]`이다(화면은 "탈퇴한 사용자"). 지표와 `joinedAt`은 그대로 준다.
 - 없는 회원과 온보딩을 마치지 않은 회원은 `404 NOT_FOUND`다. 이메일 같은 개인정보는 없다.
 
 ## 4. 스터디
 
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
-| `GET /api/v1/meta/options` | 공개 | FR-0102, FR-0201, FR-0301 | 주제·직군·지역 코드 목록, 정원 범위, 개설 가능 일수, 체크인 반경 등 **클라이언트가 알아야 할 설정값** (원본은 PRD/설정). 아래 응답 |
-| `GET /api/v1/studies` | 공개 | FR-0301, FR-1303 | 목록. 기본은 모집 중만. 아래 "목록 조회" |
-| `POST /api/v1/studies` | 회원 | FR-0201, FR-0702 | 개설. 채팅방을 함께 만든다. `201`과 `Location`, 본문 `{ "id": 1 }`. 온보딩 전이면 `403 ONBOARDING_REQUIRED`, 개설 제한·이용 정지 중이면 `403 USER_RESTRICTED`(`until` 포함, 온보딩 검사 다음·입력 검증 앞) |
-| `GET /api/v1/studies/{id}` | 공개 | FR-0302, FR-0701 | 상세. 참여자 닉네임·지표 포함(비회원도 열람). 로그인 시 내 상태(`myState`) 포함. 종료·파투된 스터디도 주소로 열면 보인다. 없으면 `404 NOT_FOUND` |
-| `PATCH /api/v1/studies/{id}` | 주최자 | FR-0202 | 본문 `{ title?, description?, startAt?, durationMin?, place? }`, 보낸 항목만 바꾸고 고친 **상세**를 `200`으로 돌려준다(`scheduleEditable`로 클라이언트가 입력란을 잠근다). 제목·소개는 진행 중이면 언제든 수정 가능. **일정·장소(`startAt`, `durationMin`, `place`)는 주최자 외 `ACTIVE` 참여자가 없고 시작 전일 때만** 수정 가능하고, 아니면 `409 SCHEDULE_LOCKED`(같이 보낸 제목·소개도 바뀌지 않는다). 일정은 개설과 같은 규칙으로 검사해(바꾸지 않은 항목은 지금 값과 합쳐서) 어긋나면 `400 VALIDATION_FAILED`. 주최자(`host_id`이고 `ACTIVE`)가 아니면 `403`, 종료·파투면 `409 STUDY_CLOSED` |
+| `GET /api/v1/meta/options` | 공개 | FR-0102, FR-0106, FR-0201, FR-0203, FR-0301, FR-0303 | 주제·직군·지역 코드 목록, 정원 범위, 개설 가능 일수, 체크인 반경 등 **클라이언트가 알아야 할 설정값** (원본은 PRD/설정). 아래 응답 |
+| `GET /api/v1/studies` | 공개 | FR-0301, FR-0303, FR-1303 | 목록. 기본은 모집 중만. 아래 "목록 조회" |
+| `POST /api/v1/studies` | 회원 | FR-0201, FR-0203, FR-0702 | 개설. 채팅방을 함께 만든다. `201`과 `Location`, 본문 `{ "id": 1 }`. 온보딩 전이면 `403 ONBOARDING_REQUIRED`, 개설 제한·이용 정지 중이면 `403 USER_RESTRICTED`(`until` 포함, 온보딩 검사 다음·입력 검증 앞) |
+| `GET /api/v1/studies/{id}` | 공개 | FR-0203, FR-0302, FR-0701 | 상세. 참여자 닉네임·지표 포함(비회원도 열람). 로그인 시 내 상태(`myState`) 포함. 종료·파투된 스터디도 주소로 열면 보인다. 없으면 `404 NOT_FOUND` |
+| `PATCH /api/v1/studies/{id}` | 주최자 | FR-0202, FR-0203 | 본문 `{ title?, description?, meetingUrl?, startAt?, durationMin?, place? }`, 보낸 항목만 바꾸고 고친 **상세**를 `200`으로 돌려준다(`scheduleEditable`로 클라이언트가 입력란을 잠근다). 제목·소개와 비대면의 `meetingUrl`은 진행 중이면 언제든 수정 가능(대면에 `meetingUrl`, 비대면에 `place`를 보내면 `400`). **일정·장소(`startAt`, `durationMin`, `place`)는 주최자 외 `ACTIVE` 참여자가 없고 시작 전일 때만** 수정 가능하고, 아니면 `409 SCHEDULE_LOCKED`(같이 보낸 제목·소개도 바뀌지 않는다). 장소를 바꾸면 권역도 새 주소로 다시 정하고, 정할 수 없으면 `400`(`place.address`). 일정은 개설과 같은 규칙으로 검사해(바꾸지 않은 항목은 지금 값과 합쳐서) 어긋나면 `400 VALIDATION_FAILED`. 주최자(`host_id`이고 `ACTIVE`)가 아니면 `403`, 종료·파투면 `409 STUDY_CLOSED` |
 | `PUT /api/v1/studies/{id}/capacity` | 주최자 | FR-1401 | `{ "capacity": 5 }`. 증액·감소하고 고친 **상세**를 `200`으로 돌려준다. 범위(`capacityMin`~`capacityMax`) 밖이면 `400 VALIDATION_FAILED`, 현재 `ACTIVE` 참여자 수(주최자 포함) 미만이면 `409 CAPACITY_BELOW_MEMBERS`. 정원이 찼던 스터디에서 자리가 생기게 늘리면 자격이 남은 대기자에게 알림(PLAN X-20). 권한·종료 처리는 PATCH와 같다 |
 
 **메타 옵션 응답** (`GET /meta/options`)
@@ -227,22 +229,29 @@ covers:
 { "topics":  [{ "code": "JOB_PREP", "name": "취업준비", "children": [] }],
   "jobs":    [{ "code": "IT", "name": "IT·개발",
                 "children": [{ "code": "IT_BACKEND", "name": "백엔드", "children": [] }] }],
-  "regions": [{ "code": "SEOUL", "name": "서울", "children": [] },
-              { "code": "GYEONGGI", "name": "경기", "children": [] }],
+  "regions": [{ "code": "SEOUL", "name": "서울", "selectable": true, "children": [] },
+              { "code": "GYEONGGI", "name": "경기", "selectable": false,
+                "children": [{ "code": "GYEONGGI_SOUTH", "name": "경기 남부", "selectable": true,
+                               "description": "수원·용인·화성·오산·평택·안성", "children": [] }] }],
   "study":   { "capacityMin": 2, "capacityMax": 6, "openableDays": 14,
                "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30,
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },
-  "checkin": { "radiusMeters": 150 } }
+  "checkin": { "radiusMeters": 150 },
+  "online":  { "meetingServices": [{ "code": "DISCORD", "name": "디스코드", "hosts": ["discord.gg", "discord.com"] },
+                                   { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"] }] } }
 ```
+- 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
+- `online.meetingServices`는 회의 링크로 받는 서비스(디스코드·줌·ZEP·구글 미트)와 그 호스트다. 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.
 - 수치는 서버 설정값이라 바뀔 수 있다. 클라이언트는 값을 따로 갖지 않고 이 응답을 쓴다. 다른 설정값은 그 기능의 작업에서 더한다.
 
 **개설 요청**
 ```json
-{ "title": "...", "description": "...", "topicCode": "...", "districtCode": "...",
+{ "kind": "OFFLINE", "title": "...", "description": "...", "topicCode": "...",
   "targetJobCodes": ["IT"], "place": { "name": "...", "address": "...", "latitude": 37.26, "longitude": 127.03 },
+  "meetingUrl": null,
   "startAt": "2026-11-25T05:00:00Z", "durationMin": 120, "capacity": 4,
-  "minAttendanceRate": 70, "allowNewcomer": true }
+  "minAttendanceRate": 70 }
 ```
 검증 (실패하면 `400 VALIDATION_FAILED`와 필드. 수치는 `/meta/options`의 `study`와 같은 설정값이다):
 
@@ -251,14 +260,15 @@ covers:
 | `title` | 2~40자. 앞뒤 공백은 잘라 낸다 |
 | `description` | 선택. 2000자 이하. 앞뒤 공백은 잘라 내고, 생략하거나 공백만 쓰면 빈 문자열로 저장한다 (PRD 4.2) |
 | `topicCode` | 주제 코드 |
-| `districtCode` | 시·도 지역 코드. 화면은 고른 장소 주소의 첫 낱말(예: "경기", "서울특별시")로 정한다 |
+| `kind` | `OFFLINE`(대면) / `ONLINE`(비대면). 생략하면 `OFFLINE` (PRD 4.2) |
+| (지역) | 요청에 받지 않는다. 대면이면 서버가 `place.address`의 시·도와 시·군·구 이름으로 권역을 정한다. 정할 수 없는 주소는 `place.address` 오류. 예전 요청의 `districtCode`는 무시한다 |
+| `meetingUrl` | 비대면만 필수, 대면이면 보내면 안 된다. 500자 이하 `https` 주소이고 호스트가 `/meta/options`의 `online.meetingServices` 중 하나(하위 도메인 포함). 서버가 이 호스트로 `meetingService`를 정해 저장한다 |
 | `targetJobCodes` | 직군 **대분류** 코드 목록(세부 직무는 거절). 생략하거나 비우면 직군 무관. 고르면 참여 조건이다 (PRD 4.2·4.4) |
-| `place` | `name` 100자, `address` 200자 이하. 좌표는 소수점 6자리로 저장한다 |
+| `place` | 대면만 필수, 비대면이면 보내면 안 된다. `name` 100자, `address` 200자 이하. 좌표는 소수점 6자리로 저장한다 |
 | `startAt` | 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지). `startMinuteUnit`분 단위이고 초가 없다 |
 | `durationMin` | `durationMinMinutes`분 이상, `durationMinuteUnit`분 단위. 시작한 날(KST) 안에 끝난다. 자정(24:00)에 끝나는 것까지 받는다 |
 | `capacity` | `capacityMin`~`capacityMax` (주최자 포함, PRD 4.2) |
-| `minAttendanceRate` | `null`(기준 없음) 또는 `minAttendanceRates` 중 하나 |
-| `allowNewcomer` | 생략하면 `true` (PRD 4.7 기본값) |
+| `minAttendanceRate` | `null`(기준 없음) 또는 `minAttendanceRates` 중 하나. 신규는 이 기준과 관계없이 참여할 수 있다 (PRD 4.7) |
 
 개설하면 주최자가 `ACTIVE` 참여자로 들어가고 채팅방이 함께 만들어진다. 셋 중 하나라도 실패하면 아무것도 만들어지지 않는다.
 
@@ -266,21 +276,23 @@ covers:
 
 | 파라미터 | 뜻 |
 |---|---|
-| `regionCode` | 시·도 코드. 그 지역의 스터디. 생략하면 전체. "내 지역"은 클라이언트가 내 활동 지역 코드로 부른다 |
+| `regionCodes` | 권역 코드를 쉼표로(예: `GYEONGGI_SOUTH,SEOUL`). 그 권역의 대면 스터디. 생략하면 전체. "내 지역만"은 클라이언트가 내 지역 코드로 부른다 |
+| `kind` | `OFFLINE` / `ONLINE`. 생략하면 둘 다. 모르는 권역 코드가 하나라도 있으면 `400`(필드 `regionCodes`). 목록 항목에는 `kind`와 `meetingService`(비대면의 회의 서비스 코드, 대면은 `null`)가 있다. **비대면 스터디는 `regionCodes`와 관계없이 나온다**(`kind=OFFLINE`이면 빠진다, PRD 4.3) |
 | `topicCode` | 주제 |
 | `jobCode` | 직군 **대분류**. 그 직군이 희망 직군에 명시된 스터디만(직군 무관 스터디는 빠진다) |
 | `myJob=true` | 내 직군이 신청할 수 있는 스터디만: 희망 직군이 없거나 내 대분류가 있음. 로그인 필요(아니면 `401`), 직군이 없으면 `403 ONBOARDING_REQUIRED` |
 | `includeClosed=true` | 시작 전인 마감 스터디(정원 참, 체크인 오픈 후)도 함께. 기본은 모집 중만 |
+| `date` | `YYYY-MM-DD`. 그날(한국 시간) 0시부터 다음 날 0시 전에 시작하는 스터디만. 생략하면 전체. 목록 위 날짜 띠가 쓴다 |
 | `sort` | `latest`(기본, 개설 순의 역순) 또는 `deadline`(마감임박순 = 시작이 빠른 순, 같으면 `id` 순) |
 | `cursor`, `size` | 커서는 직전 응답의 `nextCursor`. 다른 `sort`의 커서는 `400`. `size`는 1~50, 기본 20 |
 
 잘못된 값은 `400 VALIDATION_FAILED`이고 `errors`에 파라미터 이름이 담긴다.
 
 ```json
-{ "items": [{ "id": 1, "title": "모각코", "topicCode": "DEVELOPMENT", "districtCode": "GYEONGGI",
+{ "items": [{ "id": 1, "kind": "OFFLINE", "title": "모각코", "topicCode": "DEVELOPMENT", "districtCode": "GYEONGGI_SOUTH",
               "startAt": "2026-11-25T05:00:00Z", "durationMin": 120, "capacity": 4, "memberCount": 2,
               "recruiting": true, "targetJobCodes": ["IT"],
-              "entryCriteria": { "minAttendanceRate": 70, "allowNewcomer": true },
+              "entryCriteria": { "minAttendanceRate": 70 },
               "host": { "userId": 7, "nickname": "주최자",
                         "stats": { "hostedCount": 0, "leftWithinWindowCount": 0, "showCountOnly": true } } }],
   "nextCursor": null }
@@ -290,8 +302,10 @@ covers:
 
 | 필드 | 뜻 |
 |---|---|
-| `id`, `title`, `description`, `topicCode`, `districtCode`, `targetJobCodes`, `entryCriteria` | 개설 때 정한 값 |
-| `place` | `{ name, address, latitude, longitude }` |
+| `id`, `kind`, `title`, `description`, `topicCode`, `districtCode`, `targetJobCodes`, `entryCriteria` | 개설 때 정한 값. `districtCode`는 권역 코드이고 비대면이면 `null` |
+| `place` | `{ name, address, latitude, longitude }`. 비대면이면 `null` |
+| `meetingService` | 비대면 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`/`GOOGLE_MEET`). **누구나(비회원 포함) 본다**. 대면이면 `null` (PRD 4.2) |
+| `meetingUrl` | 비대면 회의 링크. 내가 `ACTIVE` 참여자(주최자 포함)일 때만 값이 있고, 아니면(비회원 포함) `null`. 대면이면 늘 `null` (PRD 4.2) |
 | `startAt`, `durationMin`, `sessionDate` | 일정. `sessionDate`는 KST 날짜 |
 | `status` | `ACTIVE` / `ENDED` / `CANCELLED` |
 | `recruiting` | 모집 중(파생): `ACTIVE`이고 체크인 오픈 전이고 정원에 여유가 있음 |
@@ -327,14 +341,15 @@ covers:
 
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
-| `POST /api/v1/studies/{id}/checkins` | 참여자 | FR-0601 | 위치 체크인. 본문 `{ "latitude", "longitude", "accuracyM" }`. 판정은 서버. 성공 시 `{ "result": "ATTENDED"\|"LATE", "distanceM": 42 }`. 이미 했으면 같은 결과를 `200`으로 반환(멱등) |
-| `POST /api/v1/studies/{id}/checkins/code` | 참여자 | FR-0602 | 코드 체크인 `{ "code": "123456" }`. 위치 거부·GPS 실패 시의 유일한 대체 수단. 성공 시 `{ "result": "ATTENDED"\|"LATE" }`(`distanceM` 없음), 이미 했으면 같은 결과를 `200`으로 반환(멱등) |
-| `PUT /api/v1/studies/{id}/checkin-code` | 주최자 | FR-0602 | 일회용 코드 발급(재발급, 이전 코드는 무효). 주최자 체크인 후에만, 아니면 `HOST_NOT_CHECKED_IN`. 응답 `{ "code": "123456", "expiresAt": "..." }` |
+| `POST /api/v1/studies/{id}/checkins` | 참여자 | FR-0601 | 위치 체크인(대면만, 비대면이면 `422 CHECKIN_METHOD_NOT_ALLOWED`). 본문 `{ "latitude", "longitude", "accuracyM" }`. 판정은 서버. 성공 시 `{ "result": "ATTENDED"\|"LATE", "distanceM": 42 }`. 이미 했으면 같은 결과를 `200`으로 반환(멱등) |
+| `POST /api/v1/studies/{id}/checkins/code` | 참여자 | FR-0602, FR-0604 | 코드 체크인 `{ "code": "123456" }`. 위치 거부·GPS 실패 시의 유일한 대체 수단. 성공 시 `{ "result": "ATTENDED"\|"LATE" }`(`distanceM` 없음), 이미 했으면 같은 결과를 `200`으로 반환(멱등) |
+| `PUT /api/v1/studies/{id}/checkin-code` | 주최자 | FR-0602, FR-0604 | 일회용 코드 발급(재발급, 이전 코드는 무효). 대면은 주최자 체크인 후에만, 아니면 `HOST_NOT_CHECKED_IN`. **비대면은 주최자가 아직 체크인하지 않았으면 이 호출이 주최자 체크인(`method: ONLINE_HOST`, 결과는 시각으로 판정)을 함께 기록한다**(PRD 4.6). 응답 `{ "code": "123456", "expiresAt": "..." }` |
 | `GET /api/v1/studies/{id}/attendance` | 참여자 | FR-0601 | 체크인 현황. 참여자는 자기 것, 주최자는 전원의 **체크인 여부만** 본다 (노쇼 확정 권한 없음, PRD 4.6) |
 
 - 위치 체크인 검사 순서(PLAN X-27): 스터디 없음 `404` → 참여자가 아님 `403` → 이미 체크인했으면 처음 결과 `200` → 종료·파투 `409 STUDY_CLOSED` → 시간창 `422 CHECKIN_WINDOW_CLOSED` → 반경 `422 CHECKIN_OUT_OF_RANGE`. `accuracyM`은 필수이며 저장만 하고 판정에 쓰지 않는다. 락 대기 시간이 지나면 `LOCK_TIMEOUT`.
+- 비대면 위치 체크인 검사 순서: 스터디 없음 `404` → 참여자가 아님 `403` → 비대면 `422 CHECKIN_METHOD_NOT_ALLOWED`. 비대면 발급은 아래 순서에서 "주최자 미체크인" 대신 주최자 체크인을 기록한다(같은 트랜잭션, 이미 했으면 그대로).
 - 코드 체크인·발급 검사 순서(PLAN X-28): 스터디 없음 `404` → (발급은 주최자가 아님, 체크인은 참여자가 아님) `403` → (체크인만) 이미 체크인했으면 처음 결과 `200` → 종료·파투 `409 STUDY_CLOSED` → 시간창 `422 CHECKIN_WINDOW_CLOSED` → 주최자 미체크인 `422 HOST_NOT_CHECKED_IN` → (체크인만) 코드 오류·만료·발급 전·시도 초과 `422 CHECKIN_CODE_INVALID`. 코드는 6자리 숫자이고 체크인 마감 시각까지 유효하다. 한 사람이 한 스터디에서 5번 틀리면 그 뒤로는 맞는 코드도 `CHECKIN_CODE_INVALID`다. `code`가 6자리 숫자가 아니면 `400 VALIDATION_FAILED`이고 실패 횟수에 세지 않는다. 주최자 화면은 코드를 다시 불러오는 API가 없으므로 `PUT`을 다시 부르면 새 코드가 된다.
-- 체크인 현황 응답: `{ "mine": { "checkedIn": true, "result": "ATTENDED", "method": "LOCATION", "checkedInAt": "..." }, "members": [ { "userId", "nickname", "checkedIn" } ] }`. 체크인 전에는 `mine`에 `checkedIn: false`만 있고, `members`는 주최자에게만 담긴다.
+- 체크인 현황 응답(`method`는 `LOCATION`/`CODE`/`ONLINE_HOST`): `{ "mine": { "checkedIn": true, "result": "ATTENDED", "method": "LOCATION", "checkedInAt": "..." }, "members": [ { "userId", "nickname", "checkedIn" } ] }`. 체크인 전에는 `mine`에 `checkedIn: false`만 있고, `members`는 주최자에게만 담긴다.
 
 체크인 시간창과 판정 경계는 서버가 PRD 4.6 설정으로 판단하며, 클라이언트는 `GET /studies/{id}`의 `checkinOpensAt`, `checkinClosesAt`으로 버튼 상태만 정한다.
 
@@ -344,13 +359,10 @@ covers:
 |---|---|---|---|
 | `POST /api/v1/attendance-events/{eventId}/appeals` | 본인 | FR-0901 | `{ "reason": "..." }`(공백 제외 1~500자). 판정당 1회, 기한 후 `409 APPEAL_CLOSED`. 성공 `201`과 이의 응답 |
 | `GET /api/v1/me/appeals?cursor&size` | 회원 | FR-0901 | 내 이의 내역, 최근 신청부터(커서). 응답 `{ items: [이의], nextCursor }` |
-| `GET /api/v1/studies/{id}/appeals` | 주최자 | FR-0902 | 그 스터디에 들어온 이의, 최근 신청부터(커서 없이 전부). 응답 `[{ id, applicantNickname, verdictType, reason, hostOpinion, status, dueAt, createdAt }]`. 신청자는 닉네임만 보이고(탈퇴했으면 `null`) 주최자가 아니면 `403`, 없는 스터디는 `404`. 주최자가 1차 의견을 쓸 이의를 찾는 경로다 (T-037) |
-| `PUT /api/v1/appeals/{id}/host-opinion` | 주최자 | FR-0902 | 1차 의견 `{ "opinion": "..." }`(공백 제외 1~500자). 결정 전에는 다시 보내면 덮어쓴다(멱등), 결정된 이의는 `409 APPEAL_CLOSED`. 응답은 이의 |
 
-- **이의 응답**: `{ id, attendanceEventId, studyId, studyTitle, verdictType, reason, hostOpinion, status, dueAt, createdAt, decidedAt }`. `status`는 `OPEN`/`ACCEPTED`/`REJECTED`, `verdictType`은 이의를 낸 판정 종류(`NO_SHOW_CANDIDATE`·`LATE`).
+- **이의 응답**: `{ id, attendanceEventId, studyId, studyTitle, verdictType, reason, status, dueAt, createdAt, decidedAt }`. 주최자 의견 칸은 없다(PRD 4.9 v0.31: 주최자는 의견 제출 절차가 없고, 주최자용 이의 목록·의견 경로도 T-098에서 없앴다). `status`는 `OPEN`/`ACCEPTED`/`REJECTED`, `verdictType`은 이의를 낸 판정 종류(`NO_SHOW_CANDIDATE`·`LATE`).
 - **이의 대상**: 노쇼 후보(`NO_SHOW_CANDIDATE`)와 지각(`LATE`) 판정만. 기한은 판정이 쌓인 시각부터 PRD 4.9의 기간이다 (DATA-MODEL 5장).
 - 검사 순서(신청): 판정 없음 `404` → 내 판정 아님 `403` → 이의 대상 종류 아님 `409 APPEAL_NOT_ALLOWED` → 반복 기각으로 제한 중 `403 APPEAL_RESTRICTED`(`until`) → 이미 냄 `409 ALREADY_APPEALED` → 기한 지남 `409 APPEAL_CLOSED` → 정정·확정이 뒤따름 `409 APPEAL_NOT_ALLOWED`. 사유가 비었거나 500자를 넘으면 `400 VALIDATION_FAILED`.
-- 검사 순서(주최자 의견): 이의 없음 `404` → 그 스터디의 현재 주최자 아님 `403`(참여자 본인 포함) → 이미 결정됨 `409 APPEAL_CLOSED`.
 
 최종 결정은 운영자 API(7장).
 
@@ -392,14 +404,14 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
-| `POST /api/v1/reports` | 회원 | FR-1101 | `{ "targetType": "STUDY\|USER\|MESSAGE", "targetId", "reason", "detail" }`. `reason`은 `SPAM_AD`·`ABUSE`·`INAPPROPRIATE_RECRUIT`·`HARASSMENT`·`FRAUD`·`OTHER`(그 밖은 `400`, `OTHER`는 `detail` 필수, `detail` 500자 이하). `201`과 `{ "id" }`. 없는 대상·시스템/지워진 메시지 `404`, 내 메시지·자기 자신 `400`, 그 방 참여자가 아닌 메시지 신고 `403`, 같은 대상에 열린 신고가 있으면 `409 ALREADY_REPORTED` |
+| `POST /api/v1/reports` | 회원 | FR-1101 | `{ "targetType": "STUDY\|USER\|MESSAGE", "targetId", "reason", "detail" }`. `reason`은 `SPAM_AD`·`ABUSE`·`INAPPROPRIATE_RECRUIT`·`HARASSMENT`·`FRAUD`·`OTHER`(그 밖은 `400`, `OTHER`는 `detail` 필수, `detail` 500자 이하). `201`과 `{ "id" }`. 없는 대상·시스템/지워진 메시지 `404`, 내 메시지·자기 자신 `400`, 그 방 참여자가 아닌 메시지 신고 `403`, **사용자 신고는 이미 시작한 스터디에 함께 참여(참여·주최)했던 사람만**이고 아니면 `403`(시작 전에 나간 사람은 함께 있지 않았던 것으로 본다, PRD 4.11 v0.31), 같은 대상에 열린 신고가 있으면 `409 ALREADY_REPORTED` |
 | `PUT /api/v1/blocks/{userId}` · `DELETE` | 회원 | FR-1205 | 사용자 차단·해제 |
 | `GET /api/v1/admin/reports?status=open&cursor=&size=20` | 운영자 | FR-1102 | 신고 큐, 최근 신고부터. `status`는 `open`(기본)·`dismissed`·`resolved`·`all`(그 밖은 `400`). 항목 `{ id, reporterId, reporterNickname, targetType, targetId, targetSummary(스터디 제목·닉네임·메시지 앞 100자, 대상이 없으면 null), reason, detail, status, handledBy, handleNote, createdAt, handledAt }`, 응답 `{ items, nextCursor }` |
 | `POST /api/v1/admin/reports/{id}/dismiss` · `/resolve` | 운영자 | FR-1102 | 반려 또는 처리 완료 `{ "note": "..." }`(`note` 필수 300자 이하). `200`과 처리된 신고, 없으면 `404`, 이미 처리됐으면 `409 REPORT_ALREADY_HANDLED`. 감사 로그 `REPORT_DISMISS`·`REPORT_RESOLVE`. 처리 완료는 표시일 뿐 실제 조치는 아래 API로 따로 한다 |
 | `POST /api/v1/admin/studies/{id}/force-end` | 운영자 | FR-1103 | 강제 종료 = 파투(`cancel_reason=OPERATOR`) `{ "note": "..." }`(`note` 필수 200자 이하, 감사 로그 `STUDY_FORCE_END`). `204`. 참여자 지표 영향 없음(체크인 마감 뒤 판정 작업이 `VOIDED`를 남김). 대기 행 삭제, 참여자·대기자에게 `STUDY_CANCELLED` 알림, 채팅방 폐쇄. 이미 강제 종료됐으면 `204`(멱등), 정상 종료·주최자 포기 파투면 `409 STUDY_CLOSED`, 없으면 `404` |
 | `DELETE /api/v1/admin/chat-messages/{id}` | 운영자 | FR-1104 | 메시지 삭제 `{ "note": "..." }`(`note` 필수 200자 이하). 내용을 비우고 지운 시각만 남긴다(이전 대화 조회는 `deleted: true`, 내용 없음). `204`, 이미 지웠으면 `204`(멱등), 없는 메시지·시스템 메시지는 `404`. 감사 로그 `MESSAGE_DELETE`(내용 없음) |
 | `POST /api/v1/admin/users/{id}/suspensions` · `DELETE .../{sid}` | 운영자 | FR-1105 | 이용 정지 부여 `{ "days": 7, "note": "..." }`(1~365일, `note` 필수). `200`과 제재 `{ id, userId, kind, source, reason, startsAt, endsAt, revokedAt, createdBy, reviewRequired, active }`, 없는 회원 `404`. 대상에게 `SANCTION_APPLIED` 알림. 해제 `DELETE`는 `{ "note" }` 본문, `204`(멱등), 그 회원의 제재가 아니면 `404`. 감사 로그 `SANCTION_GRANT`·`SANCTION_REVOKE` |
-| `GET /api/v1/admin/appeals?status=open&cursor=&size=20` | 운영자 | FR-0903 | 이의 목록, 최근 신청부터. `status`는 `open`(기본)·`accepted`·`rejected`·`all`(그 밖은 `400`). 항목 `{ id, studyId, studyTitle, userId, applicantNickname, verdictType, reason, hostOpinion, status, dueAt, createdAt, decidedAt }`, 응답 `{ items, nextCursor }` |
+| `GET /api/v1/admin/appeals?status=open&cursor=&size=20` | 운영자 | FR-0903 | 이의 목록, 최근 신청부터. `status`는 `open`(기본)·`accepted`·`rejected`·`all`(그 밖은 `400`). 항목 `{ id, studyId, studyTitle, userId, applicantNickname, verdictType, reason, status, dueAt, createdAt, decidedAt }`, 응답 `{ items, nextCursor }` |
 | `POST /api/v1/admin/appeals/{id}/decision` | 운영자 | FR-0903 | 이의 최종 결정 `{ "accept": true, "note": "..." }`(`note` 필수, 150자 이하, 신청자 알림에 실린다). `200`과 결정된 이의. 인정: 판정 무효화(지각이면 출석 정정)와 지표 재계산, 근거를 잃은 자동 제재 해제. 기각: 노쇼 후보는 즉시 확정과 제재 판정. 이미 결정된 이의는 `409 APPEAL_CLOSED` |
 | `POST /api/v1/admin/attendance-events/{eventId}/corrections` | 운영자 | FR-1106 | 개별 출석 정정 `{ "result": "ATTENDED" \| "CLEARED", "note": "..." }`(`note` 필수 200자 이하). `ATTENDED`는 출석으로 집계, `CLEARED`는 판정 무효화. 대상은 현재 판정이 `NO_SHOW_CANDIDATE`·`LATE`·`NO_SHOW`인 이벤트이며 이미 정정됐거나 열린 이의가 있으면 `409 CORRECTION_NOT_ALLOWED`, 없으면 `404`. 응답 `{ eventId, studyId, userId, verdict }`. 지표 재계산과 근거를 잃은 자동 제재 해제, 감사 로그 `ATTENDANCE_CORRECT` |
 | `GET /api/v1/admin/sanctions?userId=&activeOnly=false&reviewRequired=false&cursor=&size=20` | 운영자 | FR-1105, FR-1302 | 제재 조회(자동·수동), 최근 것부터 커서. `userId`로 회원을, `activeOnly`로 지금 유효한 것만, `reviewRequired`로 운영자 검토 대상(주최자 합계가 검토 단계)만 거른다. 응답 `{ items, nextCursor }` |

@@ -30,7 +30,8 @@ describe("stepOfField", () => {
   it("서버 필드 이름을 입력 단계로 바꾼다", () => {
     expect(stepOfField("nickname")).toBe("nickname");
     expect(stepOfField("jobCode")).toBe("job");
-    expect(stepOfField("districtCode")).toBe("region");
+    expect(stepOfField("regionCodes")).toBe("region");
+    expect(stepOfField("regionCodes[1]")).toBe("region");
     expect(stepOfField("unknown")).toBeUndefined();
   });
 });

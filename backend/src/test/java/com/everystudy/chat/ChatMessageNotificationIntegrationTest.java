@@ -75,8 +75,11 @@ class ChatMessageNotificationIntegrationTest extends IntegrationTestSupport {
         assertThat(recipients()).containsExactlyInAnyOrder(memberA, memberB);
         assertThat(jdbc.queryForList("SELECT DISTINCT channel FROM notification_outbox", String.class))
                 .containsExactly("PUSH");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE'"
-                + " AND body NOT LIKE '%안녕하세요%'", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE'"
+                                + " AND body NOT LIKE '%안녕하세요%'",
+                        Integer.class))
+                .isEqualTo(2);
     }
 
     @Test
@@ -114,13 +117,13 @@ class ChatMessageNotificationIntegrationTest extends IntegrationTestSupport {
     }
 
     private int count(long userId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE' AND user_id = ?",
-                Integer.class, userId);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE type = 'CHAT_MESSAGE' AND user_id = ?", Integer.class, userId);
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -128,10 +131,10 @@ class ChatMessageNotificationIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-24 03:00:00', 120, '2026-11-24', 6,
-                    NULL, TRUE, 'ACTIVE', NOW(6), NOW(6))
+                    NULL, 'ACTIVE', NOW(6), NOW(6))
                 """, host);
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         jdbc.update("INSERT INTO chat_room (study_id, status, created_at) VALUES (?, 'OPEN', NOW(6))", id);
@@ -139,7 +142,10 @@ class ChatMessageNotificationIntegrationTest extends IntegrationTestSupport {
     }
 
     private void member(long userId, String status) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, ?, NOW(6))",
-                studyId, userId, status);
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, ?, NOW(6))",
+                studyId,
+                userId,
+                status);
     }
 }

@@ -9,8 +9,10 @@ import { Button } from "@/components/Button";
 import { ReportForm } from "@/components/ReportForm";
 import { SeatRow } from "@/components/SeatRow";
 import { StatusChip } from "@/components/StatusChip";
+import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
+import { meetingServiceName, venueTags } from "@/lib/meeting";
 import { fetchStudy } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
@@ -26,6 +28,7 @@ import {
 import { formatDuration } from "../new/rules";
 import { StudyActions } from "./StudyActions";
 import styles from "./StudyDetailView.module.css";
+import venueStyles from "@/components/VenueTag.module.css";
 
 type DetailViewProps = {
   /** 주소의 id. 숫자가 아니면 없는 스터디로 본다 */
@@ -36,7 +39,7 @@ type DetailViewProps = {
 
 /**
  * 스터디 상세 (PRD 4.3, DESIGN 6장 상세). 비회원도 본다.
- * 휴대폰은 한 열에 하단 고정 안내, PC 는 왼쪽 본문 + 오른쪽 따라다니는 카드(일시·좌석 줄·안내).
+ * 휴대폰은 한 열에 하단 고정 안내, PC 는 왼쪽 본문 + 오른쪽 따라다니는 카드(일시·인원 막대·안내).
  * 참여·대기·나가기는 `StudyActions` 가 맡는다 (PLAN T-024).
  */
 export function StudyDetailView({
@@ -46,7 +49,10 @@ export function StudyDetailView({
   const studyId = /^\d+$/.test(id) ? Number(id) : undefined;
   const meta = useMetaOptions();
   const session = useSession();
-  const [reporting, setReporting] = useState(false);
+  /** 펼친 신고 폼: 스터디 신고("study") 또는 함께 참여한 사람의 id */
+  const [reportTarget, setReportTarget] = useState<"study" | number | null>(
+    null,
+  );
   const study = useQuery({
     queryKey: ["study", studyId],
     queryFn: ({ signal }) => fetchStudy(studyId!, signal),
@@ -65,6 +71,7 @@ export function StudyDetailView({
         : new Map<string, string>(),
     [meta.data],
   );
+  const meetingServices = meta.data?.online.meetingServices ?? [];
   const districtLabel = (code: string) =>
     (meta.data ? districtsOf(meta.data.regions) : []).find(
       (district) => district.code === code,
@@ -74,12 +81,18 @@ export function StudyDetailView({
 
   if (studyId === undefined || isApiError(study.error, "NOT_FOUND")) {
     return (
-      <Message text="스터디를 찾을 수 없어요. 주소를 확인하거나 목록에서 다시 골라 주세요." />
+      <Message
+        text={
+          "스터디를 찾을 수 없어요.\n주소를 확인하거나 목록에서 다시 골라 주세요."
+        }
+      />
     );
   }
   if (study.isError) {
     return (
-      <Message text="스터디를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요." />
+      <Message
+        text={"스터디를 불러오지 못했어요.\n잠시 뒤 새로고침해 주세요."}
+      />
     );
   }
   if (!study.data) {
@@ -92,6 +105,17 @@ export function StudyDetailView({
 
   const data = study.data;
   const current = now();
+  const meId = session.status === "member" ? session.me.id : null;
+  const joined = data.myState === "MEMBER" || data.myState === "HOST";
+  // 비매너 참여자 신고는 함께 참여한 사람이 스터디가 시작된 뒤에만 한다 (PRD 4.11 v0.31)
+  const canReportMembers =
+    meId !== null &&
+    joined &&
+    new Date(data.startAt).getTime() <= current.getTime();
+  const reportedMember =
+    typeof reportTarget === "number"
+      ? data.members.find((member) => member.userId === reportTarget)
+      : undefined;
   const phase = phaseOf(data, current);
   const jobs = data.targetJobCodes.map((code) => names.get(code) ?? code);
 
@@ -100,11 +124,13 @@ export function StudyDetailView({
       <div className={styles.layout}>
         <article className={styles.body}>
           <header className={styles.top}>
+            <StudyCover topicCode={data.topicCode} variant="detail" priority />
             <div className={styles.chips}>
               <StatusChip phase={phase} />
               <span className={styles.sub}>
-                {names.get(data.topicCode) ?? data.topicCode} ·{" "}
-                {districtLabel(data.districtCode)}
+                {names.get(data.topicCode) ?? data.topicCode}
+                {data.kind === "OFFLINE" &&
+                  ` · ${districtLabel(data.districtCode ?? "")}`}
               </span>
             </div>
             <h1 className={styles.title}>{data.title}</h1>
@@ -131,6 +157,17 @@ export function StudyDetailView({
 
           <Section title="참여 조건">
             <ul className={styles.conditions}>
+              {venueTags(data.kind, data.meetingService, meetingServices).map(
+                (tag) => (
+                  <li
+                    key={tag.text}
+                    className={`${styles.condition} ${venueStyles[tag.tone]}`}
+                    data-tone={tag.tone}
+                  >
+                    {tag.text}
+                  </li>
+                ),
+              )}
               {entryCriteriaTexts(data.entryCriteria).map((text) => (
                 <li key={text} className={styles.condition}>
                   {text === "누구나" ? "입장 기준 없음" : text}
@@ -148,19 +185,42 @@ export function StudyDetailView({
             </ul>
           </Section>
 
-          <Section title="장소">
-            <p className={styles.placeName}>{data.place.name}</p>
-            <p className={styles.sub}>{data.place.address}</p>
-            <PlaceMap place={data.place} />
-            <a
-              className={styles.link}
-              href={kakaoMapLink(data.place)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              카카오맵에서 보기
-            </a>
-          </Section>
+          {data.place ? (
+            <Section title="장소">
+              <p className={styles.placeName}>{data.place.name}</p>
+              <p className={styles.sub}>{data.place.address}</p>
+              <PlaceMap place={data.place} />
+              <a
+                className={styles.link}
+                href={kakaoMapLink(data.place)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                카카오맵에서 보기
+              </a>
+            </Section>
+          ) : (
+            <Section title="회의">
+              <p className={styles.placeName}>
+                비대면 ·{" "}
+                {meetingServiceName(data.meetingService, meetingServices)}
+              </p>
+              {data.meetingUrl ? (
+                <a
+                  className={styles.link}
+                  href={data.meetingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  회의 들어가기
+                </a>
+              ) : (
+                <p className={styles.sub}>
+                  참여가 확정되면 회의 링크가 보여요.
+                </p>
+              )}
+            </Section>
+          )}
 
           <Section title={`참여자 ${data.memberCount}명`}>
             <ul className={styles.members}>
@@ -177,30 +237,50 @@ export function StudyDetailView({
                       <span className={styles.hostMark}>주최</span>
                     )}
                   </span>
-                  <span className={styles.sub}>{trustText(member.trust)}</span>
+                  <span className={styles.memberSide}>
+                    <span className={styles.sub}>
+                      {trustText(member.trust)}
+                    </span>
+                    {canReportMembers &&
+                      member.userId !== meId &&
+                      member.nickname !== null && (
+                        <Button
+                          variant="text"
+                          aria-label={`${member.nickname} 신고`}
+                          onClick={() => setReportTarget(member.userId)}
+                        >
+                          신고
+                        </Button>
+                      )}
+                  </span>
                 </li>
               ))}
             </ul>
             <p className={styles.fact}>{hostFact(data.host.stats)}</p>
-            {data.myState === "HOST" && (
-              <Link
-                href={`/studies/${data.id}/appeals`}
-                className={styles.link}
-              >
-                들어온 이의 보기
-              </Link>
+            {reportedMember && (
+              <ReportForm
+                key={reportedMember.userId}
+                targetType="USER"
+                targetId={reportedMember.userId}
+                targetLabel={`${nicknameOf(reportedMember.nickname)} 님`}
+                onClose={() => setReportTarget(null)}
+              />
             )}
-            {session.status === "member" && data.myState !== "HOST" && (
+            {/* 스터디(모집글) 신고는 참여하지 않은 회원에게만. 참여한 사람은 위에서 사람을 신고한다 */}
+            {meId !== null && !joined && (
               <div>
-                {reporting ? (
+                {reportTarget === "study" ? (
                   <ReportForm
                     targetType="STUDY"
                     targetId={data.id}
                     targetLabel="이 스터디"
-                    onClose={() => setReporting(false)}
+                    onClose={() => setReportTarget(null)}
                   />
                 ) : (
-                  <Button variant="text" onClick={() => setReporting(true)}>
+                  <Button
+                    variant="text"
+                    onClick={() => setReportTarget("study")}
+                  >
                     이 스터디 신고
                   </Button>
                 )}

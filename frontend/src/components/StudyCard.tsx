@@ -1,16 +1,14 @@
 import Link from "next/link";
+import type { MeetingService } from "@/lib/api/meta";
 import type { StudySummary } from "@/lib/api/studies";
-import {
-  entryCriteriaTexts,
-  formatWhen,
-  hostFact,
-  nicknameOf,
-  phaseOf,
-} from "@/lib/studyFormat";
+import { venueTags } from "@/lib/meeting";
+import { entryCriteriaTexts, formatWhen, phaseOf } from "@/lib/studyFormat";
 import { formatDuration } from "@/app/studies/new/rules";
 import { SeatRow } from "./SeatRow";
 import { StatusChip } from "./StatusChip";
+import { StudyCover } from "./StudyCover";
 import styles from "./StudyCard.module.css";
+import venueStyles from "./VenueTag.module.css";
 
 type StudyCardProps = {
   study: StudySummary;
@@ -19,49 +17,72 @@ type StudyCardProps = {
   names: ReadonlyMap<string, string>;
   /** 지역 코드 → "서울" 같은 표시 이름 */
   districtLabel: (code: string) => string;
+  /** 회의 서비스 코드 → 이름 (비대면 칩) */
+  meetingServices?: readonly MeetingService[];
 };
 
 /**
- * 목록 카드 (DESIGN 6장, PRD 4.3 카드 표시). 카드 전체가 상세로 가는 링크다.
- * 시각을 가장 크게 쓰고, 입장 기준 배지는 오른쪽 위에 글로 둔다.
+ * 목록 행 (DESIGN 6장, PRD 4.3 카드 표시). 행 전체가 상세로 가는 링크다.
+ * 한 줄에 하나씩: 왼쪽 주제 사진(상태 칩을 겹침), 가운데 시각·제목·정보·조건, 오른쪽(휴대폰은 아래) 인원 막대.
+ * 시각을 가장 크게 쓴다.
  */
 export function StudyCard({
   study,
   now,
   names,
   districtLabel,
+  meetingServices = [],
 }: StudyCardProps) {
   const jobs = study.targetJobCodes.map((code) => names.get(code) ?? code);
+  const conditions = [
+    ...entryCriteriaTexts(study.entryCriteria),
+    ...(jobs.length === 0 ? ["직군 무관"] : jobs),
+  ];
   return (
     <Link href={`/studies/${study.id}`} className={styles.card}>
-      <div className={styles.top}>
+      <StudyCover topicCode={study.topicCode} variant="thumb">
         <StatusChip phase={phaseOf(study, now)} />
-        <span className={styles.criteria}>
-          {entryCriteriaTexts(study.entryCriteria).join(" · ")}
-        </span>
-      </div>
-      <p className={`${styles.when} num`}>{formatWhen(study.startAt, now)}</p>
-      <h2 className={styles.title}>{study.title}</h2>
-      <p className={styles.meta}>
-        {districtLabel(study.districtCode)} ·{" "}
-        {names.get(study.topicCode) ?? study.topicCode} ·{" "}
-        {formatDuration(study.durationMin)}
-      </p>
-      <SeatRow capacity={study.capacity} memberCount={study.memberCount} />
-      <ul className={styles.tags} aria-label="희망 직군">
-        {jobs.length === 0 ? (
-          <li className={styles.tag}>직군 무관</li>
-        ) : (
-          jobs.map((job) => (
-            <li key={job} className={styles.tag}>
-              {job}
+      </StudyCover>
+      <div className={styles.main}>
+        <p className={`${styles.when} num`}>{formatWhen(study.startAt, now)}</p>
+        <h2 className={styles.title}>{study.title}</h2>
+        <p className={styles.meta}>
+          {[
+            study.kind === "OFFLINE"
+              ? districtLabel(study.districtCode ?? "")
+              : null,
+            names.get(study.topicCode) ?? study.topicCode,
+            formatDuration(study.durationMin),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        <ul className={styles.tags} aria-label="참여 조건">
+          {venueTags(study.kind, study.meetingService, meetingServices).map(
+            (tag) => (
+              <li
+                key={tag.text}
+                className={`${styles.tag} ${venueStyles[tag.tone]}`}
+                data-tone={tag.tone}
+              >
+                {tag.text}
+              </li>
+            ),
+          )}
+          {conditions.map((text) => (
+            <li key={text} className={styles.tag}>
+              {text}
             </li>
-          ))
-        )}
-      </ul>
-      <p className={styles.host}>
-        주최 {nicknameOf(study.host.nickname)} · {hostFact(study.host.stats)}
-      </p>
+          ))}
+        </ul>
+      </div>
+      <div className={styles.seats}>
+        <SeatRow
+          capacity={study.capacity}
+          memberCount={study.memberCount}
+          compact
+        />
+      </div>
     </Link>
   );
 }

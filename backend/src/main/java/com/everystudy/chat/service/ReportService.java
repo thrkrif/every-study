@@ -40,14 +40,23 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReportService {
 
     /** 운영자 큐의 신고 한 건. {@code targetSummary} 는 스터디 제목·닉네임·메시지 내용 앞부분이고 대상이 없으면 {@code null}. */
-    public record AdminView(long id, long reporterId, String reporterNickname, String targetType, long targetId,
-            String targetSummary, String reason, String detail, String status, Long handledBy, String handleNote,
-            Instant createdAt, Instant handledAt) {
-    }
+    public record AdminView(
+            long id,
+            long reporterId,
+            String reporterNickname,
+            String targetType,
+            long targetId,
+            String targetSummary,
+            String reason,
+            String detail,
+            String status,
+            Long handledBy,
+            String handleNote,
+            Instant createdAt,
+            Instant handledAt) {}
 
     /** @param nextCursor 다음 쪽이 없으면 {@code null} */
-    public record Page(List<AdminView> items, String nextCursor) {
-    }
+    public record Page(List<AdminView> items, String nextCursor) {}
 
     private static final int SUMMARY_MAX = 100;
 
@@ -59,8 +68,14 @@ public class ReportService {
     private final AuditLogger audit;
     private final TimeProvider time;
 
-    ReportService(ReportRepository reports, ChatMessageRepository messages, ChatRoomRepository rooms,
-            StudySessions sessions, UserDirectory users, AuditLogger audit, TimeProvider time) {
+    ReportService(
+            ReportRepository reports,
+            ChatMessageRepository messages,
+            ChatRoomRepository rooms,
+            StudySessions sessions,
+            UserDirectory users,
+            AuditLogger audit,
+            TimeProvider time) {
         this.reports = reports;
         this.messages = messages;
         this.rooms = rooms;
@@ -72,8 +87,8 @@ public class ReportService {
 
     /**
      * 신고를 접수한다. 검사 순서: 입력(사유 {@code VALIDATION_FAILED}, {@code OTHER} 는 상세 필수, 자기 자신 신고 불가) →
-     * 대상 없음 {@code NOT_FOUND}(메시지는 시스템 메시지·지워진 메시지도 없는 것으로 본다) → 메시지는 그 방의 참여자만
-     * {@code FORBIDDEN} → 같은 대상에 열린 신고가 이미 있음 {@code ALREADY_REPORTED}.
+     * 대상 없음 {@code NOT_FOUND}(메시지는 시스템 메시지·지워진 메시지도 없는 것으로 본다) → 메시지는 그 방의 참여자만,
+     * 사용자는 이미 시작한 스터디에 함께 참여한 사람만 {@code FORBIDDEN} → 같은 대상에 열린 신고가 이미 있음 {@code ALREADY_REPORTED}.
      *
      * @return 새 신고 ID
      */
@@ -88,11 +103,12 @@ public class ReportService {
             throw new InvalidInputException(List.of(new FieldViolation("detail", "상세 내용은 500자 이하여야 합니다")));
         }
         requireReportable(reporterId, targetType, targetId);
-        if (reports.existsByReporterIdAndTargetTypeAndTargetIdAndStatus(reporterId, targetType, targetId,
-                ReportStatus.OPEN)) {
+        if (reports.existsByReporterIdAndTargetTypeAndTargetIdAndStatus(
+                reporterId, targetType, targetId, ReportStatus.OPEN)) {
             throw new BusinessException(ChatErrorCode.ALREADY_REPORTED);
         }
-        return reports.save(Report.open(reporterId, targetType, targetId, reason, text, time.now())).getId();
+        return reports.save(Report.open(reporterId, targetType, targetId, reason, text, time.now()))
+                .getId();
     }
 
     /**
@@ -104,7 +120,8 @@ public class ReportService {
     public Page list(ReportStatus status, String cursor, int size) {
         long before = decode(cursor);
         PageRequest limit = PageRequest.of(0, size + 1);
-        List<Report> rows = status == null ? reports.findByIdLessThanOrderByIdDesc(before, limit)
+        List<Report> rows = status == null
+                ? reports.findByIdLessThanOrderByIdDesc(before, limit)
                 : reports.findByStatusAndIdLessThanOrderByIdDesc(status, before, limit);
         boolean hasNext = rows.size() > size;
         List<Report> page = hasNext ? rows.subList(0, size) : rows;
@@ -119,15 +136,26 @@ public class ReportService {
      */
     @Transactional
     public AdminView handle(long operatorId, long reportId, boolean resolved, String note) {
-        Report report = reports.findByIdForUpdate(reportId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        Report report =
+                reports.findByIdForUpdate(reportId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (!report.isOpen()) {
             throw new BusinessException(ChatErrorCode.REPORT_ALREADY_HANDLED);
         }
         report.handle(resolved, operatorId, note, time.now());
-        audit.record(operatorId, resolved ? AuditAction.REPORT_RESOLVE : AuditAction.REPORT_DISMISS, "REPORT",
-                reportId, Map.of("targetType", report.getTargetType().name(), "targetId", report.getTargetId(),
-                        "reason", report.getReason().name(), "note", note));
+        audit.record(
+                operatorId,
+                resolved ? AuditAction.REPORT_RESOLVE : AuditAction.REPORT_DISMISS,
+                "REPORT",
+                reportId,
+                Map.of(
+                        "targetType",
+                        report.getTargetType().name(),
+                        "targetId",
+                        report.getTargetId(),
+                        "reason",
+                        report.getReason().name(),
+                        "note",
+                        note));
         return views(List.of(report)).get(0);
     }
 
@@ -145,6 +173,10 @@ public class ReportService {
                 if (!users.findPublic(Set.of(targetId)).containsKey(targetId)) {
                     throw new BusinessException(CommonErrorCode.NOT_FOUND);
                 }
+                // 함께 참여하지 않은 사람의 무관한 신고를 막는다 (PRD 4.11 v0.31, 결정 D-27)
+                if (!sessions.metInStartedStudy(reporterId, targetId, time.now())) {
+                    throw new BusinessException(CommonErrorCode.FORBIDDEN);
+                }
             }
             case MESSAGE -> requireReportableMessage(reporterId, targetId);
         }
@@ -158,7 +190,9 @@ public class ReportService {
             throw new InvalidInputException(List.of(new FieldViolation("targetId", "내 메시지는 신고할 수 없습니다")));
         }
         long studyId = rooms.findById(message.getRoomId()).orElseThrow().getStudyId();
-        boolean member = sessions.read(studyId, reporterId).map(StudySessions.Session::activeMember).orElse(false);
+        boolean member = sessions.read(studyId, reporterId)
+                .map(StudySessions.Session::activeMember)
+                .orElse(false);
         if (!member) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
@@ -178,27 +212,42 @@ public class ReportService {
             }
         }
         if (!messageIds.isEmpty()) {
-            messageById = messages.findAllById(messageIds).stream()
-                    .collect(Collectors.toMap(ChatMessage::getId, m -> m));
+            messageById =
+                    messages.findAllById(messageIds).stream().collect(Collectors.toMap(ChatMessage::getId, m -> m));
         }
         Map<Long, PublicUser> publicUsers = users.findPublic(userIds);
         Map<Long, String> titles = studyIds.isEmpty() ? Map.of() : sessions.titles(studyIds);
         Map<Long, ChatMessage> finalMessages = messageById;
-        return rows.stream().map(r -> {
-            PublicUser reporter = publicUsers.get(r.getReporterId());
-            String summary = switch (r.getTargetType()) {
-                case STUDY -> titles.get(r.getTargetId());
-                case USER -> publicUsers.get(r.getTargetId()) == null ? null
-                        : publicUsers.get(r.getTargetId()).nickname();
-                case MESSAGE -> {
-                    ChatMessage m = finalMessages.get(r.getTargetId());
-                    yield m == null || m.isDeleted() ? null : abbreviate(m.getContent());
-                }
-            };
-            return new AdminView(r.getId(), r.getReporterId(), reporter == null ? null : reporter.nickname(),
-                    r.getTargetType().name(), r.getTargetId(), summary, r.getReason().name(), r.getDetail(),
-                    r.getStatus().name(), r.getHandledBy(), r.getHandleNote(), r.getCreatedAt(), r.getHandledAt());
-        }).toList();
+        return rows.stream()
+                .map(r -> {
+                    PublicUser reporter = publicUsers.get(r.getReporterId());
+                    String summary = switch (r.getTargetType()) {
+                        case STUDY -> titles.get(r.getTargetId());
+                        case USER ->
+                            publicUsers.get(r.getTargetId()) == null
+                                    ? null
+                                    : publicUsers.get(r.getTargetId()).nickname();
+                        case MESSAGE -> {
+                            ChatMessage m = finalMessages.get(r.getTargetId());
+                            yield m == null || m.isDeleted() ? null : abbreviate(m.getContent());
+                        }
+                    };
+                    return new AdminView(
+                            r.getId(),
+                            r.getReporterId(),
+                            reporter == null ? null : reporter.nickname(),
+                            r.getTargetType().name(),
+                            r.getTargetId(),
+                            summary,
+                            r.getReason().name(),
+                            r.getDetail(),
+                            r.getStatus().name(),
+                            r.getHandledBy(),
+                            r.getHandleNote(),
+                            r.getCreatedAt(),
+                            r.getHandledAt());
+                })
+                .toList();
     }
 
     private static String abbreviate(String text) {
@@ -217,7 +266,8 @@ public class ReportService {
     }
 
     private static String encode(long lastId) {
-        return Base64.getUrlEncoder().withoutPadding()
+        return Base64.getUrlEncoder()
+                .withoutPadding()
                 .encodeToString(Long.toString(lastId).getBytes(StandardCharsets.UTF_8));
     }
 

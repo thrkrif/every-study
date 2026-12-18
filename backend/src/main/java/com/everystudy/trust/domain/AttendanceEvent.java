@@ -41,8 +41,7 @@ public class AttendanceEvent {
     @Column(length = 200)
     private String note;
 
-    protected AttendanceEvent() {
-    }
+    protected AttendanceEvent() {}
 
     public static AttendanceEvent of(long studyId, long userId, AttendanceEventType type, Instant occurredAt) {
         AttendanceEvent event = new AttendanceEvent();
@@ -54,8 +53,8 @@ public class AttendanceEvent {
     }
 
     /** 운영자 정정처럼 사유를 남기는 이벤트. 사유는 200자까지다. */
-    public static AttendanceEvent corrected(long studyId, long userId, AttendanceEventType type, Instant occurredAt,
-            String note) {
+    public static AttendanceEvent corrected(
+            long studyId, long userId, AttendanceEventType type, Instant occurredAt, String note) {
         AttendanceEvent event = of(studyId, userId, type, occurredAt);
         event.note = note == null || note.length() <= 200 ? note : note.substring(0, 200);
         return event;

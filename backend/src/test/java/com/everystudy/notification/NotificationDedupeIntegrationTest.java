@@ -42,10 +42,10 @@ class NotificationDedupeIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-24 03:00:00', 120, '2026-11-24', 4,
-                    NULL, TRUE, 'ACTIVE', NOW(6), NOW(6))
+                    NULL, 'ACTIVE', NOW(6), NOW(6))
                 """, userId);
         studyId = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
@@ -56,8 +56,8 @@ class NotificationDedupeIntegrationTest extends IntegrationTestSupport {
     void recordingTwiceKeepsOne(NotificationType type) {
         Instant now = Instant.now();
         String key = type.name() + ":" + studyId + ":" + userId;
-        NotificationRequest request = NotificationRequest.allChannels(userId, type, studyId, "제목", "내용", key, now,
-                now.plus(Duration.ofHours(1)));
+        NotificationRequest request = NotificationRequest.allChannels(
+                userId, type, studyId, "제목", "내용", key, now, now.plus(Duration.ofHours(1)));
 
         boolean first = Boolean.TRUE.equals(tx.execute(status -> recorder.record(request)));
         boolean second = Boolean.TRUE.equals(tx.execute(status -> recorder.record(request)));
@@ -66,6 +66,7 @@ class NotificationDedupeIntegrationTest extends IntegrationTestSupport {
         assertThat(second).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = ?", Integer.class, type.name()))
                 .isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
+                .isEqualTo(1);
     }
 }

@@ -52,7 +52,7 @@ function rejectionText(code: string): string {
     case "VALIDATION_FAILED":
       return `메시지는 1자 이상 ${CHAT_MESSAGE_MAX}자 이하로 보내 주세요.`;
     default:
-      return "메시지를 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+      return "메시지를 보내지 못했어요.\n잠시 뒤 다시 시도해 주세요.";
   }
 }
 
@@ -312,7 +312,7 @@ function ChatRoom({
       setUnblockedNow((current) => without(current, userId));
       setBlockedNow((current) => new Set(current).add(userId));
     } catch {
-      setActionError("차단하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      setActionError("차단하지 못했어요.\n잠시 뒤 다시 시도해 주세요.");
     }
   };
 
@@ -326,7 +326,7 @@ function ChatRoom({
       setOlder({ items: [], cursor: undefined });
       void refetchLatest();
     } catch {
-      setActionError("차단을 풀지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      setActionError("차단을 풀지 못했어요.\n잠시 뒤 다시 시도해 주세요.");
     }
   };
 
@@ -349,7 +349,7 @@ function ChatRoom({
 
       {status === "CLOSED" && (
         <p role="status" className={styles.banner} data-tone="closed">
-          스터디가 끝나 채팅방이 닫혔어요. 대화는 일정 기간 뒤 삭제돼요.
+          스터디가 끝나 채팅방이 닫혔어요.{"\n"}대화는 일정 기간 뒤 삭제돼요.
         </p>
       )}
       {left && status === "OPEN" && (
@@ -396,7 +396,7 @@ function ChatRoom({
         )}
         {ready && !loadError && messages.length === 0 && status === "OPEN" && (
           <p className={styles.note}>
-            아직 대화가 없어요. 첫 인사를 남겨 보세요.
+            아직 대화가 없어요.{"\n"}첫 인사를 남겨 보세요.
           </p>
         )}
         <ul className={styles.messages}>
@@ -449,7 +449,7 @@ function ChatRoom({
             setDraft(value);
             setSendError(null);
           }}
-          placeholder={open ? "메시지를 입력하세요" : "닫힌 채팅방이에요"}
+          placeholder={open ? "메시지를 입력해 주세요" : "닫힌 채팅방이에요"}
           disabled={!open || !connected}
           error={sendError ?? undefined}
         />
@@ -568,7 +568,7 @@ function NoticeSection({
       setError(
         isApiError(e, "CHAT_CLOSED")
           ? "닫힌 채팅방의 공지는 바꿀 수 없어요."
-          : "공지를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+          : "공지를 저장하지 못했어요.\n잠시 뒤 다시 시도해 주세요.",
       );
     } finally {
       setSaving(false);

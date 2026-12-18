@@ -1,12 +1,16 @@
 package com.everystudy.study.service;
 
+import com.everystudy.common.code.RegionCode;
 import com.everystudy.common.error.FieldViolation;
 import com.everystudy.common.time.TimeProvider;
+import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 현재 시각과 설정값에 따라 달라지는 개설 규칙 (PRD 4.2·4.14, PLAN D-21). DB·Spring 에 의존하지 않는다.
@@ -20,31 +24,77 @@ import java.util.List;
  */
 final class StudyCreationRules {
 
-    private StudyCreationRules() {
-    }
+    private StudyCreationRules() {}
 
-    static List<FieldViolation> check(CreateStudyCommand command, Instant now, StudyProperties properties) {
+    static List<FieldViolation> check(
+            CreateStudyCommand command, Instant now, StudyProperties properties, OnlineMeetingProperties online) {
         List<FieldViolation> violations = checkSchedule(command.startAt(), command.durationMin(), now, properties);
+        checkVenue(command, online, violations);
 
         if (!capacityInRange(command.capacity(), properties)) {
-            violations.add(new FieldViolation("capacity",
-                    "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다"));
+            violations.add(new FieldViolation(
+                    "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다"));
         }
         Integer rate = command.entryCriteria().minAttendanceRate();
         if (rate != null && !properties.minAttendanceRateOptions().contains(rate)) {
-            violations.add(new FieldViolation("minAttendanceRate",
-                    "최소 출석률은 " + properties.minAttendanceRateOptions() + " 중 하나여야 합니다"));
+            violations.add(new FieldViolation(
+                    "minAttendanceRate", "최소 출석률은 " + properties.minAttendanceRateOptions() + " 중 하나여야 합니다"));
         }
         return violations;
     }
 
     /** 일정(시작 시각·진행 시간) 규칙만 검사한다. 개설과 일정 수정이 같은 규칙을 쓴다. */
-    static List<FieldViolation> checkSchedule(Instant startAt, int durationMin, Instant now,
-            StudyProperties properties) {
+    static List<FieldViolation> checkSchedule(
+            Instant startAt, int durationMin, Instant now, StudyProperties properties) {
         List<FieldViolation> violations = new ArrayList<>();
         checkStart(startAt, now, properties, violations);
         checkDuration(startAt, durationMin, properties, violations);
         return violations;
+    }
+
+    /** 진행 방식에 맞는 항목만 있어야 한다: 대면은 장소(권역을 정할 수 있는 주소), 비대면은 받는 회의 링크 (PRD 4.2). */
+    private static void checkVenue(
+            CreateStudyCommand command, OnlineMeetingProperties online, List<FieldViolation> violations) {
+        if (command.kind() == StudyKind.OFFLINE) {
+            if (command.place() == null) {
+                violations.add(new FieldViolation("place", "필수 값입니다"));
+            } else if (regionOf(command.place()).isEmpty()) {
+                violations.add(addressViolation());
+            }
+            if (command.meetingUrl() != null) {
+                violations.add(new FieldViolation("meetingUrl", "대면 스터디에는 회의 링크를 넣지 않습니다"));
+            }
+            return;
+        }
+        if (command.place() != null) {
+            violations.add(new FieldViolation("place", "비대면 스터디에는 장소를 넣지 않습니다"));
+        }
+        meetingViolation(command.meetingUrl(), online).ifPresent(violations::add);
+    }
+
+    /** 회의 링크 검사. 개설과 링크 수정이 같은 규칙을 쓴다. */
+    static Optional<FieldViolation> meetingViolation(String meetingUrl, OnlineMeetingProperties online) {
+        if (meetingUrl == null || meetingUrl.isBlank()) {
+            return Optional.of(new FieldViolation("meetingUrl", "필수 값입니다"));
+        }
+        if (online.serviceOf(meetingUrl).isEmpty()) {
+            String names = String.join(
+                    "·",
+                    online.meetingServices().stream()
+                            .map(OnlineMeetingProperties.MeetingService::name)
+                            .toList());
+            return Optional.of(new FieldViolation("meetingUrl", names + "의 https 링크만 넣을 수 있습니다"));
+        }
+        return Optional.empty();
+    }
+
+    /** 장소 주소로 정한 권역 (PRD 4.2·4.3). 개설과 장소 수정이 같은 규칙을 쓴다. */
+    static Optional<String> regionOf(Study.Place place) {
+        return RegionCode.fromAddress(place.address()).map(RegionCode::name);
+    }
+
+    static FieldViolation addressViolation() {
+        return new FieldViolation("place.address", "주소로 지역을 정할 수 없습니다. 다른 장소를 골라 주세요");
     }
 
     /** 정원 범위 검사. 개설과 정원 변경이 같은 규칙을 쓴다. */
@@ -57,12 +107,11 @@ final class StudyCreationRules {
         return LocalDate.ofInstant(startAt, TimeProvider.KOREA);
     }
 
-    private static void checkStart(Instant startAt, Instant now, StudyProperties properties,
-            List<FieldViolation> violations) {
+    private static void checkStart(
+            Instant startAt, Instant now, StudyProperties properties, List<FieldViolation> violations) {
         ZonedDateTime start = startAt.atZone(TimeProvider.KOREA);
         if (start.getSecond() != 0 || start.getNano() != 0 || start.getMinute() % properties.startMinuteUnit() != 0) {
-            violations.add(new FieldViolation("startAt",
-                    "시작 시각은 " + properties.startMinuteUnit() + "분 단위여야 합니다"));
+            violations.add(new FieldViolation("startAt", "시작 시각은 " + properties.startMinuteUnit() + "분 단위여야 합니다"));
         }
         if (!startAt.isAfter(now)) {
             violations.add(new FieldViolation("startAt", "시작 시각은 현재 이후여야 합니다"));
@@ -70,20 +119,23 @@ final class StudyCreationRules {
         }
         LocalDate lastOpenableDay = LocalDate.ofInstant(now, TimeProvider.KOREA).plusDays(properties.openableDays());
         if (sessionDate(startAt).isAfter(lastOpenableDay)) {
-            violations.add(new FieldViolation("startAt",
-                    "오늘부터 " + properties.openableDays() + "일 뒤까지만 만들 수 있습니다"));
+            violations.add(new FieldViolation("startAt", "오늘부터 " + properties.openableDays() + "일 뒤까지만 만들 수 있습니다"));
         }
     }
 
-    private static void checkDuration(Instant startAt, int durationMin, StudyProperties properties,
-            List<FieldViolation> violations) {
+    private static void checkDuration(
+            Instant startAt, int durationMin, StudyProperties properties, List<FieldViolation> violations) {
         if (durationMin < properties.durationMinMinutes() || durationMin % properties.durationMinuteUnit() != 0) {
-            violations.add(new FieldViolation("durationMin",
-                    "진행 시간은 " + properties.durationMinMinutes() + "분 이상, "
-                            + properties.durationMinuteUnit() + "분 단위여야 합니다"));
+            violations.add(new FieldViolation(
+                    "durationMin",
+                    "진행 시간은 " + properties.durationMinMinutes() + "분 이상, " + properties.durationMinuteUnit()
+                            + "분 단위여야 합니다"));
             return;
         }
-        Instant nextMidnight = sessionDate(startAt).plusDays(1).atStartOfDay(TimeProvider.KOREA).toInstant();
+        Instant nextMidnight = sessionDate(startAt)
+                .plusDays(1)
+                .atStartOfDay(TimeProvider.KOREA)
+                .toInstant();
         if (startAt.plusSeconds(durationMin * 60L).isAfter(nextMidnight)) {
             violations.add(new FieldViolation("durationMin", "시작한 날 안에 끝나야 합니다"));
         }

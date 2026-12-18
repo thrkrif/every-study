@@ -21,8 +21,11 @@ class WaitingNotifier {
     private final NotificationRecorder notifications;
     private final StudyProperties properties;
 
-    WaitingNotifier(StudyWaitingRepository waiting, ApplicantEligibility eligibility,
-            NotificationRecorder notifications, StudyProperties properties) {
+    WaitingNotifier(
+            StudyWaitingRepository waiting,
+            ApplicantEligibility eligibility,
+            NotificationRecorder notifications,
+            StudyProperties properties) {
         this.waiting = waiting;
         this.eligibility = eligibility;
         this.notifications = notifications;
@@ -49,8 +52,15 @@ class WaitingNotifier {
                 continue;
             }
             String key = "WAITING_OPENED:" + study.getId() + ":" + waiterId + ":" + cause + ":" + now.toEpochMilli();
-            notifications.record(NotificationRequest.allChannels(waiterId, NotificationType.WAITING_OPENED,
-                    study.getId(), title, body, key, now, applicationsCloseAt));
+            notifications.record(NotificationRequest.allChannels(
+                    waiterId,
+                    NotificationType.WAITING_OPENED,
+                    study.getId(),
+                    title,
+                    body,
+                    key,
+                    now,
+                    applicationsCloseAt));
         }
     }
 

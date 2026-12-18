@@ -34,7 +34,9 @@ public class UserWithdrawal {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean withdraw(long userId) {
-        User user = users.findById(userId).filter(found -> found.getStatus() == UserStatus.ACTIVE).orElse(null);
+        User user = users.findById(userId)
+                .filter(found -> found.getStatus() == UserStatus.ACTIVE)
+                .orElse(null);
         if (user == null) {
             return false;
         }

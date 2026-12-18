@@ -29,9 +29,32 @@ const META = {
     { code: "IT", name: "IT·개발", children: [] },
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
+  online: {
+    meetingServices: [
+      {
+        code: "DISCORD",
+        name: "디스코드",
+        hosts: ["discord.gg", "discord.com"],
+      },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+    ],
+  },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {
     capacityMin: 2,
@@ -49,7 +72,7 @@ const ME = {
   id: 1,
   nickname: "준비생",
   jobCode: "IT",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-17T00:00:00Z",
@@ -171,10 +194,10 @@ describe("CreateStudyFlow", () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/studies/42"));
     expect(sentBody).toEqual({
+      kind: "OFFLINE",
       title: "면접 스터디",
       description: "모의 면접을 서로 해 주고 피드백해요",
       topicCode: "JOB_PREP",
-      districtCode: "GYEONGGI",
       targetJobCodes: ["IT"],
       place: {
         name: "수원역 스터디카페",
@@ -186,8 +209,50 @@ describe("CreateStudyFlow", () => {
       durationMin: 120,
       capacity: 5,
       minAttendanceRate: 70,
-      allowNewcomer: true,
     });
+  });
+
+  it("비대면을 고르면 장소 대신 회의 링크를 받고, 받지 않는 링크는 막는다", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.type(await screen.findByLabelText("제목"), "화상 면접 스터디");
+    await next(user);
+    await user.click(screen.getByRole("radio", { name: "취업준비" }));
+    await next(user);
+    await user.click(screen.getByRole("radio", { name: "20일 금" }));
+    await user.click(screen.getByRole("radio", { name: "오후" }));
+    await user.click(screen.getByRole("radio", { name: "2시" }));
+    await next(user);
+
+    await user.click(screen.getByRole("radio", { name: "비대면" }));
+    expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText("회의 링크"),
+      "https://example.com/x",
+    );
+    await next(user);
+    expect(
+      screen.getAllByText("디스코드·줌의 https 링크만 넣을 수 있어요.").length,
+    ).toBeGreaterThan(0);
+
+    await user.clear(screen.getByLabelText("회의 링크"));
+    await user.type(
+      screen.getByLabelText("회의 링크"),
+      "https://discord.gg/abc",
+    );
+    expect(screen.getByText("회의: 디스코드")).toBeInTheDocument();
+    await next(user);
+    await next(user);
+    expect(screen.getByText("비대면 · 디스코드")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "만들기" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/studies/42"));
+    expect(sentBody).toMatchObject({
+      kind: "ONLINE",
+      meetingUrl: "https://discord.gg/abc",
+    });
+    expect(sentBody).not.toHaveProperty("place");
   });
 
   it("서버의 VALIDATION_FAILED 필드 오류를 해당 단계의 입력 아래에 보여 준다", async () => {

@@ -21,6 +21,6 @@ export const STEPS: readonly OnboardingStep[] = ["nickname", "job", "region"];
 export function stepOfField(field: string): OnboardingStep | undefined {
   if (field === "nickname") return "nickname";
   if (field === "jobCode") return "job";
-  if (field === "districtCode") return "region";
+  if (field.startsWith("regionCodes")) return "region";
   return undefined;
 }

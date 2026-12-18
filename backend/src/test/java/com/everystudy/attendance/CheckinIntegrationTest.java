@@ -63,7 +63,12 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
         onboard(hostId, "주최자");
         onboard(memberId, "참여자");
         onboard(outsiderId, "외부인");
-        csrf = mvc.get().uri("/api/v1/me").cookie(member).exchange().getResponse().getCookie("XSRF-TOKEN");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(member)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
     }
 
     @Test
@@ -79,10 +84,13 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
             assertThat(json).extractingPath("$.distanceM").isEqualTo(111);
         });
         assertThat(jdbc.queryForMap(
-                "SELECT method, result, distance_m, accuracy_m FROM checkin WHERE study_id = ? AND user_id = ?",
-                id, memberId))
-                .containsEntry("method", "LOCATION").containsEntry("result", "ATTENDED")
-                .containsEntry("distance_m", 111).containsEntry("accuracy_m", 12);
+                        "SELECT method, result, distance_m, accuracy_m FROM checkin WHERE study_id = ? AND user_id = ?",
+                        id,
+                        memberId))
+                .containsEntry("method", "LOCATION")
+                .containsEntry("result", "ATTENDED")
+                .containsEntry("distance_m", 111)
+                .containsEntry("accuracy_m", 12);
         assertThat(events(id, memberId)).containsExactly("ATTENDED");
     }
 
@@ -92,8 +100,11 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
         long id = study(now.minus(Duration.ofMinutes(15)));
         addMember(id, memberId);
 
-        assertThat(checkIn(id, member, 37.3, 127.01, 5)).hasStatusOk().bodyJson()
-                .extractingPath("$.result").isEqualTo("LATE");
+        assertThat(checkIn(id, member, 37.3, 127.01, 5))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.result")
+                .isEqualTo("LATE");
         assertThat(events(id, memberId)).containsExactly("LATE");
     }
 
@@ -102,8 +113,11 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
     void hostChecksIn() {
         long id = study(now.plus(Duration.ofMinutes(5)));
 
-        assertThat(checkIn(id, host, 37.3, 127.01, 5)).hasStatusOk().bodyJson()
-                .extractingPath("$.result").isEqualTo("ATTENDED");
+        assertThat(checkIn(id, host, 37.3, 127.01, 5))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.result")
+                .isEqualTo("ATTENDED");
         assertThat(events(id, hostId)).containsExactly("ATTENDED");
     }
 
@@ -171,13 +185,25 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
     void validation() {
         long id = study(now.plus(Duration.ofMinutes(5)));
 
-        assertThat(checkIn(id, host, 91, 127.01, 5)).hasStatus(400).bodyJson()
-                .extractingPath("$.errors[*].field").asArray().contains("latitude");
-        assertThat(post(id, host, "{\"latitude\": 37.3, \"longitude\": 127.01}")).hasStatus(400)
-                .bodyJson().extractingPath("$.errors[*].field").asArray().contains("accuracyM");
-        assertThat(mvc.post().uri("/api/v1/studies/{id}/checkins", id).cookie(csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"latitude\": 37.3, \"longitude\": 127.01, \"accuracyM\": 5}").exchange())
+        assertThat(checkIn(id, host, 91, 127.01, 5))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .contains("latitude");
+        assertThat(post(id, host, "{\"latitude\": 37.3, \"longitude\": 127.01}"))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .contains("accuracyM");
+        assertThat(mvc.post()
+                        .uri("/api/v1/studies/{id}/checkins", id)
+                        .cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"latitude\": 37.3, \"longitude\": 127.01, \"accuracyM\": 5}")
+                        .exchange())
                 .hasStatus(401);
     }
 
@@ -206,18 +232,27 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
     }
 
     private MvcTestResult checkIn(long studyId, Cookie user, double latitude, double longitude, double accuracy) {
-        return post(studyId, user, "{\"latitude\": " + latitude + ", \"longitude\": " + longitude
-                + ", \"accuracyM\": " + accuracy + "}");
+        return post(
+                studyId,
+                user,
+                "{\"latitude\": " + latitude + ", \"longitude\": " + longitude + ", \"accuracyM\": " + accuracy + "}");
     }
 
     private MvcTestResult post(long studyId, Cookie user, String json) {
-        return mvc.post().uri("/api/v1/studies/{id}/checkins", studyId).cookie(user, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(json)
+        return mvc.post()
+                .uri("/api/v1/studies/{id}/checkins", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
                 .exchange();
     }
 
     private MvcTestResult attendance(long studyId, Cookie user) {
-        return mvc.get().uri("/api/v1/studies/{id}/attendance", studyId).cookie(user).exchange();
+        return mvc.get()
+                .uri("/api/v1/studies/{id}/attendance", studyId)
+                .cookie(user)
+                .exchange();
     }
 
     private int checkinCount(long studyId) {
@@ -226,8 +261,10 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
 
     private List<String> events(long studyId, long userId) {
         return jdbc.queryForList(
-                "SELECT type FROM attendance_event WHERE study_id = ? AND user_id = ? ORDER BY id", String.class,
-                studyId, userId);
+                "SELECT type FROM attendance_event WHERE study_id = ? AND user_id = ? ORDER BY id",
+                String.class,
+                studyId,
+                userId);
     }
 
     private static void assertCode(MvcTestResult result, int status, String code) {
@@ -243,13 +280,15 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', district_code = 'SEOUL' WHERE id = ?",
-                nickname, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = 'IT_BACKEND', region_codes = 'SEOUL' WHERE id = ?",
+                nickname,
+                userId);
     }
 
     private long study(Instant startAt) {
@@ -257,21 +296,30 @@ class CheckinIntegrationTest extends IntegrationTestSupport {
     }
 
     private long study(Instant startAt, int capacity) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
-                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, TRUE, 'ACTIVE', ?, ?)
-                """, hostId, utc(startAt), startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity,
-                utc(now), utc(now));
+                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, NULL, 'ACTIVE', ?, ?)
+                """,
+                hostId,
+                utc(startAt),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                utc(now),
+                utc(now));
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;
     }
 
     private void addMember(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, utc(now));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                utc(now));
     }
 }

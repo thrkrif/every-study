@@ -36,22 +36,23 @@ class ChatController {
     }
 
     @GetMapping("/api/v1/studies/{id}/chat/messages")
-    ChatRoomService.MessagePage messages(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    ChatRoomService.MessagePage messages(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @RequestParam(required = false) @Positive Long before,
             @RequestParam(defaultValue = "30") @Min(1) @Max(100) int size) {
         return chat.history(id, user.userId(), before, size);
     }
 
     @PutMapping("/api/v1/studies/{id}/chat/notice")
-    ChatRoomService.Notice notice(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
-            @Valid @RequestBody NoticeRequest request) {
+    ChatRoomService.Notice notice(
+            @AuthenticationPrincipal LoginUser user, @PathVariable long id, @Valid @RequestBody NoticeRequest request) {
         return chat.updateNotice(id, user.userId(), request.content().strip());
     }
 
     @PutMapping("/api/v1/studies/{id}/chat/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void read(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
-            @Valid @RequestBody ReadRequest request) {
+    void read(@AuthenticationPrincipal LoginUser user, @PathVariable long id, @Valid @RequestBody ReadRequest request) {
         chat.markRead(id, user.userId(), request.lastReadMessageId());
     }
 

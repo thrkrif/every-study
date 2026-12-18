@@ -18,8 +18,12 @@ class JobCodeTest {
     @Test
     @DisplayName("대분류의 세부 직무는 선언 순서대로이고, 세부 직무가 없는 대분류도 있다")
     void detailsOfCategory() {
-        assertThat(JobCode.PUBLIC.details()).containsExactly(
-                JobCode.PUBLIC_ADMIN, JobCode.PUBLIC_POLICE_FIRE, JobCode.PUBLIC_TEACHER, JobCode.PUBLIC_ENTERPRISE);
+        assertThat(JobCode.PUBLIC.details())
+                .containsExactly(
+                        JobCode.PUBLIC_ADMIN,
+                        JobCode.PUBLIC_POLICE_FIRE,
+                        JobCode.PUBLIC_TEACHER,
+                        JobCode.PUBLIC_ENTERPRISE);
         assertThat(JobCode.DESIGN.details()).isEmpty();
         assertThat(JobCode.IT_BACKEND.details()).isEmpty();
     }

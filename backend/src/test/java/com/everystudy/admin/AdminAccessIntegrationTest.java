@@ -68,19 +68,26 @@ class AdminAccessIntegrationTest extends IntegrationTestSupport {
         assertThat(ids(first)).containsExactly(3, 2);
         String cursor = JsonPath.read(body(first), "$.nextCursor");
 
-        MvcTestResult second = mvc.get().uri(LOGS + "?size=2&cursor=" + cursor).cookie(admin).exchange();
+        MvcTestResult second =
+                mvc.get().uri(LOGS + "?size=2&cursor=" + cursor).cookie(admin).exchange();
         assertThat(ids(second)).containsExactly(1);
         assertThat((Object) JsonPath.read(body(second), "$.nextCursor")).isNull();
 
-        MvcTestResult filtered = mvc.get().uri(LOGS + "?action=HOST_PENALTY").cookie(admin).exchange();
+        MvcTestResult filtered =
+                mvc.get().uri(LOGS + "?action=HOST_PENALTY").cookie(admin).exchange();
         assertThat(ids(filtered)).containsExactly(3, 1);
-        assertThat(mvc.get().uri(LOGS + "?action=NOPE").cookie(admin).exchange()).hasStatus(400);
+        assertThat(mvc.get().uri(LOGS + "?action=NOPE").cookie(admin).exchange())
+                .hasStatus(400);
         assertThat(mvc.get().uri(LOGS + "?cursor=!!!").cookie(admin).exchange()).hasStatus(400);
     }
 
     private void log(String action, String targetType, long targetId) {
-        jdbc.update("INSERT INTO audit_log (actor_id, action, target_type, target_id, detail, created_at) "
-                + "VALUES (NULL, ?, ?, ?, JSON_OBJECT('k', 'v'), NOW(6))", action, targetType, targetId);
+        jdbc.update(
+                "INSERT INTO audit_log (actor_id, action, target_type, target_id, detail, created_at) "
+                        + "VALUES (NULL, ?, ?, ?, JSON_OBJECT('k', 'v'), NOW(6))",
+                action,
+                targetType,
+                targetId);
     }
 
     private List<Integer> ids(MvcTestResult result) throws UnsupportedEncodingException {

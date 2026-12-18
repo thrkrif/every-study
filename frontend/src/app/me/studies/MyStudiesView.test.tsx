@@ -11,9 +11,32 @@ const NOW = new Date("2026-11-18T01:00:00Z");
 const META = {
   topics: [],
   jobs: [],
+  online: {
+    meetingServices: [
+      {
+        code: "DISCORD",
+        name: "디스코드",
+        hosts: ["discord.gg", "discord.com"],
+      },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+    ],
+  },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {
     capacityMin: 2,
@@ -31,7 +54,7 @@ const ME = {
   id: 7,
   nickname: "나",
   jobCode: "IT",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",
@@ -41,7 +64,7 @@ const study = (id: number, over: Record<string, unknown> = {}) => ({
   id,
   title: `스터디 ${id}`,
   topicCode: "JOB_PREP",
-  districtCode: "GYEONGGI",
+  districtCode: "GYEONGGI_SOUTH",
   startAt: "2026-11-20T05:00:00Z",
   durationMin: 120,
   capacity: 4,
@@ -141,7 +164,7 @@ describe("MyStudiesView", () => {
       screen.getByText("참여", { selector: '[data-role="MEMBER"]' }),
     ).toBeInTheDocument();
     expect(screen.getByText("진행 중")).toBeInTheDocument();
-    expect(screen.getAllByText("경기").length).toBe(3);
+    expect(screen.getAllByText("경기 남부").length).toBe(3);
     expect(screen.getAllByRole("link", { name: "관리" })[0]).toHaveAttribute(
       "href",
       "/studies/1/manage",

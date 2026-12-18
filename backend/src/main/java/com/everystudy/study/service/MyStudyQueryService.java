@@ -21,7 +21,8 @@ public class MyStudyQueryService {
 
     /** 다가오는 모임은 진행 중, 지난 모임은 종료·파투. */
     public enum State {
-        UPCOMING("U"), PAST("P");
+        UPCOMING("U"),
+        PAST("P");
 
         private final String cursorTag;
 
@@ -31,17 +32,24 @@ public class MyStudyQueryService {
     }
 
     /** @param role {@code null} 이면 주최·참여 모두 */
-    public record Query(MyRole role, State state, String cursor, int size) {
-    }
+    public record Query(MyRole role, State state, String cursor, int size) {}
 
     /** 내 스터디 한 건. {@code role} 은 내 역할({@code HOST}/{@code MEMBER}), {@code status} 는 저장 상태다. */
-    public record Item(long id, String title, String topicCode, String districtCode, Instant startAt,
-            int durationMin, int capacity, int memberCount, String status, MyRole role) {
-    }
+    public record Item(
+            long id,
+            String title,
+            String topicCode,
+            String kind,
+            String districtCode,
+            Instant startAt,
+            int durationMin,
+            int capacity,
+            int memberCount,
+            String status,
+            MyRole role) {}
 
     /** @param nextCursor 다음 페이지가 없으면 {@code null} */
-    public record Page(List<Item> items, String nextCursor) {
-    }
+    public record Page(List<Item> items, String nextCursor) {}
 
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
@@ -56,20 +64,30 @@ public class MyStudyQueryService {
     @Transactional(readOnly = true)
     public Page find(long userId, Query query) {
         MyStudyRepository.Cursor cursor = decode(query.cursor(), query.state());
-        List<MyStudyRepository.Row> rows = repository.find(new MyStudyRepository.Condition(userId, query.role(),
-                query.state() == State.UPCOMING, cursor, query.size()));
+        List<MyStudyRepository.Row> rows = repository.find(new MyStudyRepository.Condition(
+                userId, query.role(), query.state() == State.UPCOMING, cursor, query.size()));
         boolean hasNext = rows.size() > query.size();
         List<MyStudyRepository.Row> page = hasNext ? rows.subList(0, query.size()) : rows;
 
         List<Item> items = page.stream()
-                .map(r -> new Item(r.id(), r.title(), r.topicCode(), r.districtCode(), r.startAt(), r.durationMin(),
-                        r.capacity(), r.memberCount(), r.status(), r.role()))
+                .map(r -> new Item(
+                        r.id(),
+                        r.title(),
+                        r.topicCode(),
+                        r.kind(),
+                        r.districtCode(),
+                        r.startAt(),
+                        r.durationMin(),
+                        r.capacity(),
+                        r.memberCount(),
+                        r.status(),
+                        r.role()))
                 .toList();
         String nextCursor = null;
         if (hasNext) {
             MyStudyRepository.Row last = page.getLast();
-            nextCursor = ENCODER.encodeToString(
-                    (query.state().cursorTag + "|" + last.startAt() + "|" + last.id()).getBytes(StandardCharsets.UTF_8));
+            nextCursor = ENCODER.encodeToString((query.state().cursorTag + "|" + last.startAt() + "|" + last.id())
+                    .getBytes(StandardCharsets.UTF_8));
         }
         return new Page(items, nextCursor);
     }

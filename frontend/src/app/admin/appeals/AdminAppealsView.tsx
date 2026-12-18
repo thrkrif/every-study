@@ -36,31 +36,31 @@ const QUEUE_KEY = ["admin-appeals", "open"] as const;
 /** 처리 실패를 안내 문구로 바꾼다. 서버 문구는 쓰지 않고 코드로 정한다 */
 function decisionErrorText(error: unknown): string {
   if (isApiError(error, "APPEAL_CLOSED")) {
-    return "이미 결정됐거나 더는 결정할 수 없는 이의예요. 목록을 새로 불러옵니다.";
+    return "이미 결정됐거나 더는 결정할 수 없는 이의예요.\n목록을 다시 불러올게요.";
   }
   if (isApiError(error, "NOT_FOUND")) return "이의를 찾을 수 없어요.";
   if (isApiError(error, "FORBIDDEN")) return "운영자 권한이 없어요.";
   if (isApiError(error, "VALIDATION_FAILED")) {
     return `사유는 1자 이상 ${DECISION_NOTE_MAX}자 이하로 적어 주세요.`;
   }
-  return "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  return "처리하지 못했어요.\n잠시 뒤 다시 시도해 주세요.";
 }
 
 function correctionErrorText(error: unknown): string {
   if (isApiError(error, "CORRECTION_NOT_ALLOWED")) {
-    return "정정할 수 없는 판정이에요. 이미 정정됐거나, 노쇼 후보·지각·노쇼가 아니거나, 열린 이의가 있어요.";
+    return "정정할 수 없는 판정이에요.\n이미 정정됐거나, 노쇼 후보·지각·노쇼가 아니거나, 열린 이의가 있어요.";
   }
   if (isApiError(error, "NOT_FOUND")) return "판정을 찾을 수 없어요.";
   if (isApiError(error, "FORBIDDEN")) return "운영자 권한이 없어요.";
   if (isApiError(error, "VALIDATION_FAILED")) {
     return `판정 번호와 사유(1~${CORRECTION_NOTE_MAX}자)를 확인해 주세요.`;
   }
-  return "정정하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  return "정정하지 못했어요.\n잠시 뒤 다시 시도해 주세요.";
 }
 
 /**
- * 운영자의 이의 큐와 개별 출석 정정 (PRD 4.9·5장 화면 13, API 7장, PLAN T-059). 열린 이의의 사유와 주최자 의견을 보고
- * 사유를 적어 인정·기각한다. 결정하면 큐에서 사라진다. 이의 없이 판정을 바로잡을 때는 아래 "개별 출석 정정"을 쓴다.
+ * 운영자의 이의 큐와 개별 출석 정정 (PRD 4.9·5장 화면 13, API 7장, PLAN T-059·T-100). 열린 이의의 사유와 기록을 보고
+ * 사유를 적어 인정·기각한다. 주최자 의견은 절차에 없고, 필요하면 운영자가 따로 묻는다(PRD 4.9). 결정하면 큐에서 사라진다. 이의 없이 판정을 바로잡을 때는 아래 "개별 출석 정정"을 쓴다.
  */
 export function AdminAppealsView() {
   return (
@@ -159,10 +159,6 @@ function AppealCard({ appeal }: { appeal: AdminAppeal }) {
       </div>
       <p className={styles.label}>이의 사유</p>
       <p className={styles.text}>{appeal.reason}</p>
-      <p className={styles.label}>주최자 의견</p>
-      <p className={styles.text}>
-        {appeal.hostOpinion ?? "남긴 의견이 없어요."}
-      </p>
       <form
         className={styles.form}
         onSubmit={(event) => event.preventDefault()}
@@ -177,7 +173,7 @@ function AppealCard({ appeal }: { appeal: AdminAppeal }) {
             setNote(value);
             setError(null);
           }}
-          hint={`신청자에게 알림으로 가요. 기한 ${formatDay(appeal.dueAt)} ${formatClockOf(appeal.dueAt)}`}
+          hint={`신청자에게 알림으로 가요.\n기한 ${formatDay(appeal.dueAt)} ${formatClockOf(appeal.dueAt)}`}
           error={
             touched && noteMissing ? "결정 사유를 적어 주세요." : undefined
           }
@@ -245,8 +241,8 @@ function CorrectionForm() {
     >
       <h2 className={styles.sectionTitle}>개별 출석 정정</h2>
       <p className={styles.note}>
-        서버 장애처럼 이의 없이 판정을 바로잡을 때 써요. 노쇼 후보·지각·노쇼
-        판정만 정정할 수 있어요.
+        서버 장애처럼 이의 없이 판정을 바로잡을 때 써요.{"\n"}노쇼
+        후보·지각·노쇼 판정만 정정할 수 있어요.
       </p>
       <TextField
         label="판정 번호"

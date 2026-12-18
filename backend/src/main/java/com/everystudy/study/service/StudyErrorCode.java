@@ -5,7 +5,6 @@ import org.springframework.http.HttpStatus;
 
 /** 스터디 모듈의 오류 코드 (API 명세 1장). */
 public enum StudyErrorCode implements ErrorCode {
-
     STUDY_FULL(HttpStatus.CONFLICT, "정원이 찼습니다"),
     STUDY_NOT_RECRUITING(HttpStatus.CONFLICT, "모집 중인 스터디가 아닙니다"),
     USER_RESTRICTED(HttpStatus.FORBIDDEN, "제재 중이라 신청할 수 없습니다"),

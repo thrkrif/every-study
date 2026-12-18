@@ -84,8 +84,13 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         FAIL_AFTER_CREATION.set(false);
         CHAT_ROOMS_SEEN_BEFORE_FAILURE.set(-1);
         access = FakeSocialProvider.login(mvc, "kakao", kakaoUser(1001L, null)).getCookie("access_token");
-        csrf = mvc.get().uri("/api/v1/me").cookie(access).exchange().getResponse().getCookie("XSRF-TOKEN");
-        jdbc.update("UPDATE user SET nickname = '주최자', job_code = 'IT', district_code = 'SEOUL'");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(access)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
+        jdbc.update("UPDATE user SET nickname = '주최자', job_code = 'IT', region_codes = 'SEOUL'");
     }
 
     @AfterEach
@@ -106,25 +111,83 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         assertThat(result).bodyJson().extractingPath("$.id").isEqualTo((int) id);
 
         Map<String, Object> study = jdbc.queryForMap(
-                "SELECT host_id, kind, title, status, capacity, duration_min, session_date, min_attendance_rate, "
-                        + "allow_newcomer, latitude FROM study");
+                "SELECT host_id, kind, title, district_code, status, capacity, duration_min, session_date, "
+                        + "min_attendance_rate, latitude FROM study");
         assertThat(study)
                 .containsEntry("host_id", userId())
                 .containsEntry("kind", "OFFLINE")
+                // 권역은 요청의 districtCode(예전 필드, 무시)가 아니라 장소 주소(경기 수원시)로 정한다
+                .containsEntry("district_code", "GYEONGGI_SOUTH")
                 .containsEntry("title", "모각코")
                 .containsEntry("status", "ACTIVE")
-                .containsEntry("min_attendance_rate", 70)
-                .containsEntry("allow_newcomer", true);
+                .containsEntry("min_attendance_rate", 70);
         assertThat(((Number) study.get("capacity")).intValue()).isEqualTo(4);
         assertThat(((Number) study.get("duration_min")).intValue()).isEqualTo(120);
-        assertThat(study.get("session_date").toString()).isEqualTo(start.toLocalDate().toString());
+        assertThat(study.get("session_date").toString())
+                .isEqualTo(start.toLocalDate().toString());
         assertThat(study.get("latitude").toString()).isEqualTo("37.300000");
         assertThat(jdbc.queryForList("SELECT job_code FROM study_target_job ORDER BY job_code", String.class))
                 .containsExactly("IT", "PUBLIC");
         assertThat(jdbc.queryForMap("SELECT study_id, user_id, status FROM study_member"))
-                .containsEntry("study_id", id).containsEntry("user_id", userId()).containsEntry("status", "ACTIVE");
+                .containsEntry("study_id", id)
+                .containsEntry("user_id", userId())
+                .containsEntry("status", "ACTIVE");
         assertThat(jdbc.queryForMap("SELECT study_id, status FROM chat_room"))
-                .containsEntry("study_id", id).containsEntry("status", "OPEN");
+                .containsEntry("study_id", id)
+                .containsEntry("status", "OPEN");
+    }
+
+    @Test
+    @DisplayName("비대면은 장소 없이 회의 링크로 만들고, 링크 호스트로 회의 서비스를 정해 저장한다. 권역은 없다")
+    void createsOnlineStudy() {
+        String online = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
+                .replace(
+                        "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
+                        "\"kind\": \"ONLINE\", \"meetingUrl\": \" https://us02web.zoom.us/j/123 \",");
+
+        assertThat(create(online)).hasStatus(201);
+
+        assertThat(jdbc.queryForMap(
+                        "SELECT kind, district_code, place_name, latitude, meeting_url, meeting_service FROM study"))
+                .containsEntry("kind", "ONLINE")
+                .containsEntry("district_code", null)
+                .containsEntry("place_name", null)
+                .containsEntry("latitude", null)
+                .containsEntry("meeting_url", "https://us02web.zoom.us/j/123")
+                .containsEntry("meeting_service", "ZOOM");
+    }
+
+    @Test
+    @DisplayName("비대면에 받지 않는 링크·장소를 넣거나, 대면에 회의 링크를 넣으면 400 이고 아무것도 만들지 않는다")
+    void rejectsMismatchedVenue() {
+        String base = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]");
+        String onlineWithPlace = base.replace(
+                "\"title\":", "\"kind\": \"ONLINE\", \"meetingUrl\": \"https://discord.gg/x\", \"title\":");
+        String onlineBadLink = base.replace(
+                        "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
+                        "")
+                .replace("\"title\":", "\"kind\": \"ONLINE\", \"meetingUrl\": \"http://discord.gg/x\", \"title\":");
+        String offlineWithLink = base.replace("\"title\":", "\"meetingUrl\": \"https://discord.gg/x\", \"title\":");
+
+        assertThat(create(onlineWithPlace))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("place");
+        assertThat(create(onlineBadLink))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("meetingUrl");
+        assertThat(create(offlineWithLink))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("meetingUrl");
+        assertThat(count("study")).isZero();
     }
 
     @Test
@@ -139,16 +202,17 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("희망 직군을 비우면 행이 없고(직군 무관), 신규 허용은 생략하면 허용이다")
+    @DisplayName("희망 직군을 비우면 행이 없고(직군 무관), 최소 출석률은 비울 수 있다")
     void emptyTargetJobsMeansAnyone() {
         String body = body(kstAt(2, LocalTime.of(10, 0)), 60, "[]")
-                .replace(", \"allowNewcomer\": true", "").replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
+                .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
 
         assertThat(create(body)).hasStatus(201);
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_target_job", Integer.class)).isZero();
-        assertThat(jdbc.queryForMap("SELECT min_attendance_rate, allow_newcomer FROM study"))
-                .containsEntry("min_attendance_rate", null).containsEntry("allow_newcomer", true);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_target_job", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForMap("SELECT min_attendance_rate FROM study"))
+                .containsEntry("min_attendance_rate", null);
     }
 
     @Test
@@ -162,8 +226,13 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         assertThat(create(base.replace(sample, "\"description\": \"   \","))).hasStatus(201);
         MvcTestResult tooLong = create(base.replace(sample, "\"description\": \"" + "가".repeat(2001) + "\","));
 
-        assertThat(jdbc.queryForList("SELECT description FROM study", String.class)).containsExactly("", "");
-        assertThat(tooLong).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+        assertThat(jdbc.queryForList("SELECT description FROM study", String.class))
+                .containsExactly("", "");
+        assertThat(tooLong)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactly("description");
     }
 
@@ -194,34 +263,60 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("시각·정원 규칙과 형식 오류(세부 직무 희망 직군 포함)는 400 VALIDATION_FAILED 이고 필드를 알려 준다")
+    @DisplayName("시각·정원 규칙과 형식 오류(세부 직무 희망 직군, 권역을 정할 수 없는 주소 포함)는 400 VALIDATION_FAILED 이고 필드를 알려 준다")
     void invalidInput() {
         MvcTestResult tooFar = create(body(kstAt(15, LocalTime.of(10, 0)), 60, "[]"));
         MvcTestResult crossesMidnight = create(body(kstAt(2, LocalTime.of(23, 0)), 70, "[]"));
         MvcTestResult badFormat = create(body(kstAt(2, LocalTime.of(10, 0)), 60, "[\"IT_BACKEND\", \"ANY\"]")
-                .replace("\"SEOUL\"", "\"SUWON\"").replace("\"모각코\"", "\"가\""));
+                .replace("\"모각코\"", "\"가\""));
 
-        assertThat(tooFar).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+        MvcTestResult unknownAddress =
+                create(body(kstAt(2, LocalTime.of(10, 0)), 60, "[]").replace("경기 수원시 장안구", "평양 중구"));
+
+        assertThat(tooFar)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactly("startAt");
-        assertThat(crossesMidnight).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
+        assertThat(crossesMidnight)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
                 .containsExactly("durationMin");
-        assertThat(badFormat).hasStatus(400).bodyJson().extractingPath("$.errors[*].field").asArray()
-                .containsExactlyInAnyOrder("title", "districtCode", "targetJobCodes[0]", "targetJobCodes[1]");
+        assertThat(badFormat)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactlyInAnyOrder("title", "targetJobCodes[0]", "targetJobCodes[1]");
+        assertThat(unknownAddress)
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("place.address");
         assertThat(count("study")).isZero();
     }
 
     @Test
     @DisplayName("로그인하지 않으면 401 이다")
     void requiresLogin() {
-        assertThat(mvc.post().uri(STUDIES).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body(kstAt(2, LocalTime.of(10, 0)), 60, "[]")))
+        assertThat(mvc.post()
+                        .uri(STUDIES)
+                        .cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(kstAt(2, LocalTime.of(10, 0)), 60, "[]")))
                 .hasStatus(401);
     }
 
     private MvcTestResult create(String body) {
-        return mvc.post().uri(STUDIES)
-                .cookie(access, csrf).header("X-XSRF-TOKEN", csrf.getValue())
+        return mvc.post()
+                .uri(STUDIES)
+                .cookie(access, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
@@ -235,10 +330,10 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     private static String body(ZonedDateTime start, int durationMin, String targetJobCodes) {
         return """
                 {"title": "모각코", "description": "같이 공부해요. 조용히 집중하는 모임입니다.",
-                 "topicCode": "DEVELOPMENT", "districtCode": "SEOUL", "targetJobCodes": %s,
+                 "topicCode": "DEVELOPMENT", "districtCode": "BUSAN", "targetJobCodes": %s,
                  "place": {"name": "스터디 카페", "address": "경기 수원시 장안구", "latitude": 37.3, "longitude": 127.0100004},
                  "startAt": "%s", "durationMin": %d, "capacity": 4,
-                 "minAttendanceRate": 70, "allowNewcomer": true}
+                 "minAttendanceRate": 70}
                 """.formatted(targetJobCodes, start.toInstant(), durationMin);
     }
 

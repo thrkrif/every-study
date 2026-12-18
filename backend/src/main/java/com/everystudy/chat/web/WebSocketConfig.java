@@ -20,7 +20,8 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final String frontendUrl;
 
     /** 프론트 오리진은 인증 설정(ADR-0002)과 같은 값을 쓴다. 다른 모듈의 설정 객체를 참조하지 않고 값만 읽는다. */
-    WebSocketConfig(ChatSocketInterceptor interceptor, @Value("${everystudy.auth.web.frontend-url}") String frontendUrl) {
+    WebSocketConfig(
+            ChatSocketInterceptor interceptor, @Value("${everystudy.auth.web.frontend-url}") String frontendUrl) {
         this.interceptor = interceptor;
         this.frontendUrl = frontendUrl;
     }

@@ -5,7 +5,6 @@ import java.util.Optional;
 
 /** 스터디 주제 (DATA-MODEL 1장 고정 목록, PRD 4.2). 값 추가는 코드 변경이다. */
 public enum TopicCode {
-
     JOB_PREP("취업준비"),
     CERTIFICATE("자격증"),
     LANGUAGE("어학"),
@@ -20,7 +19,9 @@ public enum TopicCode {
     }
 
     public static Optional<TopicCode> find(String code) {
-        return Arrays.stream(values()).filter(topic -> topic.name().equals(code)).findFirst();
+        return Arrays.stream(values())
+                .filter(topic -> topic.name().equals(code))
+                .findFirst();
     }
 
     public String label() {

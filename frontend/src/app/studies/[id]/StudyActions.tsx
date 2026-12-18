@@ -1,11 +1,11 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { BottomBar } from "@/components/BottomBar";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
+import { fetchPublicProfile } from "@/lib/api/profile";
 import {
   cancelWaiting,
   fetchLeavePreview,
@@ -21,8 +21,10 @@ import {
   jobCategoryOf,
   leaveConfirmText,
   leftNotice,
+  ratedAttendance,
   shouldRefetchAfter,
 } from "@/lib/studyActions";
+import { showsCheckinLink } from "@/lib/checkin";
 import { useMetaOptions, useSession } from "@/lib/session";
 import styles from "./StudyDetailView.module.css";
 
@@ -46,13 +48,28 @@ export function StudyActions({ study, now, names }: Props) {
     tone: "ok" | "error";
   } | null>(null);
   const [preview, setPreview] = useState<LeavePreview | null>(null);
+  const me = session.status === "member" ? session.me : null;
+  const minRate = study.entryCriteria.minAttendanceRate;
+  // 출석률 기준이 있을 때만 내 지표를 읽는다. 마이페이지와 같은 키라 캐시를 함께 쓴다
+  const profile = useQuery({
+    queryKey: ["public-profile", me?.id],
+    queryFn: ({ signal }) => fetchPublicProfile(me!.id, signal),
+    enabled: me !== null && minRate !== null,
+  });
+  const myAttendance = profile.data?.attendance ?? null;
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["study", study.id] });
     await queryClient.invalidateQueries({ queryKey: ["studies"] });
   };
   const fail = (error: unknown) => {
-    setMessage({ text: actionErrorText(error), tone: "error" });
+    setMessage({
+      text: actionErrorText(error, {
+        minRate,
+        myRate: ratedAttendance(myAttendance),
+      }),
+      tone: "error",
+    });
     if (shouldRefetchAfter(error)) void refresh();
   };
   const succeed = (text: string) => {
@@ -68,7 +85,7 @@ export function StudyActions({ study, now, names }: Props) {
   });
   const wait = useMutation({
     mutationFn: () => registerWaiting(study.id),
-    onSuccess: () => succeed("대기를 등록했어요. 자리가 나면 알려 드려요."),
+    onSuccess: () => succeed("대기를 등록했어요.\n자리가 나면 알려 드려요."),
     onError: fail,
   });
   const unwait = useMutation({
@@ -93,7 +110,6 @@ export function StudyActions({ study, now, names }: Props) {
     },
   });
 
-  const me = session.status === "member" ? session.me : null;
   const action = actionOf({
     study,
     now,
@@ -101,6 +117,7 @@ export function StudyActions({ study, now, names }: Props) {
     onboarded: me?.onboarded ?? false,
     jobCategory: jobCategoryOf(meta.data?.jobs ?? [], me?.jobCode ?? null),
     jobNames: names,
+    myAttendance,
   });
   const busy =
     join.isPending ||
@@ -120,7 +137,7 @@ export function StudyActions({ study, now, names }: Props) {
   );
 
   if (preview) {
-    const confirm = leaveConfirmText(preview);
+    const confirm = leaveConfirmText(preview, study.kind === "ONLINE");
     return (
       <div
         role="alertdialog"
@@ -133,7 +150,9 @@ export function StudyActions({ study, now, names }: Props) {
             {line}
           </p>
         ))}
-        <BottomBar>
+        {/* 휴대폰에서는 이 창이 이미 화면 아래 고정 패널 안에 있다. 버튼 줄을 따로 고정하면(BottomBar)
+            설명 문구를 덮어서, 문구 아래에 그대로 쌓는다 (T-096) */}
+        <div className={styles.confirmActions}>
           <Button
             variant="secondary"
             onClick={() => setPreview(null)}
@@ -149,10 +168,22 @@ export function StudyActions({ study, now, names }: Props) {
           >
             {confirm.confirm}
           </Button>
-        </BottomBar>
+        </div>
       </div>
     );
   }
+
+  // 체크인 시간에는 체크인이 이 화면의 주요 버튼이다 (DESIGN 5장 하단 고정 CTA "체크인하기")
+  const checkin = showsCheckinLink(study, now);
+  const checkinLink = checkin && (
+    <Link
+      href={`/studies/${study.id}/checkin`}
+      className={buttonStyles.button}
+      data-variant="primary"
+    >
+      체크인하기
+    </Link>
+  );
 
   switch (action.kind) {
     case "none":
@@ -160,6 +191,7 @@ export function StudyActions({ study, now, names }: Props) {
         <>
           {result}
           {action.text && <p className={styles.guide}>{action.text}</p>}
+          {checkinLink}
         </>
       );
     case "login":
@@ -249,10 +281,11 @@ export function StudyActions({ study, now, names }: Props) {
         <>
           {result}
           <p className={styles.guide}>{action.text}</p>
+          {checkinLink}
           <Link
             href={`/studies/${study.id}/chat`}
             className={buttonStyles.button}
-            data-variant="primary"
+            data-variant={checkin ? "secondary" : "primary"}
           >
             채팅
           </Link>

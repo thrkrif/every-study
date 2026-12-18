@@ -84,10 +84,6 @@
 }
 
 @media (min-width: 768px) {
-  .list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   /* 태블릿부터는 칩 묶음을 펼쳐 둘 자리가 있어 "필터" 버튼을 두지 않는다 */
   .filterToggle {
     display: none;
@@ -118,4 +114,47 @@
   .results {
     flex: 1;
   }
+}
+
+/* 날짜 띠와 마감 가리기를 한 줄에 두고, 스크롤해도 헤더 아래에 붙여 둔다 */
+.viewBar {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-1));
+  padding: var(--space-2) var(--space-1);
+  background: var(--color-paper);
+}
+
+/* 날짜 띠가 남는 폭을 쓰고 넘치면 옆으로 넘긴다 */
+.viewBar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.viewBar > fieldset {
+  flex: none;
+}
+
+/* "내 지역" 칩: 누르면 지역 선택 시트를 연다 (T-092). 켜져 있으면 선택 칩과 같은 모양 */
+.regionChip {
+  flex: none;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-body-size);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.regionChip[data-active="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
 }

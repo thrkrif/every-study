@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ManageStudyView } from "./ManageStudyView";
@@ -16,6 +16,16 @@ const NOW = new Date("2026-11-18T01:00:00Z");
 const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
+  online: {
+    meetingServices: [
+      {
+        code: "DISCORD",
+        name: "디스코드",
+        hosts: ["discord.gg", "discord.com"],
+      },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+    ],
+  },
   regions: [],
   study: {
     capacityMin: 2,
@@ -33,7 +43,7 @@ const ME = {
   id: 7,
   nickname: "주최자",
   jobCode: "IT",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",
@@ -49,11 +59,14 @@ const newcomer = {
 };
 
 const DETAIL = {
+  kind: "OFFLINE",
+  meetingService: null,
+  meetingUrl: null,
   id: 1,
   title: "면접 스터디",
   description: "소개",
   topicCode: "JOB_PREP",
-  districtCode: "GYEONGGI",
+  districtCode: "GYEONGGI_SOUTH",
   place: {
     name: "예시 장소",
     address: "경기 수원시 팔달구",
@@ -68,7 +81,7 @@ const DETAIL = {
   capacity: 4,
   memberCount: 3,
   targetJobCodes: [],
-  entryCriteria: { minAttendanceRate: null, allowNewcomer: true },
+  entryCriteria: { minAttendanceRate: null },
   host: {
     userId: 7,
     nickname: "주최자",
@@ -275,6 +288,48 @@ describe("ManageStudyView", () => {
     expect(await screen.findByText("저장했어요.")).toBeInTheDocument();
     expect(bodyOf(calls("PATCH", "/studies/1")[0])).toEqual({
       title: "새 제목",
+    });
+  });
+
+  it("비대면은 장소 대신 회의 링크를 고치고, 받지 않는 링크는 보내지 않는다", async () => {
+    const online = {
+      ...DETAIL,
+      kind: "ONLINE",
+      districtCode: null,
+      place: null,
+      meetingService: "DISCORD",
+      meetingUrl: "https://discord.gg/old",
+    };
+    mock(online, (path, method) =>
+      path === "/studies/1" && method === "PATCH"
+        ? json(200, { ...online, meetingUrl: "https://zoom.us/j/1" })
+        : undefined,
+    );
+    renderManage();
+
+    const link = await screen.findByLabelText("회의 링크");
+    expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
+    const save = () =>
+      within(
+        screen.getByRole("heading", { name: "회의 링크" }).closest("section")!,
+      ).getByRole("button", { name: "저장" });
+
+    await userEvent.clear(link);
+    await userEvent.type(link, "https://example.com/x");
+    await userEvent.click(save());
+    expect(
+      screen.getByText("디스코드·줌의 https 링크만 넣을 수 있어요."),
+    ).toBeInTheDocument();
+    expect(calls("PATCH", "/studies/1")).toHaveLength(0);
+
+    await userEvent.clear(link);
+    await userEvent.type(link, "https://zoom.us/j/1");
+    await userEvent.click(save());
+    expect(
+      await screen.findByText("회의 링크를 바꿨어요."),
+    ).toBeInTheDocument();
+    expect(bodyOf(calls("PATCH", "/studies/1")[0])).toEqual({
+      meetingUrl: "https://zoom.us/j/1",
     });
   });
 

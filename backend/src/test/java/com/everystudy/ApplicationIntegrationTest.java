@@ -54,7 +54,8 @@ class ApplicationIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("DB 세션 시간대는 UTC 다")
     void databaseSessionTimeZoneIsUtc() {
-        String offset = jdbc.queryForObject("SELECT TIME_FORMAT(TIMEDIFF(NOW(), UTC_TIMESTAMP()), '%H:%i')", String.class);
+        String offset =
+                jdbc.queryForObject("SELECT TIME_FORMAT(TIMEDIFF(NOW(), UTC_TIMESTAMP()), '%H:%i')", String.class);
 
         assertThat(offset).isEqualTo("00:00");
     }
@@ -71,7 +72,9 @@ class ApplicationIntegrationTest extends IntegrationTestSupport {
         assertThat(mvc.get().uri("/v3/api-docs"))
                 .hasStatusOk()
                 .bodyJson()
-                .extractingPath("$.openapi").asString().startsWith("3.");
+                .extractingPath("$.openapi")
+                .asString()
+                .startsWith("3.");
     }
 
     @Test
@@ -79,6 +82,7 @@ class ApplicationIntegrationTest extends IntegrationTestSupport {
     void swaggerUiIsServed() {
         assertThat(mvc.get().uri("/swagger-ui/index.html"))
                 .hasStatusOk()
-                .bodyText().contains("Swagger UI");
+                .bodyText()
+                .contains("Swagger UI");
     }
 }

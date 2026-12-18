@@ -4,7 +4,6 @@ import org.springframework.http.HttpStatus;
 
 /** 여러 모듈이 함께 쓰는 오류 코드 (API 명세 1장). 쓰는 코드가 생길 때 추가한다. */
 public enum CommonErrorCode implements ErrorCode {
-
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다"),

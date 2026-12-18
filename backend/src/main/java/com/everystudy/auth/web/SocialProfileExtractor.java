@@ -13,8 +13,7 @@ import java.util.Map;
  */
 final class SocialProfileExtractor {
 
-    private SocialProfileExtractor() {
-    }
+    private SocialProfileExtractor() {}
 
     /** @throws IllegalArgumentException 지원하지 않는 공급자이거나 식별값이 없음 */
     static SocialProfile extract(String registrationId, Map<String, Object> attributes) {

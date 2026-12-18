@@ -10,23 +10,32 @@ import java.util.List;
 /** 스터디 조회 응답 (API 4장). 엔티티를 그대로 내보내지 않는다 (ARCHITECTURE 3장). */
 public final class StudyViews {
 
-    private StudyViews() {
-    }
+    private StudyViews() {}
 
     /** 내 상태. 클라이언트는 이것과 {@code recruiting} 으로 버튼을 정한다 (API 4장). */
-    public enum MyState { NONE, MEMBER, WAITING, HOST }
+    public enum MyState {
+        NONE,
+        MEMBER,
+        WAITING,
+        HOST
+    }
 
     /**
      * 출석 지표 (API 3장 형식).
      *
      * @param attendanceRate 신규면 {@code null}
      */
-    public record Trust(Integer attendanceRate, int windowCount, int noShow, int late, int lateCancel,
-            boolean isNewcomer) {
+    public record Trust(
+            Integer attendanceRate, int windowCount, int noShow, int late, int lateCancel, boolean isNewcomer) {
 
         static Trust of(AttendanceMetrics metrics) {
-            return new Trust(metrics.attendanceRate(), metrics.windowCount(), metrics.noShow(), metrics.late(),
-                    metrics.lateCancel(), metrics.isNewcomer());
+            return new Trust(
+                    metrics.attendanceRate(),
+                    metrics.windowCount(),
+                    metrics.noShow(),
+                    metrics.late(),
+                    metrics.lateCancel(),
+                    metrics.isNewcomer());
         }
     }
 
@@ -37,22 +46,21 @@ public final class StudyViews {
      * @param leftWithinWindowCount 그중 시작 직전에 나간 횟수
      * @param showCountOnly         주최 횟수가 적어 비율 없이 건수만 보여 준다
      */
-    public record HostStats(int hostedCount, int leftWithinWindowCount, boolean showCountOnly) {
-    }
+    public record HostStats(int hostedCount, int leftWithinWindowCount, boolean showCountOnly) {}
 
     /** @param nickname 탈퇴한 회원이면 {@code null} (화면은 "탈퇴한 사용자") */
-    public record Host(long userId, String nickname, HostStats stats) {
-    }
+    public record Host(long userId, String nickname, HostStats stats) {}
 
-    public record Member(long userId, String nickname, Trust trust) {
-    }
+    public record Member(long userId, String nickname, Trust trust) {}
 
     /** 목록 카드 (PRD 4.3). */
     public record Summary(
             long id,
+            String kind,
             String title,
             String topicCode,
             String districtCode,
+            String meetingService,
             Instant startAt,
             int durationMin,
             int capacity,
@@ -60,24 +68,28 @@ public final class StudyViews {
             boolean recruiting,
             List<String> targetJobCodes,
             Study.EntryCriteria entryCriteria,
-            Host host) {
-    }
+            Host host) {}
 
     /** @param nextCursor 다음 페이지가 없으면 {@code null} */
-    public record Page(List<Summary> items, String nextCursor) {
-    }
+    public record Page(List<Summary> items, String nextCursor) {}
 
     /**
      * 상세 (PRD 4.3, API 4장).
      *
+     * @param meetingService 비대면의 회의 서비스 코드. 누구나 본다. 대면이면 {@code null}
+     * @param meetingUrl     비대면 회의 링크. 내가 {@code ACTIVE} 참여자(주최자 포함)일 때만 값이 있다 (PRD 4.2)
+     * @param place          대면의 장소. 비대면이면 {@code null}
      * @param waitingCount 주최자에게만 값이 있다. 체크인 오픈 이후의 대기 행은 세지 않는다 (PLAN X-16)
      */
     public record Detail(
             long id,
+            String kind,
             String title,
             String description,
             String topicCode,
             String districtCode,
+            String meetingService,
+            String meetingUrl,
             Study.Place place,
             Instant startAt,
             int durationMin,
@@ -94,6 +106,5 @@ public final class StudyViews {
             boolean scheduleEditable,
             Instant checkinOpensAt,
             Instant checkinClosesAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Integer waitingCount) {
-    }
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer waitingCount) {}
 }

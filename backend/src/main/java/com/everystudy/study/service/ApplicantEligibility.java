@@ -30,8 +30,11 @@ class ApplicantEligibility {
 
     /** @throws BusinessException 이용 제한 → 입장 기준 → 희망 직군 순으로 처음 어긋난 조건의 오류 */
     void verify(Study study, long userId, Instant now) {
-        StudyJoinRules.checkApplicant(sanctions.joinRestrictedUntil(userId, now).orElse(null),
-                standings.standingOf(userId), study.getEntryCriteria(), study.getTargetJobCodes(),
+        StudyJoinRules.checkApplicant(
+                sanctions.joinRestrictedUntil(userId, now).orElse(null),
+                standings.standingOf(userId),
+                study.getEntryCriteria(),
+                study.getTargetJobCodes(),
                 jobCategoryOf(userId));
     }
 

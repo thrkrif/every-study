@@ -2,6 +2,8 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.1.2'
     id 'io.spring.dependency-management' version '1.1.7'
+    // Java 코드 포맷 검사·적용 (ADR-0001 후속 결정). check 가 spotlessCheck 를 함께 실행한다.
+    id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'com.everystudy'
@@ -51,6 +53,13 @@ dependencies {
     // JUnit 엔진 연동(archunit-junit5) 없이 코어만 쓰고, 규칙은 일반 JUnit 테스트에서 실행한다.
     testImplementation 'com.tngtech.archunit:archunit:1.5.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// 포맷: palantir-java-format (4칸 들여쓰기, import 정리 포함). 고치려면 ./gradlew spotlessApply
+spotless {
+    java {
+        palantirJavaFormat('2.103.0')
+    }
 }
 
 // 테스트는 태그로 나눈다 (ARCHITECTURE 8.1).

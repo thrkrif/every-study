@@ -4,13 +4,13 @@ import com.everystudy.common.ratelimit.RateLimiter;
 import com.everystudy.common.web.TraceIdFilter;
 import java.util.List;
 import org.slf4j.MDC;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.beans.TypeMismatchException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,7 +34,8 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleBusiness(BusinessException ex, WebRequest request) {
         ProblemDetail body = problem(ex.errorCode(), ex.detail());
         ex.properties().forEach(body::setProperty);
-        return handleExceptionInternal(ex, body, new HttpHeaders(), ex.errorCode().status(), request);
+        return handleExceptionInternal(
+                ex, body, new HttpHeaders(), ex.errorCode().status(), request);
     }
 
     /** 호출 제한. 다시 시도할 수 있는 시점을 {@code Retry-After}(초)로 알린다. */
@@ -42,7 +43,8 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleRateLimited(RateLimiter.RateLimitedException ex, WebRequest request) {
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.RETRY_AFTER, Long.toString(ex.retryAfterSeconds()));
-        return handleExceptionInternal(ex, problem(ex.errorCode(), null), headers, ex.errorCode().status(), request);
+        return handleExceptionInternal(
+                ex, problem(ex.errorCode(), null), headers, ex.errorCode().status(), request);
     }
 
     /**
@@ -81,15 +83,17 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleTypeMismatch(
             TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        String name = ex instanceof MethodArgumentTypeMismatchException mismatch
-                ? mismatch.getName()
-                : ex.getPropertyName();
+        String name =
+                ex instanceof MethodArgumentTypeMismatchException mismatch ? mismatch.getName() : ex.getPropertyName();
         return validationFailed(ex, List.of(new FieldViolation(name, "형식이 올바르지 않습니다")), headers, request);
     }
 
     @Override
     protected ResponseEntity<Object> handleMissingServletRequestParameter(
-            MissingServletRequestParameterException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+            MissingServletRequestParameterException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
         List<FieldViolation> errors = List.of(new FieldViolation(ex.getParameterName(), "필수 값입니다"));
         return validationFailed(ex, errors, headers, request);
     }

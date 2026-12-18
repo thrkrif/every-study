@@ -61,7 +61,8 @@ class HostSanctionIntegrationTest extends IntegrationTestSupport {
         assertThat(notifications("SANCTION_APPLIED")).isEqualTo(1);
         assertThat(audit("SANCTION_GRANT")).isEqualTo(1);
         assertThat(sanctionService.hostRestrictedUntil(hostId, NOW)).contains(NOW.plus(Duration.ofDays(7)));
-        assertThat(sanctionService.hostRestrictedUntil(hostId, NOW.plus(Duration.ofDays(7)))).isEmpty();
+        assertThat(sanctionService.hostRestrictedUntil(hostId, NOW.plus(Duration.ofDays(7))))
+                .isEmpty();
         // 개설 제한은 참여 신청을 막지 않는다
         assertThat(sanctionService.joinRestrictedUntil(hostId, NOW)).isEmpty();
     }
@@ -106,12 +107,17 @@ class HostSanctionIntegrationTest extends IntegrationTestSupport {
             // 의도한 롤백
         }
         assertThat(sanctionRows()).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_penalty_event", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_penalty_event", Integer.class))
+                .isEqualTo(2);
     }
 
     private void oldPenalty(Instant at) {
-        jdbc.update("INSERT INTO host_penalty_event (host_id, study_id, points, reason, occurred_at) "
-                + "VALUES (?, ?, 1, 'ABSENT', ?)", hostId, study(), java.sql.Timestamp.from(at));
+        jdbc.update(
+                "INSERT INTO host_penalty_event (host_id, study_id, points, reason, occurred_at) "
+                        + "VALUES (?, ?, 1, 'ABSENT', ?)",
+                hostId,
+                study(),
+                java.sql.Timestamp.from(at));
     }
 
     private void penalize(Instant at) {
@@ -123,10 +129,10 @@ class HostSanctionIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-23 03:00:00', 120, '2026-11-23', 4,
-                    NULL, TRUE, 'ENDED', '2026-11-20 00:00:00', '2026-11-20 00:00:00')
+                    NULL, 'ENDED', '2026-11-20 00:00:00', '2026-11-20 00:00:00')
                 """, hostId);
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }

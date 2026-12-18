@@ -66,14 +66,15 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
     void startRedirectsToProvider() {
         assertThat(mvc.get().uri("/oauth2/authorization/kakao"))
                 .hasStatus(302)
-                .redirectedUrl().startsWith("https://kauth.kakao.com/oauth/authorize?")
-                .contains("client_id=test-kakao-client",
-                        "redirect_uri=http://localhost/login/oauth2/code/kakao")
+                .redirectedUrl()
+                .startsWith("https://kauth.kakao.com/oauth/authorize?")
+                .contains("client_id=test-kakao-client", "redirect_uri=http://localhost/login/oauth2/code/kakao")
                 // 카카오에는 scope 를 보내지 않는다. 개인 앱은 이메일 항목을 켤 수 없어 보내면 KOE205 로 실패한다.
                 .doesNotContain("scope=");
         assertThat(mvc.get().uri("/oauth2/authorization/google"))
                 .hasStatus(302)
-                .redirectedUrl().startsWith("https://accounts.google.com/o/oauth2/v2/auth?")
+                .redirectedUrl()
+                .startsWith("https://accounts.google.com/o/oauth2/v2/auth?")
                 .contains("scope=email");
     }
 
@@ -84,11 +85,11 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
 
         assertThat(response.getStatus()).isEqualTo(302);
         assertThat(response.getRedirectedUrl()).isEqualTo(FRONTEND + "/onboarding");
-        assertThat(jdbc.queryForMap("SELECT nickname, email, job_code, district_code, role, status FROM user"))
+        assertThat(jdbc.queryForMap("SELECT nickname, email, job_code, region_codes, role, status FROM user"))
                 .containsEntry("nickname", null)
                 .containsEntry("email", EMAIL)
                 .containsEntry("job_code", null)
-                .containsEntry("district_code", null)
+                .containsEntry("region_codes", null)
                 .containsEntry("role", "USER")
                 .containsEntry("status", "ACTIVE");
         assertThat(jdbc.queryForMap("SELECT provider, provider_user_id FROM social_account"))
@@ -121,7 +122,7 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
     @DisplayName("온보딩을 마친 회원은 홈으로 보낸다")
     void onboardedUserGoesHome() {
         login("google", googleUser("g-1", EMAIL));
-        jdbc.update("UPDATE user SET nickname = '준비생', job_code = 'BACKEND', district_code = 'GANGNAM'");
+        jdbc.update("UPDATE user SET nickname = '준비생', job_code = 'BACKEND', region_codes = 'SEOUL'");
 
         MockHttpServletResponse response = login("google", googleUser("g-1", EMAIL));
 
@@ -163,10 +164,13 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
 
         SignedJWT jwt = SignedJWT.parse(response.getCookie("access_token").getValue());
         JWTClaimsSet claims = jwt.getJWTClaimsSet();
-        assertThat(jwt.verify(new MACVerifier(signingKey.getBytes(StandardCharsets.UTF_8)))).isTrue();
+        assertThat(jwt.verify(new MACVerifier(signingKey.getBytes(StandardCharsets.UTF_8))))
+                .isTrue();
         assertThat(claims.getSubject()).isEqualTo(jdbc.queryForObject("SELECT id FROM user", String.class));
         assertThat(claims.getStringClaim("role")).isEqualTo("USER");
-        assertThat(Duration.between(claims.getIssueTime().toInstant(), claims.getExpirationTime().toInstant()))
+        assertThat(Duration.between(
+                        claims.getIssueTime().toInstant(),
+                        claims.getExpirationTime().toInstant()))
                 .isEqualTo(Duration.ofMinutes(15));
     }
 
@@ -187,8 +191,10 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
         // DATETIME 에는 UTC 시각이 저장된다 (ARCHITECTURE 5장). JVM 시간대의 영향을 받지 않게 값 그대로 읽는다.
         Instant expiresAt = jdbc.queryForObject("SELECT expires_at FROM refresh_token", LocalDateTime.class)
                 .toInstant(ZoneOffset.UTC);
-        assertThat(expiresAt).isBetween(
-                before.plus(Duration.ofDays(14)).minusSeconds(5), Instant.now().plus(Duration.ofDays(14)));
+        assertThat(expiresAt)
+                .isBetween(
+                        before.plus(Duration.ofDays(14)).minusSeconds(5),
+                        Instant.now().plus(Duration.ofDays(14)));
     }
 
     @Test
@@ -207,7 +213,8 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
         MockHttpServletResponse response = login("kakao", kakaoUser(1001L, EMAIL));
 
         assertThat(response.getCookies()).extracting(Cookie::getValue).doesNotContain(SOCIAL_ACCESS_TOKEN);
-        assertThat((Object) authorizedClients.loadAuthorizedClient("kakao", "1001")).isNull();
+        assertThat((Object) authorizedClients.loadAuthorizedClient("kakao", "1001"))
+                .isNull();
     }
 
     @Test
@@ -226,11 +233,13 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
         MvcTestResult start = mvc.get().uri("/oauth2/authorization/kakao").exchange();
         MockHttpSession session = (MockHttpSession) start.getRequest().getSession(false);
 
-        MockHttpServletResponse response = mvc.get().uri("/login/oauth2/code/kakao")
+        MockHttpServletResponse response = mvc.get()
+                .uri("/login/oauth2/code/kakao")
                 .param("error", "access_denied")
                 .param("state", stateOf(start))
                 .session(session)
-                .exchange().getResponse();
+                .exchange()
+                .getResponse();
 
         assertThat(response.getRedirectedUrl()).isEqualTo(FRONTEND + "/login?error=social_login_failed");
         assertThat(response.getCookie("access_token")).isNull();
@@ -256,7 +265,9 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
     }
 
     private static String subjectOf(MockHttpServletResponse response) throws Exception {
-        return SignedJWT.parse(response.getCookie("access_token").getValue()).getJWTClaimsSet().getSubject();
+        return SignedJWT.parse(response.getCookie("access_token").getValue())
+                .getJWTClaimsSet()
+                .getSubject();
     }
 
     private int count(String table) {
@@ -264,7 +275,7 @@ class SocialLoginIntegrationTest extends IntegrationTestSupport {
     }
 
     private static String sha256Hex(String value) throws Exception {
-        return HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        return HexFormat.of()
+                .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     }
 }

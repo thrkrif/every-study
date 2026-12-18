@@ -7,10 +7,22 @@ export type CodeOption = {
   children: CodeOption[];
 };
 
+/**
+ * 지역 한 항목 (API 4장). 권역이면 `selectable` 이 참이고, 화면 묶음("경기")이면 거짓이며 권역을 `children` 으로 갖는다.
+ * `description` 은 권역에 드는 시·군 이름("수원·용인·화성")이다.
+ */
+export type RegionOption = {
+  code: string;
+  name: string;
+  selectable: boolean;
+  description?: string;
+  children: RegionOption[];
+};
+
 export type MetaOptions = {
   topics: CodeOption[];
   jobs: CodeOption[];
-  regions: CodeOption[];
+  regions: RegionOption[];
   study: {
     capacityMin: number;
     capacityMax: number;
@@ -21,31 +33,52 @@ export type MetaOptions = {
     minAttendanceRates: number[];
   };
   checkin: { radiusMeters: number };
+  /** 비대면 회의 링크로 받는 서비스 (PRD 4.2) */
+  online: { meetingServices: MeetingService[] };
 };
+
+/** 회의 서비스 하나. 링크 호스트가 `hosts` 중 하나이거나 그 하위 도메인이면 이 서비스다 */
+export type MeetingService = { code: string; name: string; hosts: string[] };
 
 export function fetchMetaOptions(signal?: AbortSignal): Promise<MetaOptions> {
   return apiFetch<MetaOptions>("/meta/options", { signal });
 }
 
+/** 고를 수 있는 지역(권역) 하나 */
 export type District = {
   code: string;
-  /** 표시 이름. 예: "서울", "대전/세종" */
+  /** 표시 이름. 예: "서울", "대전/세종", "경기 남부" */
   label: string;
+  /** 화면 묶음 이름("경기"). 묶음 없는 권역이면 없다 */
+  group?: string;
+  /** 권역에 드는 시·군 이름. 묶음 없는 권역이면 빈 배열 */
+  cities: string[];
 };
 
-/** 지역 트리에서 맨 아래 단계만 화면 순서대로 꺼낸다. 지금 지역은 시·도 한 단계라 시·도 목록 그대로다. */
-export function districtsOf(regions: CodeOption[]): District[] {
-  const result: District[] = [];
-  const walk = (option: CodeOption, names: string[]) => {
-    if (option.children.length === 0) {
-      result.push({ code: option.code, label: names.join(" ") });
-      return;
-    }
-    for (const child of option.children) walk(child, [...names, child.name]);
+/** 지역 트리에서 고를 수 있는 권역만 화면 순서대로 꺼낸다. 묶음("경기")의 권역은 묶음 이름을 함께 단다 */
+export function districtsOf(regions: readonly RegionOption[]): District[] {
+  return regions.flatMap((top) =>
+    top.children.length === 0
+      ? [district(top)]
+      : top.children.map((child) => district(child, top.name)),
+  );
+}
+
+function district(option: RegionOption, group?: string): District {
+  return {
+    code: option.code,
+    label: option.name,
+    ...(group ? { group } : {}),
+    cities: option.description ? option.description.split("·") : [],
   };
-  for (const top of regions) {
-    for (const child of top.children) walk(child, [child.name]);
-    if (top.children.length === 0) walk(top, [top.name]);
-  }
-  return result;
+}
+
+/** 내 지역 코드들을 화면 이름으로. 모르는 코드는 코드 그대로 */
+export function regionLabels(
+  codes: readonly string[],
+  districts: readonly District[],
+): string[] {
+  return codes.map(
+    (code) => districts.find((item) => item.code === code)?.label ?? code,
+  );
 }

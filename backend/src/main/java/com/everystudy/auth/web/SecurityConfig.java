@@ -39,23 +39,21 @@ class SecurityConfig {
      * 로그인한 회원에게 다른 응답을 주는 공개 API(예: 스터디 상세)는 여기가 아니라 권한 규칙에만 추가한다.
      */
     private static final String[] TOKEN_IGNORED_PATHS = {
-            "/oauth2/**",
-            "/login/oauth2/**",
-            AuthController.BASE_PATH + "/**",
-            // 코드 목록과 클라이언트용 설정값 (API 4장)
-            "/api/v1/meta/**",
-            // API 문서. 운영에서는 springdoc 을 꺼서 404 다 (PLAN D-19).
-            "/v3/api-docs/**",
-            "/swagger-ui/**",
-            "/swagger-ui.html",
-            "/error",
+        "/oauth2/**",
+        "/login/oauth2/**",
+        AuthController.BASE_PATH + "/**",
+        // 코드 목록과 클라이언트용 설정값 (API 4장)
+        "/api/v1/meta/**",
+        // API 문서. 운영에서는 springdoc 을 꺼서 404 다 (PLAN D-19).
+        "/v3/api-docs/**",
+        "/swagger-ui/**",
+        "/swagger-ui.html",
+        "/error",
     };
 
     /** 비회원에게도 여는 조회 경로 (API 권한 표의 "공개"). 하나씩 적는다. */
     private static final String[] PUBLIC_READ_PATHS = {
-            "/api/v1/studies",
-            "/api/v1/studies/{id}",
-            "/api/v1/users/{id}",
+        "/api/v1/studies", "/api/v1/studies/{id}", "/api/v1/users/{id}",
     };
 
     @Bean
@@ -66,16 +64,20 @@ class SecurityConfig {
             SecurityProblemHandler problemHandler,
             CsrfTokenRepository csrfTokenRepository,
             JwtDecoder accessTokenDecoder,
-            AuthWebProperties properties) throws Exception {
+            AuthWebProperties properties)
+            throws Exception {
         RequestMatcher tokenIgnoredPaths = tokenIgnoredPaths();
-        http
-                .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(tokenIgnoredPaths).permitAll()
+        http.authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(tokenIgnoredPaths)
+                        .permitAll()
                         // 공개 API. 로그인했으면 액세스 쿠키를 읽어 그 회원에게 맞춘 값(myState 등)을 준다.
-                        .requestMatchers(HttpMethod.GET, PUBLIC_READ_PATHS).permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_READ_PATHS)
+                        .permitAll()
                         // 운영자 API 는 role=ADMIN 만 (PRD 4.11). 비회원은 401, 일반 회원은 403.
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/v1/admin/**")
+                        .hasRole("ADMIN")
+                        .anyRequest()
+                        .authenticated())
                 // 로그인 상태는 쿠키의 토큰이 나타낸다. 서버 세션에 인증을 저장하지 않는다.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
@@ -85,9 +87,8 @@ class SecurityConfig {
                 // spa(): 쿠키의 값을 그대로 헤더로 보내는 방식을 받고, CSRF 쿠키가 없는 요청이면 응답에 새 쿠키를 내려준다
                 // (조회 요청 포함). 저장소는 쿠키 속성을 맞춘 것으로 바꾼다.
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
-                .exceptionHandling(handling -> handling
-                        .authenticationEntryPoint(problemHandler)
-                        .accessDeniedHandler(problemHandler))
+                .exceptionHandling(handling ->
+                        handling.authenticationEntryPoint(problemHandler).accessDeniedHandler(problemHandler))
                 .addFilterBefore(
                         new AccessTokenCookieFilter(accessTokenDecoder, tokenIgnoredPaths, problemHandler),
                         AuthorizationFilter.class)

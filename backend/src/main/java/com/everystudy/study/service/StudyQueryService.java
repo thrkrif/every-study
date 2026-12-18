@@ -6,6 +6,7 @@ import com.everystudy.common.error.CommonErrorCode;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.MemberStatus;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.repository.StudyMemberRepository;
@@ -19,6 +20,7 @@ import com.everystudy.user.service.PublicUser;
 import com.everystudy.user.service.UserDirectory;
 import com.everystudy.user.service.UserErrorCode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -39,8 +41,14 @@ public class StudyQueryService {
     private final StudyProperties properties;
     private final TimeProvider time;
 
-    StudyQueryService(StudyRepository studies, StudyMemberRepository members, StudyWaitingRepository waiting,
-            StudySearchRepository search, UserDirectory users, PersonMetrics metrics, StudyProperties properties,
+    StudyQueryService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            StudyWaitingRepository waiting,
+            StudySearchRepository search,
+            UserDirectory users,
+            PersonMetrics metrics,
+            StudyProperties properties,
             TimeProvider time) {
         this.studies = studies;
         this.members = members;
@@ -55,14 +63,25 @@ public class StudyQueryService {
     /**
      * 목록 조건. 형식(코드, 범위)은 웹 계층이 검사했다.
      *
-     * @param regionCode    시·도 코드. {@code null} 이면 전체
+     * @param regionCodes   권역 코드. 그 권역의 대면 스터디만. 비어 있으면 전체. 비대면은 이 조건과 관계없이 나온다 (PRD 4.3)
+     * @param kind          진행 방식 {@code OFFLINE}/{@code ONLINE}. {@code null} 이면 둘 다
      * @param jobCode       희망 직군에 이 대분류가 명시된 스터디만
      * @param myJob         내 직군이 신청할 수 있는 스터디만 (로그인 필요)
      * @param includeClosed 시작 전인 마감 스터디도 보여 준다
+     * @param date          이 날짜(한국 시간)에 시작하는 스터디만. {@code null} 이면 전체
      * @param sort          {@code latest}(최신순) 또는 {@code deadline}(마감임박순 = 시작이 빠른 순)
      */
-    public record SearchQuery(String regionCode, String topicCode, String jobCode, boolean myJob,
-            boolean includeClosed, String sort, String cursor, int size) {
+    public record SearchQuery(
+            Set<String> regionCodes,
+            String kind,
+            String topicCode,
+            String jobCode,
+            boolean myJob,
+            boolean includeClosed,
+            LocalDate date,
+            String sort,
+            String cursor,
+            int size) {
 
         Sort sortOrder() {
             return "deadline".equals(sort) ? Sort.DEADLINE : Sort.LATEST;
@@ -79,13 +98,15 @@ public class StudyQueryService {
     public StudyViews.Page search(SearchQuery query, Long viewerId) {
         Instant now = time.now();
         StudySearchCondition condition = new StudySearchCondition(
-                query.regionCode() == null ? Set.of() : Set.of(query.regionCode()),
+                query.regionCodes(),
+                query.kind() == null ? null : StudyKind.valueOf(query.kind()),
                 query.topicCode(),
                 query.jobCode(),
                 query.myJob() ? myJobCategory(viewerId) : null,
                 query.includeClosed(),
                 now,
                 now.plusSeconds(properties.checkinOpensBeforeMinutes() * 60L),
+                startRangeOf(query.date()),
                 query.sortOrder(),
                 StudyCursor.decode(query.cursor(), query.sortOrder()),
                 query.size());
@@ -97,13 +118,24 @@ public class StudyQueryService {
         List<Long> hostIds = page.stream().map(StudySummaryRow::hostId).toList();
         Map<Long, PublicUser> hosts = users.findPublic(hostIds);
         Map<Long, StudyViews.HostStats> hostStats = metrics.hostStatsOf(hostIds);
-        List<StudyViews.Summary> items = page.stream().map(row -> summary(row, hosts, hostStats, now)).toList();
+        List<StudyViews.Summary> items =
+                page.stream().map(row -> summary(row, hosts, hostStats, now)).toList();
         String nextCursor = null;
         if (hasNext) {
             StudySummaryRow last = page.getLast();
             nextCursor = StudyCursor.encode(query.sortOrder(), last.id(), last.startAt());
         }
         return new StudyViews.Page(items, nextCursor);
+    }
+
+    /** 한국 시간 그날 0시부터 다음 날 0시 전까지 */
+    private static StudySearchCondition.StartRange startRangeOf(LocalDate date) {
+        if (date == null) {
+            return null;
+        }
+        return new StudySearchCondition.StartRange(
+                date.atStartOfDay(TimeProvider.KOREA).toInstant(),
+                date.plusDays(1).atStartOfDay(TimeProvider.KOREA).toInstant());
     }
 
     /**
@@ -125,21 +157,29 @@ public class StudyQueryService {
                 && now.isBefore(StudyTimeline.checkinOpensAt(study.getStartAt(), properties));
         StudyViews.MyState myState = myState(study, active, viewerId, waitingValid);
         boolean isHost = myState == StudyViews.MyState.HOST;
-        int others = (int) active.stream().filter(member -> !member.getUserId().equals(study.getHostId())).count();
+        int others = (int) active.stream()
+                .filter(member -> !member.getUserId().equals(study.getHostId()))
+                .count();
 
+        Study.Meeting meeting = study.getMeeting();
+        boolean member = myState == StudyViews.MyState.HOST || myState == StudyViews.MyState.MEMBER;
         return new StudyViews.Detail(
                 study.getId(),
+                study.getKind().name(),
                 study.getTitle(),
                 study.getDescription(),
                 study.getTopicCode(),
                 study.getDistrictCode(),
+                meeting == null ? null : meeting.service(),
+                // 링크는 참여가 확정된 사람(주최자 포함)에게만 준다 (PRD 4.2)
+                meeting != null && member ? meeting.url() : null,
                 study.getPlace(),
                 study.getStartAt(),
                 study.getDurationMin(),
                 study.getSessionDate(),
                 study.getStatus().name(),
-                StudyTimeline.isRecruiting(study.getStatus(), study.getStartAt(), active.size(), study.getCapacity(),
-                        now, properties),
+                StudyTimeline.isRecruiting(
+                        study.getStatus(), study.getStartAt(), active.size(), study.getCapacity(), now, properties),
                 study.getCapacity(),
                 active.size(),
                 study.getTargetJobCodes().stream().sorted().toList(),
@@ -182,14 +222,23 @@ public class StudyQueryService {
                 .orElseThrow(() -> new BusinessException(UserErrorCode.ONBOARDING_REQUIRED));
     }
 
-    private StudyViews.Summary summary(StudySummaryRow row, Map<Long, PublicUser> hosts,
-            Map<Long, StudyViews.HostStats> hostStats, Instant now) {
-        return new StudyViews.Summary(row.id(), row.title(), row.topicCode(), row.districtCode(), row.startAt(),
-                row.durationMin(), row.capacity(), row.memberCount(),
-                StudyTimeline.isRecruiting(StudyStatus.ACTIVE, row.startAt(),
-                        row.memberCount(), row.capacity(), now, properties),
+    private StudyViews.Summary summary(
+            StudySummaryRow row, Map<Long, PublicUser> hosts, Map<Long, StudyViews.HostStats> hostStats, Instant now) {
+        return new StudyViews.Summary(
+                row.id(),
+                row.kind(),
+                row.title(),
+                row.topicCode(),
+                row.districtCode(),
+                row.meetingService(),
+                row.startAt(),
+                row.durationMin(),
+                row.capacity(),
+                row.memberCount(),
+                StudyTimeline.isRecruiting(
+                        StudyStatus.ACTIVE, row.startAt(), row.memberCount(), row.capacity(), now, properties),
                 row.targetJobCodes(),
-                new Study.EntryCriteria(row.minAttendanceRate(), row.allowNewcomer()),
+                new Study.EntryCriteria(row.minAttendanceRate()),
                 host(row.hostId(), hosts, hostStats));
     }
 
@@ -200,19 +249,19 @@ public class StudyQueryService {
         return users.findPublic(ids);
     }
 
-    private static StudyViews.Host host(long hostId, Map<Long, PublicUser> people,
-            Map<Long, StudyViews.HostStats> hostStats) {
+    private static StudyViews.Host host(
+            long hostId, Map<Long, PublicUser> people, Map<Long, StudyViews.HostStats> hostStats) {
         PublicUser host = people.get(hostId);
         return new StudyViews.Host(hostId, host == null ? null : host.nickname(), hostStats.get(hostId));
     }
 
-    private static List<StudyViews.Member> memberViews(List<StudyMember> active, Map<Long, PublicUser> people,
-            Map<Long, StudyViews.Trust> trusts) {
+    private static List<StudyViews.Member> memberViews(
+            List<StudyMember> active, Map<Long, PublicUser> people, Map<Long, StudyViews.Trust> trusts) {
         return active.stream()
                 .map(member -> {
                     PublicUser user = people.get(member.getUserId());
-                    return new StudyViews.Member(member.getUserId(), user == null ? null : user.nickname(),
-                            trusts.get(member.getUserId()));
+                    return new StudyViews.Member(
+                            member.getUserId(), user == null ? null : user.nickname(), trusts.get(member.getUserId()));
                 })
                 .toList();
     }

@@ -31,19 +31,15 @@ public class ChatBroadcaster {
         }
     }
 
-    record MessageSent(long studyId, ChatRoomService.MessageView message) {
-    }
+    record MessageSent(long studyId, ChatRoomService.MessageView message) {}
 
-    record NoticeChanged(long studyId, ChatRoomService.Notice notice) {
-    }
+    record NoticeChanged(long studyId, ChatRoomService.Notice notice) {}
 
     /** 방이 닫혔다. 구독자에게 알리고 모두의 구독을 끊는다. */
-    record RoomClosing(long studyId) {
-    }
+    record RoomClosing(long studyId) {}
 
     /** 사용자가 방에서 나가 구독을 끊어야 한다. */
-    record SubscriptionEnding(long studyId, long userId, String reason) {
-    }
+    record SubscriptionEnding(long studyId, long userId, String reason) {}
 
     private final SimpMessagingTemplate template;
     private final ChatSubscriptions subscriptions;

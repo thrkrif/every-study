@@ -57,9 +57,16 @@ public class AttendanceJudgementService {
     private final TimeProvider time;
     private final TransactionTemplate tx;
 
-    AttendanceJudgementService(StudySessions sessions, CheckinRepository checkins, AttendanceEventRecorder events,
-            HostPenaltyRecorder penalties, NotificationRecorder notifications, AuditLogger audit,
-            AttendanceProperties properties, SchedulerProperties scheduler, TimeProvider time,
+    AttendanceJudgementService(
+            StudySessions sessions,
+            CheckinRepository checkins,
+            AttendanceEventRecorder events,
+            HostPenaltyRecorder penalties,
+            NotificationRecorder notifications,
+            AuditLogger audit,
+            AttendanceProperties properties,
+            SchedulerProperties scheduler,
+            TimeProvider time,
             PlatformTransactionManager transactionManager) {
         this.sessions = sessions;
         this.checkins = checkins;
@@ -116,10 +123,15 @@ public class AttendanceJudgementService {
     /** 주최자 미도착: 주최자를 뺀 참여자는 노쇼가 아니라 무효, 주최자만 감점한다 (PRD 4.6·4.13B). */
     private void voidSession(JudgementTarget target, Instant now) {
         long hostId = target.hostId();
-        List<Long> others = target.activeMemberIds().stream().filter(id -> id != hostId).toList();
+        List<Long> others =
+                target.activeMemberIds().stream().filter(id -> id != hostId).toList();
         others.forEach(userId -> events.recordVoided(target.studyId(), userId, now));
         boolean penalized = !others.isEmpty() && penalties.recordAbsent(target.studyId(), hostId, now);
-        audit.record(null, AuditAction.SESSION_VOID, "STUDY", target.studyId(),
+        audit.record(
+                null,
+                AuditAction.SESSION_VOID,
+                "STUDY",
+                target.studyId(),
                 Map.of("hostId", hostId, "affectedMembers", others.size(), "hostPenalized", penalized));
     }
 
@@ -133,11 +145,16 @@ public class AttendanceJudgementService {
             if (checkedIn.contains(userId) || !events.recordNoShowCandidate(target.studyId(), userId, now)) {
                 continue;
             }
-            notifications.record(NotificationRequest.allChannels(userId, NotificationType.NO_SHOW_NOTICE,
-                    target.studyId(), "출석 기록이 없어 노쇼 후보로 표시됐어요",
+            notifications.record(NotificationRequest.allChannels(
+                    userId,
+                    NotificationType.NO_SHOW_NOTICE,
+                    target.studyId(),
+                    "출석 기록이 없어 노쇼 후보로 표시됐어요",
                     "'" + abbreviate(target.title()) + "' 모임에서 체크인 기록을 찾지 못했어요. 잘못된 판정이면 "
                             + properties.appealWindowHours() + "시간 안에 이의를 신청해 주세요.",
-                    "NO_SHOW_NOTICE:" + target.studyId() + ":" + userId, now, expiresAt));
+                    "NO_SHOW_NOTICE:" + target.studyId() + ":" + userId,
+                    now,
+                    expiresAt));
         }
     }
 

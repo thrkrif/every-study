@@ -24,9 +24,32 @@ const JOBS = [
 const META = {
   topics: [],
   jobs: JOBS,
+  online: {
+    meetingServices: [
+      {
+        code: "DISCORD",
+        name: "디스코드",
+        hosts: ["discord.gg", "discord.com"],
+      },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+    ],
+  },
   regions: [
     { code: "SEOUL", name: "서울", children: [] },
-    { code: "GYEONGGI", name: "경기", children: [] },
+    {
+      code: "GYEONGGI",
+      name: "경기",
+      selectable: false,
+      children: [
+        {
+          code: "GYEONGGI_SOUTH",
+          name: "경기 남부",
+          selectable: true,
+          description: "수원·용인·화성·오산·평택·안성",
+          children: [],
+        },
+      ],
+    },
   ],
   study: {},
   checkin: {},
@@ -36,7 +59,7 @@ const MEMBER = {
   id: 7,
   nickname: "준비생",
   jobCode: "IT_BACKEND",
-  districtCode: "GYEONGGI",
+  regionCodes: ["GYEONGGI_SOUTH"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-18T00:00:00Z",
@@ -103,7 +126,7 @@ describe("EditProfileView", () => {
     replace.mockReset();
   });
 
-  it("지금 값을 채워 보여 주고, 바꾼 직군·지역을 세 값과 함께 저장한 뒤 마이페이지로 간다", async () => {
+  it("지금 값을 채워 보여 주고, 바꾼 직군을 저장한 뒤 마이페이지로 간다. 지역은 고르지 않고 지금 값을 그대로 보낸다", async () => {
     let saved: unknown;
     serve((method, path, body) => {
       if (path === "/me") return json(200, MEMBER);
@@ -113,7 +136,6 @@ describe("EditProfileView", () => {
         return json(200, {
           ...MEMBER,
           jobCode: "PUBLIC",
-          districtCode: "SEOUL",
         });
       }
       return json(404, {});
@@ -123,17 +145,18 @@ describe("EditProfileView", () => {
 
     expect(await screen.findByLabelText("닉네임")).toHaveValue("준비생");
     expect(await screen.findByRole("radio", { name: /백엔드/ })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /경기/ })).toBeChecked();
+    expect(
+      screen.queryByRole("checkbox", { name: "경기 남부" }),
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: /공무원·공공/ }));
-    await user.click(screen.getByRole("radio", { name: /서울/ }));
     await user.click(screen.getByRole("button", { name: "저장" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/me"));
     expect(saved).toEqual({
       nickname: "준비생",
       jobCode: "PUBLIC",
-      districtCode: "SEOUL",
+      regionCodes: ["GYEONGGI_SOUTH"],
     });
   });
 

@@ -101,7 +101,8 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         assertThat(events(id, "NO_SHOW_CANDIDATE")).containsExactly(memberB);
         assertThat(events(id, "VOIDED")).isEmpty();
         assertThat(notifiedUsers(id)).containsExactly(memberB);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class))
+                .isEqualTo(1); // 웹 푸시 한 행 (이메일 없음, D-28)
         assertThat(voidedAt(id)).isNull();
         assertThat(hostPenalties(id)).isZero();
     }
@@ -125,12 +126,34 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         assertThat(voidedAt(id)).isNotNull();
         assertThat(hostPenalties(id)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM audit_log WHERE action = 'SESSION_VOID' AND target_id = ?", Integer.class, id))
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'SESSION_VOID' AND target_id = ?",
+                        Integer.class,
+                        id))
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM audit_log WHERE action = 'HOST_PENALTY' AND target_id = ?", Integer.class, id))
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'HOST_PENALTY' AND target_id = ?",
+                        Integer.class,
+                        id))
                 .isEqualTo(1);
         assertThat(notifiedUsers(id)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("비대면도 같다: 주최자가 코드를 발급(체크인)하지 않았으면 무효, 했으면 미체크인 참여자가 노쇼 후보")
+    void onlineSessionsJudgedTheSameWay() {
+        long absent = onlineStudy();
+        member(absent, hostId, "ACTIVE");
+        member(absent, memberA, "ACTIVE");
+        long present = onlineStudy();
+        member(present, hostId, "ACTIVE");
+        member(present, memberB, "ACTIVE");
+        checkin(present, hostId);
+
+        assertThat(judgement.judgeDueSessions()).isEqualTo(2);
+
+        assertThat(events(absent, "VOIDED")).containsExactly(memberA);
+        assertThat(voidedAt(absent)).isNotNull();
+        assertThat(events(present, "NO_SHOW_CANDIDATE")).containsExactly(memberB);
     }
 
     @Test
@@ -143,7 +166,8 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
 
         assertThat(voidedAt(id)).isNotNull();
         assertThat(hostPenalties(id)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event", Integer.class))
+                .isZero();
     }
 
     @Test
@@ -171,8 +195,11 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         member(id, hostId, "ACTIVE");
         member(id, memberB, "ACTIVE");
         checkin(id, hostId);
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                + "VALUES (?, ?, 'NO_SHOW_CANDIDATE', '2026-11-23 03:31:00')", id, memberB);
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
+                        + "VALUES (?, ?, 'NO_SHOW_CANDIDATE', '2026-11-23 03:31:00')",
+                id,
+                memberB);
 
         assertThat(judgement.judgeDueSessions()).isEqualTo(1);
 
@@ -229,8 +256,8 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -242,42 +269,63 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, '2026-11-23', 4,
-                    NULL, TRUE, ?, '2026-11-20 00:00:00', '2026-11-20 00:00:00')
+                    NULL, ?, '2026-11-20 00:00:00', '2026-11-20 00:00:00')
                 """, hostId, startAtUtc, status);
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
 
+    private long onlineStudy() {
+        jdbc.update("""
+                INSERT INTO study (host_id, kind, title, description, topic_code, meeting_url, meeting_service,
+                    start_at, duration_min, session_date, capacity, status, created_at, updated_at)
+                VALUES (?, 'ONLINE', '화상 모각코', '', 'DEVELOPMENT', 'https://discord.gg/x', 'DISCORD',
+                    '2026-11-23 03:00:00', 120, '2026-11-23', 4, 'ACTIVE', '2026-11-20 00:00:00', '2026-11-20 00:00:00')
+                """, hostId);
+        return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
+    }
+
     private void member(long studyId, long userId, String status) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) "
-                + "VALUES (?, ?, ?, '2026-11-20 00:00:00')", studyId, userId, status);
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) "
+                        + "VALUES (?, ?, ?, '2026-11-20 00:00:00')",
+                studyId,
+                userId,
+                status);
     }
 
     private void checkin(long studyId, long userId) {
-        jdbc.update("INSERT INTO checkin (study_id, user_id, checked_in_at, method, result) "
-                + "VALUES (?, ?, '2026-11-23 03:05:00', 'LOCATION', 'ATTENDED')", studyId, userId);
+        jdbc.update(
+                "INSERT INTO checkin (study_id, user_id, checked_in_at, method, result) "
+                        + "VALUES (?, ?, '2026-11-23 03:05:00', 'LOCATION', 'ATTENDED')",
+                studyId,
+                userId);
     }
 
     private List<Long> events(long studyId, String type) {
-        return jdbc.queryForList("SELECT user_id FROM attendance_event WHERE study_id = ? AND type = ?", Long.class,
-                studyId, type);
+        return jdbc.queryForList(
+                "SELECT user_id FROM attendance_event WHERE study_id = ? AND type = ?", Long.class, studyId, type);
     }
 
     private int eventCount(long studyId, long userId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM attendance_event WHERE study_id = ? AND user_id = ?",
-                Integer.class, studyId, userId);
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance_event WHERE study_id = ? AND user_id = ?",
+                Integer.class,
+                studyId,
+                userId);
     }
 
     private List<Long> notifiedUsers(long studyId) {
-        return jdbc.queryForList("SELECT user_id FROM notification WHERE study_id = ? AND type = 'NO_SHOW_NOTICE'",
-                Long.class, studyId);
+        return jdbc.queryForList(
+                "SELECT user_id FROM notification WHERE study_id = ? AND type = 'NO_SHOW_NOTICE'", Long.class, studyId);
     }
 
     private int hostPenalties(long studyId) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM host_penalty_event WHERE study_id = ? AND reason = 'ABSENT'", Integer.class,
+                "SELECT COUNT(*) FROM host_penalty_event WHERE study_id = ? AND reason = 'ABSENT'",
+                Integer.class,
                 studyId);
     }
 

@@ -44,14 +44,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class AppealDecisionService {
 
     /** 운영자 목록의 이의 한 건. */
-    public record AdminView(long id, long studyId, String studyTitle, long userId, String applicantNickname,
-            String verdictType, String reason, String hostOpinion, String status, Instant dueAt, Instant createdAt,
-            Instant decidedAt) {
-    }
+    public record AdminView(
+            long id,
+            long studyId,
+            String studyTitle,
+            long userId,
+            String applicantNickname,
+            String verdictType,
+            String reason,
+            String status,
+            Instant dueAt,
+            Instant createdAt,
+            Instant decidedAt) {}
 
     /** @param nextCursor 다음 쪽이 없으면 {@code null} */
-    public record Page(List<AdminView> items, String nextCursor) {
-    }
+    public record Page(List<AdminView> items, String nextCursor) {}
 
     private final AppealRepository appeals;
     private final AttendanceLedger ledger;
@@ -64,9 +71,17 @@ public class AppealDecisionService {
     private final AttendanceProperties properties;
     private final TimeProvider time;
 
-    AppealDecisionService(AppealRepository appeals, AttendanceLedger ledger, AttendanceEventRecorder events,
-            ParticipantSanctionService sanctions, NotificationRecorder notifications, AuditLogger audit,
-            StudySessions sessions, UserDirectory users, AttendanceProperties properties, TimeProvider time) {
+    AppealDecisionService(
+            AppealRepository appeals,
+            AttendanceLedger ledger,
+            AttendanceEventRecorder events,
+            ParticipantSanctionService sanctions,
+            NotificationRecorder notifications,
+            AuditLogger audit,
+            StudySessions sessions,
+            UserDirectory users,
+            AttendanceProperties properties,
+            TimeProvider time) {
         this.appeals = appeals;
         this.ledger = ledger;
         this.events = events;
@@ -87,8 +102,8 @@ public class AppealDecisionService {
      */
     @Transactional
     public AdminView decide(long operatorId, long appealId, boolean accept, String note) {
-        Appeal appeal = appeals.findByIdForUpdate(appealId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        Appeal appeal =
+                appeals.findByIdForUpdate(appealId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         Verdict verdict = ledger.find(appeal.getAttendanceEventId()).orElseThrow();
         if (!appeal.isOpen() || !ledger.isCurrent(verdict.id(), verdict.studyId(), verdict.userId())) {
             throw new BusinessException(AttendanceErrorCode.APPEAL_CLOSED);
@@ -99,14 +114,31 @@ public class AppealDecisionService {
             events.recordAppealAccepted(verdict.studyId(), verdict.userId(), wasLate, now, note);
             sanctions.reassessAfterCorrection(verdict.userId(), verdict.occurredAt(), operatorId, now);
         } else if (!wasLate && events.recordNoShow(verdict.studyId(), verdict.userId(), now)) {
-            audit.record(operatorId, AuditAction.NO_SHOW_CONFIRM, "STUDY", verdict.studyId(),
+            audit.record(
+                    operatorId,
+                    AuditAction.NO_SHOW_CONFIRM,
+                    "STUDY",
+                    verdict.studyId(),
                     Map.of("userId", verdict.userId(), "candidateEventId", verdict.id(), "byAppeal", appealId));
             sanctions.judgeAfterNoShow(verdict.userId(), verdict.studyId(), now);
         }
         appeal.decide(accept, operatorId, now);
-        audit.record(operatorId, AuditAction.APPEAL_DECIDE, "APPEAL", appealId,
-                Map.of("accept", accept, "verdict", verdict.type(), "studyId", verdict.studyId(),
-                        "userId", verdict.userId(), "note", note));
+        audit.record(
+                operatorId,
+                AuditAction.APPEAL_DECIDE,
+                "APPEAL",
+                appealId,
+                Map.of(
+                        "accept",
+                        accept,
+                        "verdict",
+                        verdict.type(),
+                        "studyId",
+                        verdict.studyId(),
+                        "userId",
+                        verdict.userId(),
+                        "note",
+                        note));
         notify(appeal, verdict, accept, note, now);
         return views(List.of(appeal), Map.of(verdict.id(), verdict)).get(0);
     }
@@ -120,14 +152,17 @@ public class AppealDecisionService {
     public Page list(AppealStatus status, String cursor, int size) {
         long before = IdCursor.decode(cursor);
         PageRequest limit = PageRequest.of(0, size + 1);
-        List<Appeal> rows = status == null ? appeals.findByIdLessThanOrderByIdDesc(before, limit)
+        List<Appeal> rows = status == null
+                ? appeals.findByIdLessThanOrderByIdDesc(before, limit)
                 : appeals.findByStatusAndIdLessThanOrderByIdDesc(status, before, limit);
         boolean hasNext = rows.size() > size;
         List<Appeal> page = hasNext ? rows.subList(0, size) : rows;
         Map<Long, Verdict> verdicts = page.stream()
                 .map(a -> ledger.find(a.getAttendanceEventId()).orElseThrow())
                 .collect(Collectors.toMap(Verdict::id, v -> v));
-        return new Page(views(page, verdicts), hasNext ? IdCursor.encode(page.get(page.size() - 1).getId()) : null);
+        return new Page(
+                views(page, verdicts),
+                hasNext ? IdCursor.encode(page.get(page.size() - 1).getId()) : null);
     }
 
     private void notify(Appeal appeal, Verdict verdict, boolean accept, String note, Instant now) {
@@ -139,21 +174,38 @@ public class AppealDecisionService {
         if (body.length() > NotificationRequest.BODY_MAX) {
             body = body.substring(0, NotificationRequest.BODY_MAX - 1) + "…";
         }
-        notifications.record(NotificationRequest.allChannels(appeal.getUserId(), NotificationType.APPEAL_RESULT,
-                appeal.getStudyId(), title, body, "APPEAL_RESULT:" + appeal.getId(), now,
+        notifications.record(NotificationRequest.allChannels(
+                appeal.getUserId(),
+                NotificationType.APPEAL_RESULT,
+                appeal.getStudyId(),
+                title,
+                body,
+                "APPEAL_RESULT:" + appeal.getId(),
+                now,
                 now.plus(Duration.ofDays(properties.appealResultNoticeDays()))));
     }
 
     private List<AdminView> views(List<Appeal> rows, Map<Long, Verdict> verdicts) {
-        Map<Long, String> titles = sessions.titles(rows.stream().map(Appeal::getStudyId).collect(Collectors.toSet()));
-        Map<Long, PublicUser> applicants = users.findPublic(
-                rows.stream().map(Appeal::getUserId).collect(Collectors.toSet()));
-        return rows.stream().map(a -> {
-            PublicUser applicant = applicants.get(a.getUserId());
-            return new AdminView(a.getId(), a.getStudyId(), titles.getOrDefault(a.getStudyId(), ""), a.getUserId(),
-                    applicant == null ? null : applicant.nickname(), verdicts.get(a.getAttendanceEventId()).type(),
-                    a.getReason(), a.getHostOpinion(), a.getStatus().name(), a.getDueAt(), a.getCreatedAt(),
-                    a.getDecidedAt());
-        }).toList();
+        Map<Long, String> titles =
+                sessions.titles(rows.stream().map(Appeal::getStudyId).collect(Collectors.toSet()));
+        Map<Long, PublicUser> applicants =
+                users.findPublic(rows.stream().map(Appeal::getUserId).collect(Collectors.toSet()));
+        return rows.stream()
+                .map(a -> {
+                    PublicUser applicant = applicants.get(a.getUserId());
+                    return new AdminView(
+                            a.getId(),
+                            a.getStudyId(),
+                            titles.getOrDefault(a.getStudyId(), ""),
+                            a.getUserId(),
+                            applicant == null ? null : applicant.nickname(),
+                            verdicts.get(a.getAttendanceEventId()).type(),
+                            a.getReason(),
+                            a.getStatus().name(),
+                            a.getDueAt(),
+                            a.getCreatedAt(),
+                            a.getDecidedAt());
+                })
+                .toList();
     }
 }

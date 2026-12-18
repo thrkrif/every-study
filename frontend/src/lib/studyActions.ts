@@ -7,6 +7,7 @@ import type {
   HostOutcome,
   LeavePreview,
   StudyDetail,
+  Trust,
 } from "./api/studies";
 
 /** 지금 보여 줄 행동. 화면은 이 값 하나로 버튼과 안내를 그린다 */
@@ -31,7 +32,25 @@ export type ActionContext = {
   jobCategory: string | null;
   /** 직군 코드 → 이름 (안내 문구용) */
   jobNames: ReadonlyMap<string, string>;
+  /** 내 출석 지표. 아직 못 읽었으면 null 이고, 그때는 서버 검증에 맡긴다 */
+  myAttendance: Trust | null;
 };
+
+/** 신규가 아닐 때의 내 출석률. 신규이거나 모르면 null (신규는 입장 기준을 받지 않는다, PRD 4.7) */
+export function ratedAttendance(trust: Trust | null): number | null {
+  if (!trust || trust.isNewcomer) return null;
+  return trust.attendanceRate;
+}
+
+/** 최소 출석률 미달 안내. 내 출석률을 알면 함께 보여 준다 */
+export function entryCriteriaText(
+  minRate: number | null,
+  myRate: number | null,
+): string {
+  if (minRate === null) return "최소 출석률을 충족하지 못해 참여할 수 없어요.";
+  const head = `출석률 ${minRate}% 이상만 참여할 수 있는 스터디예요.`;
+  return myRate === null ? head : `${head}\n내 출석률은 ${myRate}%예요.`;
+}
 
 /** 직군 코드(대분류 또는 세부 직무)에서 대분류 코드를 찾는다. 목록에 없으면 null */
 export function jobCategoryOf(
@@ -76,7 +95,7 @@ export function actionOf(context: ActionContext): StudyAction {
       kind: "leave",
       host: true,
       text: started
-        ? "지금 진행 중이에요. 나가도 모임은 계속돼요."
+        ? "지금 진행 중이에요.\n나가도 모임은 계속돼요."
         : "내가 주최하는 스터디예요.",
     };
   }
@@ -92,7 +111,7 @@ export function actionOf(context: ActionContext): StudyAction {
     return applicationOpen
       ? {
           kind: "cancel-wait",
-          note: "대기 중이에요. 자리가 나면 알려 드려요.",
+          note: "대기 중이에요.\n자리가 나면 알려 드려요.",
         }
       : { kind: "none", text: "신청이 마감됐어요." };
   }
@@ -101,7 +120,7 @@ export function actionOf(context: ActionContext): StudyAction {
   const full = study.memberCount >= study.capacity;
   if (!applicationOpen) return { kind: "none", text: "신청이 마감됐어요." };
   if (full) {
-    return { kind: "wait", note: "정원이 찼어요. 자리가 나면 알려 드려요." };
+    return { kind: "wait", note: "정원이 찼어요.\n자리가 나면 알려 드려요." };
   }
   if (context.session === "error") {
     return { kind: "none", text: "로그인 상태를 확인하지 못했어요." };
@@ -119,17 +138,31 @@ export function actionOf(context: ActionContext): StudyAction {
       text: `희망 직군(${names.join(", ")})이 아니라 참여할 수 없어요.`,
     };
   }
+  const minRate = study.entryCriteria.minAttendanceRate;
+  const myRate = ratedAttendance(context.myAttendance);
+  if (minRate !== null && myRate !== null && myRate < minRate) {
+    return { kind: "join-blocked", text: entryCriteriaText(minRate, myRate) };
+  }
   return { kind: "join" };
 }
 
-/** 신청·대기·나가기 실패를 한 문장으로. 서버 문구가 아니라 코드로 정한다 (API 1장) */
-export function actionErrorText(error: unknown): string {
+/**
+ * 신청·대기·나가기 실패를 한 문장으로. 서버 문구가 아니라 코드로 정한다 (API 1장).
+ * 입장 기준 미달은 스터디 기준과 내 출석률을 알면 숫자로 알려 준다.
+ */
+export function actionErrorText(
+  error: unknown,
+  criteria: { minRate: number | null; myRate: number | null } = {
+    minRate: null,
+    myRate: null,
+  },
+): string {
   if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
   switch (error.code) {
     case "STUDY_FULL":
-      return "방금 정원이 찼어요. 대기하기로 자리가 나면 알려 드려요.";
+      return "방금 정원이 찼어요.\n대기하기를 누르면 자리가 날 때 알려 드려요.";
     case "STUDY_NOT_FULL":
-      return "자리가 생겼어요. 참여하기를 눌러 주세요.";
+      return "자리가 생겼어요.\n참여하기를 눌러 주세요.";
     case "STUDY_NOT_RECRUITING":
       return "신청이 마감됐어요.";
     case "ALREADY_JOINED":
@@ -137,7 +170,7 @@ export function actionErrorText(error: unknown): string {
     case "ALREADY_WAITING":
       return "이미 대기 중이에요.";
     case "ENTRY_CRITERIA_NOT_MET":
-      return "입장 기준(출석률·신규 제한)을 충족하지 못해 참여할 수 없어요.";
+      return entryCriteriaText(criteria.minRate, criteria.myRate);
     case "JOB_NOT_ALLOWED":
       return "희망 직군이 아니라 참여할 수 없어요.";
     case "USER_RESTRICTED":
@@ -151,9 +184,9 @@ export function actionErrorText(error: unknown): string {
     case "STUDY_CLOSED":
       return "끝났거나 열리지 않은 스터디예요.";
     case "LOCK_TIMEOUT":
-      return "요청이 몰렸어요. 한 번 더 눌러 주세요.";
+      return "요청이 몰렸어요.\n한 번 더 눌러 주세요.";
     case "NETWORK_ERROR":
-      return "연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.";
+      return "연결이 불안정해요.\n잠시 뒤 다시 시도해 주세요.";
     default:
       return "잠시 뒤 다시 시도해 주세요.";
   }
@@ -186,13 +219,16 @@ function formatUntil(until: string): string {
 }
 
 /** 나가기 확인 창의 제목과 설명 (사전 조회 결과로 정한다) */
-export function leaveConfirmText(preview: LeavePreview): {
+export function leaveConfirmText(
+  preview: LeavePreview,
+  online = false,
+): {
   title: string;
   lines: string[];
   confirm: string;
 } {
   if (preview.hostOutcome) {
-    return hostLeaveText(preview.hostOutcome, preview.penaltyApplies);
+    return hostLeaveText(preview.hostOutcome, preview.penaltyApplies, online);
   }
   return participantLeaveText(preview.cancelType, preview.penaltyApplies);
 }
@@ -207,11 +243,19 @@ function participantLeaveText(
           "시작 3시간 안이라 직전 취소로 기록돼요.",
           "출석률에 반영되니 꼭 필요할 때만 취소해 주세요.",
         ]
-      : ["시작 3시간 전까지의 사전 취소라 출석률에 영향이 없어요."];
+      : [
+          // 사전 취소여도 "3시간 안에 취소하면 불이익"을 먼저 알린다 (2026-12-15 사용자 요청, T-096)
+          "시작 3시간 안에 취소하면 직전 취소로 기록돼 출석률이 깎일 수 있어요.",
+          "지금은 시작까지 3시간 넘게 남아 출석률에 영향이 없어요.",
+        ];
   return { title: "참여를 취소할까요?", lines, confirm: "참여 취소" };
 }
 
-function hostLeaveText(outcome: HostOutcome, penaltyApplies: boolean) {
+function hostLeaveText(
+  outcome: HostOutcome,
+  penaltyApplies: boolean,
+  online: boolean,
+) {
   if (outcome === "CANCELLED") {
     return {
       title: "스터디를 취소할까요?",
@@ -233,7 +277,7 @@ function hostLeaveText(outcome: HostOutcome, penaltyApplies: boolean) {
     };
   }
   const lines = [
-    "남은 참여자 중 한 명이 무작위로 새 주최자가 돼요. 일정과 장소는 그대로예요.",
+    `남은 참여자 중 한 명이 무작위로 새 주최자가 돼요.\n일정과 ${online ? "회의 링크" : "장소"}는 그대로예요.`,
   ];
   if (penaltyApplies) {
     lines.push("시작 3시간 안이라 주최자 지표에 -1점이 기록돼요.");
@@ -252,11 +296,11 @@ export function leftNotice(result: {
 }): string {
   switch (result.outcome) {
     case "TRANSFERRED":
-      return "나갔어요. 새 주최자가 정해졌어요.";
+      return "나갔어요.\n새 주최자가 정해졌어요.";
     case "CANCELLED":
       return "스터디를 취소했어요.";
     case "LEFT_AFTER_START":
-      return "나갔어요. 모임은 그대로 진행돼요.";
+      return "나갔어요.\n모임은 그대로 진행돼요.";
     default:
       return "참여를 취소했어요.";
   }
@@ -266,11 +310,15 @@ export function leftNotice(result: {
  * 스터디 관리(수정·정원 변경) 실패를 한 문장으로 (PLAN T-026). `memberCount` 는 정원 감소 안내에 쓴다.
  * 필드 오류(`VALIDATION_FAILED`)는 서버가 준 칸별 문구를 이어 붙인다.
  */
-export function manageErrorText(error: unknown, memberCount: number): string {
+export function manageErrorText(
+  error: unknown,
+  memberCount: number,
+  online = false,
+): string {
   if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
   switch (error.code) {
     case "SCHEDULE_LOCKED":
-      return "참여자가 있거나 이미 시작해서 일정·장소는 바꿀 수 없어요. 새 스터디를 만들어 주세요.";
+      return `참여자가 있거나 이미 시작해서 ${online ? "일정은" : "일정·장소는"} 바꿀 수 없어요.\n새 스터디를 만들어 주세요.`;
     case "CAPACITY_BELOW_MEMBERS":
       return `지금 참여자가 ${memberCount}명이라 그보다 적게 줄일 수 없어요.`;
     case "STUDY_CLOSED":
@@ -282,9 +330,9 @@ export function manageErrorText(error: unknown, memberCount: number): string {
         ? error.fieldErrors.map((field) => field.message).join(" ")
         : "입력한 값을 확인해 주세요.";
     case "LOCK_TIMEOUT":
-      return "요청이 몰렸어요. 한 번 더 눌러 주세요.";
+      return "요청이 몰렸어요.\n한 번 더 눌러 주세요.";
     case "NETWORK_ERROR":
-      return "연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.";
+      return "연결이 불안정해요.\n잠시 뒤 다시 시도해 주세요.";
     default:
       return "잠시 뒤 다시 시도해 주세요.";
   }

@@ -2,9 +2,13 @@ package com.everystudy.user.service;
 
 import com.everystudy.common.error.BusinessException;
 import com.everystudy.common.error.CommonErrorCode;
+import com.everystudy.common.error.FieldViolation;
+import com.everystudy.common.error.InvalidInputException;
 import com.everystudy.user.domain.User;
 import com.everystudy.user.domain.UserStatus;
 import com.everystudy.user.repository.UserRepository;
+import java.util.HashSet;
+import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,17 +32,19 @@ public class ProfileService {
     }
 
     /**
-     * 닉네임·직군·지역을 정한다. 값의 형식은 웹 계층이 검사했다고 본다.
+     * 닉네임·직군·내 지역을 정한다. 값의 형식은 웹 계층이 검사했다고 본다.
      *
-     * @throws BusinessException 다른 회원이 같은 닉네임(영문 대소문자 무시)을 쓰면 {@code NICKNAME_TAKEN}
+     * @throws InvalidInputException 내 지역이 겹치면 {@code regionCodes} 오류. 개수 상한은 없다 (PRD 4.1 v0.30)
+     * @throws BusinessException     다른 회원이 같은 닉네임(영문 대소문자 무시)을 쓰면 {@code NICKNAME_TAKEN}
      */
     @Transactional
-    public MyProfile updateProfile(long userId, String nickname, String jobCode, String districtCode) {
+    public MyProfile updateProfile(long userId, String nickname, String jobCode, List<String> regionCodes) {
+        checkRegions(regionCodes);
         User user = activeUser(userId);
         if (users.existsByNicknameAndIdNot(nickname, userId)) {
             throw new BusinessException(UserErrorCode.NICKNAME_TAKEN);
         }
-        user.updateProfile(nickname, jobCode, districtCode);
+        user.updateProfile(nickname, jobCode, regionCodes);
         try {
             // 위 검사와 저장 사이에 같은 닉네임이 먼저 저장되면 유니크 제약이 막는다.
             users.flush();
@@ -51,6 +57,12 @@ public class ProfileService {
         return toProfile(user);
     }
 
+    private void checkRegions(List<String> regionCodes) {
+        if (new HashSet<>(regionCodes).size() != regionCodes.size()) {
+            throw new InvalidInputException(List.of(new FieldViolation("regionCodes", "같은 지역을 두 번 고를 수 없습니다")));
+        }
+    }
+
     private User activeUser(long userId) {
         return users.findById(userId)
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE)
@@ -58,7 +70,13 @@ public class ProfileService {
     }
 
     private static MyProfile toProfile(User user) {
-        return new MyProfile(user.getId(), user.getNickname(), user.getJobCode(), user.getDistrictCode(),
-                user.getRole().name(), user.isOnboarded(), user.getCreatedAt());
+        return new MyProfile(
+                user.getId(),
+                user.getNickname(),
+                user.getJobCode(),
+                user.getRegionCodes(),
+                user.getRole().name(),
+                user.isOnboarded(),
+                user.getCreatedAt());
     }
 }

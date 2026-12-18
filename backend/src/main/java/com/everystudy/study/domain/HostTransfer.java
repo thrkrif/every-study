@@ -29,8 +29,7 @@ public class HostTransfer {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected HostTransfer() {
-    }
+    protected HostTransfer() {}
 
     public static HostTransfer of(long studyId, long fromUserId, long toUserId, Instant now) {
         HostTransfer transfer = new HostTransfer();

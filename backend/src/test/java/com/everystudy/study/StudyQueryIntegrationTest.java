@@ -12,6 +12,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -96,26 +97,77 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             MvcTestResult result = mvc.get().uri(STUDIES).exchange();
 
             assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo(String.format("""
-                    {"nextCursor": null, "items": [{"id": %d, "title": "모각코", "topicCode": "DEVELOPMENT", "districtCode": "BUSAN",
+                    {"nextCursor": null, "items": [{"id": %d, "kind": "OFFLINE", "title": "모각코", "topicCode": "DEVELOPMENT",
+                     "districtCode": "BUSAN", "meetingService": null,
                      "startAt": "%s", "durationMin": 120, "capacity": 4, "memberCount": 2, "recruiting": true,
                      "targetJobCodes": ["IT", "PUBLIC"],
-                     "entryCriteria": {"minAttendanceRate": 70, "allowNewcomer": true},
+                     "entryCriteria": {"minAttendanceRate": 70},
                      "host": {"userId": %d, "nickname": "주최자",
                               "stats": {"hostedCount": 0, "leftWithinWindowCount": 0, "showCountOnly": true}}}]}
                     """, id, inHours(30), hostId));
         }
 
         @Test
-        @DisplayName("지역은 시·도로 거르고, 없는 지역 코드는 400 이다")
+        @DisplayName("비대면 카드는 진행 방식과 회의 서비스를 담고 링크는 담지 않는다")
+        void onlineSummary() {
+            long id = onlineStudy("화상 모각코", inHours(30));
+
+            MvcTestResult result = mvc.get().uri(STUDIES).exchange();
+
+            assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo(String.format("""
+                            {"items": [{"id": %d, "kind": "ONLINE", "districtCode": null, "meetingService": "DISCORD"}]}
+                            """, id));
+            assertThat(result).bodyJson().doesNotHavePath("$.items[0].meetingUrl");
+        }
+
+        @Test
+        @DisplayName("지역은 권역 여러 개로 거르고, 없는 코드와 묶음 이름(GYEONGGI)은 400 이다")
         void regionFilter() {
             long seoul = study("서울", "SEOUL", inHours(30), 4, List.of());
-            long gyeonggi = study("경기", "GYEONGGI", inHours(31), 4, List.of());
+            long gyeonggi = study("경기", "GYEONGGI_SOUTH", inHours(31), 4, List.of());
+            long busan = study("부산", "BUSAN", inHours(32), 4, List.of());
 
-            assertThat(ids(mvc.get().uri(STUDIES).param("regionCode", "GYEONGGI").exchange()))
-                    .containsExactly(gyeonggi);
-            assertThat(ids(mvc.get().uri(STUDIES).param("regionCode", "SEOUL").exchange()))
+            assertThat(ids(mvc.get()
+                            .uri(STUDIES)
+                            .param("regionCodes", "GYEONGGI_SOUTH,SEOUL")
+                            .exchange()))
+                    .containsExactlyInAnyOrder(seoul, gyeonggi);
+            assertThat(ids(mvc.get().uri(STUDIES).param("regionCodes", "BUSAN").exchange()))
+                    .containsExactly(busan);
+            assertThat(mvc.get().uri(STUDIES).param("regionCodes", "GYEONGGI").exchange())
+                    .hasStatus(400);
+            assertThat(mvc.get()
+                            .uri(STUDIES)
+                            .param("regionCodes", "SEOUL,SUWON")
+                            .exchange())
+                    .hasStatus(400);
+        }
+
+        @Test
+        @DisplayName("비대면은 지역 조건과 관계없이 나오고, 진행 방식으로 대면·비대면만 고를 수 있다")
+        void kindFilter() {
+            long seoul = study("서울", "SEOUL", inHours(30), 4, List.of());
+            long busan = study("부산", "BUSAN", inHours(31), 4, List.of());
+            long online = onlineStudy("화상", inHours(32));
+
+            assertThat(ids(mvc.get().uri(STUDIES).param("regionCodes", "SEOUL").exchange()))
+                    .containsExactlyInAnyOrder(seoul, online);
+            assertThat(ids(mvc.get()
+                            .uri(STUDIES)
+                            .param("regionCodes", "SEOUL")
+                            .param("kind", "OFFLINE")
+                            .exchange()))
                     .containsExactly(seoul);
-            assertThat(mvc.get().uri(STUDIES).param("regionCode", "SUWON").exchange()).hasStatus(400);
+            assertThat(ids(mvc.get()
+                            .uri(STUDIES)
+                            .param("regionCodes", "SEOUL")
+                            .param("kind", "ONLINE")
+                            .exchange()))
+                    .containsExactly(online);
+            assertThat(ids(mvc.get().uri(STUDIES).param("kind", "OFFLINE").exchange()))
+                    .containsExactlyInAnyOrder(seoul, busan);
+            assertThat(mvc.get().uri(STUDIES).param("kind", "HYBRID").exchange())
+                    .hasStatus(400);
         }
 
         @Test
@@ -125,7 +177,8 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             long it = study("IT", "SEOUL", inHours(31), 4, List.of("IT"));
             long publicOnly = study("공무원", "SEOUL", inHours(32), 4, List.of("PUBLIC"));
 
-            assertThat(ids(mvc.get().uri(STUDIES).param("jobCode", "IT").exchange())).containsExactly(it);
+            assertThat(ids(mvc.get().uri(STUDIES).param("jobCode", "IT").exchange()))
+                    .containsExactly(it);
             assertThat(ids(mvc.get().uri(STUDIES).exchange())).containsExactly(publicOnly, it, anyone);
         }
 
@@ -137,7 +190,11 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             study("공무원", "SEOUL", inHours(32), 4, List.of("PUBLIC"));
 
             // 참여자의 직군은 세부 직무(IT_BACKEND)지만 대분류(IT)로 판단한다.
-            assertThat(ids(mvc.get().uri(STUDIES).param("myJob", "true").cookie(memberCookie).exchange()))
+            assertThat(ids(mvc.get()
+                            .uri(STUDIES)
+                            .param("myJob", "true")
+                            .cookie(memberCookie)
+                            .exchange()))
                     .containsExactly(it, anyone);
         }
 
@@ -147,9 +204,15 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             jdbc.update("UPDATE user SET job_code = NULL WHERE id = ?", outsiderId);
 
             assertThat(mvc.get().uri(STUDIES).param("myJob", "true"))
-                    .hasStatus(401).bodyJson().extractingPath("$.code").isEqualTo("UNAUTHENTICATED");
+                    .hasStatus(401)
+                    .bodyJson()
+                    .extractingPath("$.code")
+                    .isEqualTo("UNAUTHENTICATED");
             assertThat(mvc.get().uri(STUDIES).param("myJob", "true").cookie(outsiderCookie))
-                    .hasStatus(403).bodyJson().extractingPath("$.code").isEqualTo("ONBOARDING_REQUIRED");
+                    .hasStatus(403)
+                    .bodyJson()
+                    .extractingPath("$.code")
+                    .isEqualTo("ONBOARDING_REQUIRED");
         }
 
         @Test
@@ -159,7 +222,28 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             long language = study("어학", "SEOUL", inHours(31), 4, List.of());
             jdbc.update("UPDATE study SET topic_code = 'LANGUAGE' WHERE id = ?", language);
 
-            assertThat(ids(mvc.get().uri(STUDIES).param("topicCode", "LANGUAGE").exchange())).containsExactly(language);
+            assertThat(ids(mvc.get().uri(STUDIES).param("topicCode", "LANGUAGE").exchange()))
+                    .containsExactly(language);
+        }
+
+        @Test
+        @DisplayName("날짜는 한국 시간 그날 0시부터 다음 날 0시 전에 시작하는 스터디만 보여 준다")
+        void dateFilter() {
+            LocalDate day = LocalDate.ofInstant(now, TimeProvider.KOREA).plusDays(3);
+            Instant dayStart = day.atStartOfDay(TimeProvider.KOREA).toInstant();
+            long first = study("그날 0시", "SEOUL", dayStart, 4, List.of());
+            long last = study("그날 23시 50분", "SEOUL", dayStart.plus(Duration.ofMinutes(23 * 60 + 50)), 4, List.of());
+            study("다음 날 0시", "SEOUL", dayStart.plus(Duration.ofDays(1)), 4, List.of());
+            study("전날 23시 50분", "SEOUL", dayStart.minus(Duration.ofMinutes(10)), 4, List.of());
+
+            assertThat(ids(mvc.get()
+                            .uri(STUDIES)
+                            .param("date", day.toString())
+                            .param("sort", "deadline")
+                            .exchange()))
+                    .containsExactly(first, last);
+            assertValidationFailed(
+                    mvc.get().uri(STUDIES).param("date", "2026-13-01").exchange(), "date");
         }
 
         @Test
@@ -191,12 +275,22 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             study("B", "SEOUL", inHours(31), 4, List.of());
             String cursor = nextCursor(mvc.get().uri(STUDIES).param("size", "1").exchange());
 
-            assertValidationFailed(mvc.get().uri(STUDIES).param("regionCode", "SUWON").exchange(), "regionCode");
-            assertValidationFailed(mvc.get().uri(STUDIES).param("jobCode", "IT_BACKEND").exchange(), "jobCode");
-            assertValidationFailed(mvc.get().uri(STUDIES).param("sort", "popular").exchange(), "sort");
+            assertValidationFailed(
+                    mvc.get().uri(STUDIES).param("regionCodes", "SUWON").exchange(), "regionCodes");
+            assertValidationFailed(
+                    mvc.get().uri(STUDIES).param("kind", "HYBRID").exchange(), "kind");
+            assertValidationFailed(
+                    mvc.get().uri(STUDIES).param("jobCode", "IT_BACKEND").exchange(), "jobCode");
+            assertValidationFailed(
+                    mvc.get().uri(STUDIES).param("sort", "popular").exchange(), "sort");
             assertValidationFailed(mvc.get().uri(STUDIES).param("size", "51").exchange(), "size");
             assertValidationFailed(mvc.get().uri(STUDIES).param("size", "0").exchange(), "size");
-            assertValidationFailed(mvc.get().uri(STUDIES).param("sort", "deadline").param("cursor", cursor).exchange(),
+            assertValidationFailed(
+                    mvc.get()
+                            .uri(STUDIES)
+                            .param("sort", "deadline")
+                            .param("cursor", cursor)
+                            .exchange(),
                     "cursor");
         }
 
@@ -231,7 +325,11 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
 
             MvcTestResult result = mvc.get().uri(STUDIES + "/" + id).exchange();
 
-            assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo(String.format("""
+            assertThat(result)
+                    .hasStatusOk()
+                    .bodyJson()
+                    .isLenientlyEqualTo(String.format(
+                            """
                     {"id": %d, "title": "모각코", "description": "같이 공부해요. 조용히 집중하는 모임입니다.",
                      "place": {"name": "스터디 카페", "address": "경기 수원시 장안구", "latitude": 37.3, "longitude": 127.01},
                      "startAt": "%s", "status": "ACTIVE", "recruiting": true, "capacity": 4, "memberCount": 2,
@@ -242,9 +340,40 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
                        {"userId": %d, "nickname": "주최자",
                         "trust": {"attendanceRate": null, "windowCount": 0, "isNewcomer": true}},
                        {"userId": %d, "nickname": "참여자", "trust": {"isNewcomer": true}}]}
-                    """, id, start, start.minus(Duration.ofMinutes(10)), start.plus(Duration.ofMinutes(30)),
-                    hostId, hostId, memberId));
+                    """,
+                            id,
+                            start,
+                            start.minus(Duration.ofMinutes(10)),
+                            start.plus(Duration.ofMinutes(30)),
+                            hostId,
+                            hostId,
+                            memberId));
             assertThat(result).bodyJson().doesNotHavePath("$.waitingCount");
+        }
+
+        @Test
+        @DisplayName("비대면은 권역·장소가 없고, 회의 서비스는 누구나 보지만 링크는 참여자와 주최자만 받는다")
+        void onlineMeetingLinkOnlyForMembers() {
+            long id = onlineStudy("화상 모각코", inHours(30));
+            join(id, memberId);
+            String uri = STUDIES + "/" + id;
+
+            assertThat(mvc.get().uri(uri).exchange()).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                            {"kind": "ONLINE", "districtCode": null, "place": null,
+                             "meetingService": "DISCORD", "meetingUrl": null}
+                            """);
+            assertThat(mvc.get().uri(uri).cookie(outsiderCookie))
+                    .bodyJson()
+                    .extractingPath("$.meetingUrl")
+                    .isNull();
+            assertThat(mvc.get().uri(uri).cookie(memberCookie))
+                    .bodyJson()
+                    .extractingPath("$.meetingUrl")
+                    .isEqualTo(MEETING_URL);
+            assertThat(mvc.get().uri(uri).cookie(hostCookie))
+                    .bodyJson()
+                    .extractingPath("$.meetingUrl")
+                    .isEqualTo(MEETING_URL);
         }
 
         @Test
@@ -253,11 +382,15 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             long id = study("모각코", "SEOUL", inHours(30), 4, List.of());
             join(id, memberId);
 
-            assertThat(mvc.get().uri(STUDIES + "/" + id).cookie(hostCookie)).bodyJson()
+            assertThat(mvc.get().uri(STUDIES + "/" + id).cookie(hostCookie))
+                    .bodyJson()
                     .isLenientlyEqualTo("{\"myState\": \"HOST\", \"waitingCount\": 0}");
-            assertThat(mvc.get().uri(STUDIES + "/" + id).cookie(memberCookie)).bodyJson()
-                    .extractingPath("$.myState").isEqualTo("MEMBER");
-            MvcTestResult outsider = mvc.get().uri(STUDIES + "/" + id).cookie(outsiderCookie).exchange();
+            assertThat(mvc.get().uri(STUDIES + "/" + id).cookie(memberCookie))
+                    .bodyJson()
+                    .extractingPath("$.myState")
+                    .isEqualTo("MEMBER");
+            MvcTestResult outsider =
+                    mvc.get().uri(STUDIES + "/" + id).cookie(outsiderCookie).exchange();
             assertThat(outsider).bodyJson().extractingPath("$.myState").isEqualTo("NONE");
             assertThat(outsider).bodyJson().doesNotHavePath("$.waitingCount");
         }
@@ -267,11 +400,15 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
         void scheduleEditable() {
             long id = study("모각코", "SEOUL", inHours(30), 4, List.of());
 
-            assertThat(mvc.get().uri(STUDIES + "/" + id)).bodyJson()
-                    .extractingPath("$.scheduleEditable").isEqualTo(true);
+            assertThat(mvc.get().uri(STUDIES + "/" + id))
+                    .bodyJson()
+                    .extractingPath("$.scheduleEditable")
+                    .isEqualTo(true);
             join(id, memberId);
-            assertThat(mvc.get().uri(STUDIES + "/" + id)).bodyJson()
-                    .extractingPath("$.scheduleEditable").isEqualTo(false);
+            assertThat(mvc.get().uri(STUDIES + "/" + id))
+                    .bodyJson()
+                    .extractingPath("$.scheduleEditable")
+                    .isEqualTo(false);
         }
 
         @Test
@@ -280,7 +417,9 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             long id = study("끝남", "SEOUL", inHours(30), 4, List.of());
             jdbc.update("UPDATE study SET status = 'ENDED' WHERE id = ?", id);
 
-            assertThat(mvc.get().uri(STUDIES + "/" + id)).hasStatusOk().bodyJson()
+            assertThat(mvc.get().uri(STUDIES + "/" + id))
+                    .hasStatusOk()
+                    .bodyJson()
                     .isLenientlyEqualTo("{\"status\": \"ENDED\", \"recruiting\": false}");
         }
 
@@ -290,15 +429,20 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             long id = study("모각코", "SEOUL", inHours(30), 4, List.of());
             jdbc.update("UPDATE user SET status = 'WITHDRAWN' WHERE id = ?", hostId);
 
-            assertThat(mvc.get().uri(STUDIES + "/" + id)).bodyJson()
-                    .extractingPath("$.host.nickname").isNull();
+            assertThat(mvc.get().uri(STUDIES + "/" + id))
+                    .bodyJson()
+                    .extractingPath("$.host.nickname")
+                    .isNull();
         }
 
         @Test
         @DisplayName("없는 스터디는 404 NOT_FOUND 다")
         void notFound() {
             assertThat(mvc.get().uri(STUDIES + "/999999"))
-                    .hasStatus(404).bodyJson().extractingPath("$.code").isEqualTo("NOT_FOUND");
+                    .hasStatus(404)
+                    .bodyJson()
+                    .extractingPath("$.code")
+                    .isEqualTo("NOT_FOUND");
         }
     }
 
@@ -313,9 +457,13 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             join(id, memberId);
 
             assertThat(mvc.get().uri(STUDIES + "/" + id + "/members").cookie(memberCookie))
-                    .hasStatusOk().bodyJson().extractingPath("$[*].userId").asArray()
+                    .hasStatusOk()
+                    .bodyJson()
+                    .extractingPath("$[*].userId")
+                    .asArray()
                     .containsExactly((int) hostId, (int) memberId);
-            assertThat(mvc.get().uri(STUDIES + "/" + id + "/members").cookie(hostCookie)).hasStatusOk();
+            assertThat(mvc.get().uri(STUDIES + "/" + id + "/members").cookie(hostCookie))
+                    .hasStatusOk();
         }
 
         @Test
@@ -326,8 +474,12 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
             jdbc.update("UPDATE study_member SET status = 'LEFT' WHERE user_id = ?", memberId);
 
             assertThat(mvc.get().uri(STUDIES + "/" + id + "/members").cookie(outsiderCookie))
-                    .hasStatus(403).bodyJson().extractingPath("$.code").isEqualTo("FORBIDDEN");
-            assertThat(mvc.get().uri(STUDIES + "/" + id + "/members").cookie(memberCookie)).hasStatus(403);
+                    .hasStatus(403)
+                    .bodyJson()
+                    .extractingPath("$.code")
+                    .isEqualTo("FORBIDDEN");
+            assertThat(mvc.get().uri(STUDIES + "/" + id + "/members").cookie(memberCookie))
+                    .hasStatus(403);
             assertThat(mvc.get().uri(STUDIES + "/" + id + "/members")).hasStatus(401);
         }
     }
@@ -343,41 +495,80 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
     }
 
     private long userIdOf(long kakaoId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
-                Long.toString(kakaoId));
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class, Long.toString(kakaoId));
     }
 
     private void onboard(long userId, String nickname, String jobCode) {
-        jdbc.update("UPDATE user SET nickname = ?, job_code = ?, district_code = 'SEOUL' WHERE id = ?",
-                nickname, jobCode, userId);
+        jdbc.update(
+                "UPDATE user SET nickname = ?, job_code = ?, region_codes = 'SEOUL' WHERE id = ?",
+                nickname,
+                jobCode,
+                userId);
     }
 
     /** 주최자가 연 스터디 하나와 주최자 참여 행을 넣는다. */
     private long study(String title, String district, Instant startAt, int capacity, List<String> targetJobs) {
         LocalDateTime start = LocalDateTime.ofInstant(startAt, ZoneOffset.UTC);
         LocalDateTime created = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', ?, '같이 공부해요. 조용히 집중하는 모임입니다.', 'DEVELOPMENT', ?, '스터디 카페',
-                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, 70, TRUE, 'ACTIVE', ?, ?)
-                """, hostId, title, district, start,
-                startAt.atZone(TimeProvider.KOREA).toLocalDate(), capacity, created, created);
+                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, ?, ?, 70, 'ACTIVE', ?, ?)
+                """,
+                hostId,
+                title,
+                district,
+                start,
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                capacity,
+                created,
+                created);
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         join(id, hostId);
-        targetJobs.forEach(job -> jdbc.update("INSERT INTO study_target_job (study_id, job_code) VALUES (?, ?)", id, job));
+        targetJobs.forEach(
+                job -> jdbc.update("INSERT INTO study_target_job (study_id, job_code) VALUES (?, ?)", id, job));
+        return id;
+    }
+
+    private static final String MEETING_URL = "https://discord.gg/every-study";
+
+    private long onlineStudy(String title, Instant startAt) {
+        LocalDateTime created = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
+        jdbc.update(
+                """
+                INSERT INTO study (host_id, kind, title, description, topic_code, meeting_url, meeting_service,
+                    start_at, duration_min, session_date, capacity, status, created_at, updated_at)
+                VALUES (?, 'ONLINE', ?, '', 'DEVELOPMENT', ?, 'DISCORD', ?, 60, ?, 4, 'ACTIVE', ?, ?)
+                """,
+                hostId,
+                title,
+                MEETING_URL,
+                LocalDateTime.ofInstant(startAt, ZoneOffset.UTC),
+                startAt.atZone(TimeProvider.KOREA).toLocalDate(),
+                created,
+                created);
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
+        join(id, hostId);
         return id;
     }
 
     private void join(long studyId, long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
-                studyId, userId, LocalDateTime.ofInstant(Instant.now(), ZoneOffset.UTC));
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+                studyId,
+                userId,
+                LocalDateTime.ofInstant(Instant.now(), ZoneOffset.UTC));
     }
 
     private static List<Long> ids(MvcTestResult result) {
         assertThat(result).hasStatusOk();
-        return JsonPath.<List<Number>>read(body(result), "$.items[*].id").stream().map(Number::longValue).toList();
+        return JsonPath.<List<Number>>read(body(result), "$.items[*].id").stream()
+                .map(Number::longValue)
+                .toList();
     }
 
     private static String nextCursor(MvcTestResult result) {
@@ -394,6 +585,10 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
 
     private static void assertValidationFailed(MvcTestResult result, String field) {
         assertThat(result).hasStatus(400).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
-        assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().contains(field);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .contains(field);
     }
 }

@@ -43,8 +43,7 @@ public class ChatRoom {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected ChatRoom() {
-    }
+    protected ChatRoom() {}
 
     /**
      * 방을 닫는다 (스터디 종료·파투, PRD 4.14). 이미 닫혔으면 처음 시각을 그대로 둔다(멱등).

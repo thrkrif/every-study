@@ -50,9 +50,16 @@ public class NotificationDispatchService {
     private final TimeProvider time;
     private final TransactionTemplate tx;
 
-    NotificationDispatchService(NotificationOutboxRepository outbox, NotificationRepository notifications,
-            NotificationSettingService settings, UserAccountService accounts, List<ChannelSender> senders, NotificationProperties properties, SchedulerProperties scheduler,
-            TimeProvider time, TransactionTemplate tx) {
+    NotificationDispatchService(
+            NotificationOutboxRepository outbox,
+            NotificationRepository notifications,
+            NotificationSettingService settings,
+            UserAccountService accounts,
+            List<ChannelSender> senders,
+            NotificationProperties properties,
+            SchedulerProperties scheduler,
+            TimeProvider time,
+            TransactionTemplate tx) {
         this.outbox = outbox;
         this.notifications = notifications;
         this.settings = settings;
@@ -67,7 +74,8 @@ public class NotificationDispatchService {
     /** @return 이번에 처리를 마친 건수(발송·실패·재시도 예약·취소). 한 번에 {@code batchLimit} 건까지만 읽는다 */
     public int dispatchDue() {
         Instant now = time.now();
-        List<String> channels = senders.keySet().stream().map(NotificationChannel::name).collect(Collectors.toList());
+        List<String> channels =
+                senders.keySet().stream().map(NotificationChannel::name).collect(Collectors.toList());
         // 빈 목록을 IN 에 넣을 수 없어 존재하지 않는 채널 이름 하나를 둔다. 보낼 구현이 없어도 만료 취소는 해야 한다.
         if (channels.isEmpty()) {
             channels.add("NONE");
@@ -88,16 +96,20 @@ public class NotificationDispatchService {
     private boolean dispatchOne(long id) {
         Instant now = time.now();
         NotificationOutbox row = outbox.findByIdForUpdate(id).orElse(null);
-        if (row == null || row.getStatus() != OutboxStatus.PENDING || row.getNextAttemptAt().isAfter(now)) {
+        if (row == null
+                || row.getStatus() != OutboxStatus.PENDING
+                || row.getNextAttemptAt().isAfter(now)) {
             return false;
         }
         if (row.getExpiresAt().isBefore(now)) {
             row.cancelExpired("유효 기한이 지나 보내지 않음");
             return true;
         }
-        Notification notification = notifications.findById(row.getNotificationId()).orElse(null);
+        Notification notification =
+                notifications.findById(row.getNotificationId()).orElse(null);
         // 탈퇴한 회원에게는 보내지 않는다. 탈퇴 뒤에 다른 기능이 만든 알림도 여기서 걸러진다 (PLAN T-062).
-        if (notification != null && accounts.findActive(notification.getUserId()).isEmpty()) {
+        if (notification != null
+                && accounts.findActive(notification.getUserId()).isEmpty()) {
             row.cancelExpired("탈퇴한 회원이라 보내지 않음");
             return true;
         }
@@ -111,8 +123,12 @@ public class NotificationDispatchService {
             row.skipByPreference();
             return true;
         }
-        OutgoingNotification message = new OutgoingNotification(row.getId(), notification.getUserId(),
-                NotificationType.valueOf(notification.getType()), notification.getStudyId(), notification.getTitle(),
+        OutgoingNotification message = new OutgoingNotification(
+                row.getId(),
+                notification.getUserId(),
+                NotificationType.valueOf(notification.getType()),
+                notification.getStudyId(),
+                notification.getTitle(),
                 notification.getBody());
         try {
             sender.send(message);

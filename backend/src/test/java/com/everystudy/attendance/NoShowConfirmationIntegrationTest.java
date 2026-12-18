@@ -91,8 +91,9 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
         assertThat(confirmation.confirmDueNoShows()).isZero();
 
         assertThat(count("NO_SHOW")).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT no_show FROM user_trust_summary WHERE user_id = ?", Integer.class,
-                member)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT no_show FROM user_trust_summary WHERE user_id = ?", Integer.class, member))
+                .isEqualTo(1);
         assertThat(notifications("SANCTION_WARNING")).isEqualTo(1);
         assertThat(notifications("SANCTION_APPLIED")).isZero();
         assertThat(sanctionRows()).isZero();
@@ -120,8 +121,12 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
     void clearedCandidateIsNotConfirmed() {
         long study = study();
         candidate(study, member);
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                + "VALUES (?, ?, 'NO_SHOW_CLEARED', ?)", study, member, "2026-11-24 00:00:00");
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
+                        + "VALUES (?, ?, 'NO_SHOW_CLEARED', ?)",
+                study,
+                member,
+                "2026-11-24 00:00:00");
 
         assertThat(confirmation.confirmDueNoShows()).isZero();
         assertThat(count("NO_SHOW")).isZero();
@@ -160,7 +165,8 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
 
         Instant now = clock.instant();
         assertThat(sanctionService.joinRestrictedUntil(member, now)).contains(now.plus(Duration.ofDays(7)));
-        assertThat(sanctionService.joinRestrictedUntil(member, now.plus(Duration.ofDays(7)))).isEmpty();
+        assertThat(sanctionService.joinRestrictedUntil(member, now.plus(Duration.ofDays(7))))
+                .isEmpty();
     }
 
     @Test
@@ -168,8 +174,9 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
     void recurrenceSuspends() {
         noShow(study(), member, "2026-11-01 03:30:00");
         noShow(study(), member, "2026-11-02 03:30:00");
-        jdbc.update("INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
-                + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', '2026-11-02 04:00:00', '2026-11-09 04:00:00')",
+        jdbc.update(
+                "INSERT INTO user_sanction (user_id, kind, source, reason, starts_at, ends_at) "
+                        + "VALUES (?, 'JOIN_RESTRICT', 'AUTO', '테스트', '2026-11-02 04:00:00', '2026-11-09 04:00:00')",
                 member);
         candidate(study(), member);
 
@@ -189,8 +196,11 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
         long last = 0;
         for (int i = 1; i <= 3; i++) {
             last = study();
-            jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                    + "VALUES (?, ?, 'LATE', ?)", last, member, "2026-11-0" + i + " 03:20:00");
+            jdbc.update(
+                    "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) " + "VALUES (?, ?, 'LATE', ?)",
+                    last,
+                    member,
+                    "2026-11-0" + i + " 03:20:00");
         }
         long studyId = last;
         Instant now = clock.instant();
@@ -207,8 +217,11 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
         long last = 0;
         for (int i = 1; i <= 2; i++) {
             last = study();
-            jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                    + "VALUES (?, ?, 'LATE', ?)", last, member, "2026-11-0" + i + " 03:20:00");
+            jdbc.update(
+                    "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) " + "VALUES (?, ?, 'LATE', ?)",
+                    last,
+                    member,
+                    "2026-11-0" + i + " 03:20:00");
         }
         long studyId = last;
         Instant now = clock.instant();
@@ -219,8 +232,8 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
     }
 
     private long user(String nickname) {
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))",
-                nickname);
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES (?, 'USER', 'ACTIVE', NOW(6))", nickname);
         return jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
     }
 
@@ -228,32 +241,45 @@ class NoShowConfirmationIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-23 03:00:00', 120, '2026-11-23', 4,
-                    NULL, TRUE, 'ENDED', '2026-11-20 00:00:00', '2026-11-20 00:00:00')
+                    NULL, 'ENDED', '2026-11-20 00:00:00', '2026-11-20 00:00:00')
                 """, hostId);
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
 
     /** 노쇼 후보를 후보 시각에 남기고 그 이벤트 id 를 돌려준다. */
     private long candidate(long studyId, long userId) {
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                + "VALUES (?, ?, 'NO_SHOW_CANDIDATE', ?)", studyId, userId, java.sql.Timestamp.from(CANDIDATE_AT));
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
+                        + "VALUES (?, ?, 'NO_SHOW_CANDIDATE', ?)",
+                studyId,
+                userId,
+                java.sql.Timestamp.from(CANDIDATE_AT));
         return jdbc.queryForObject("SELECT MAX(id) FROM attendance_event", Long.class);
     }
 
     /** 이미 확정된 노쇼 (이전 세션). */
     private void noShow(long studyId, long userId, String occurredAtUtc) {
-        jdbc.update("INSERT INTO attendance_event (study_id, user_id, type, occurred_at) "
-                + "VALUES (?, ?, 'NO_SHOW', ?)", studyId, userId, occurredAtUtc);
+        jdbc.update(
+                "INSERT INTO attendance_event (study_id, user_id, type, occurred_at) " + "VALUES (?, ?, 'NO_SHOW', ?)",
+                studyId,
+                userId,
+                occurredAtUtc);
     }
 
     private void appeal(long eventId, long studyId, long userId, String status) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO appeal (attendance_event_id, study_id, user_id, reason, status, due_at, created_at)
                 VALUES (?, ?, ?, '사정이 있었어요', ?, ?, ?)
-                """, eventId, studyId, userId, status, java.sql.Timestamp.from(APPEAL_DUE),
+                """,
+                eventId,
+                studyId,
+                userId,
+                status,
+                java.sql.Timestamp.from(APPEAL_DUE),
                 java.sql.Timestamp.from(CANDIDATE_AT.plusSeconds(60)));
     }
 

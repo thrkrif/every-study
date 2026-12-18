@@ -9,8 +9,7 @@ public class NotificationSettingId implements Serializable {
     private Long userId;
     private String channel;
 
-    protected NotificationSettingId() {
-    }
+    protected NotificationSettingId() {}
 
     public NotificationSettingId(Long userId, String channel) {
         this.userId = userId;
@@ -19,7 +18,8 @@ public class NotificationSettingId implements Serializable {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof NotificationSettingId other && Objects.equals(userId, other.userId)
+        return o instanceof NotificationSettingId other
+                && Objects.equals(userId, other.userId)
                 && Objects.equals(channel, other.channel);
     }
 

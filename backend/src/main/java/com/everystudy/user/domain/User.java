@@ -1,5 +1,6 @@
 package com.everystudy.user.domain;
 
+import com.everystudy.common.code.RegionCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,11 +10,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * 회원 (DATA-MODEL 3장). 소셜 로그인으로 처음 들어오면 닉네임·직군·지역이 빈 채로 만들어지고,
+ * 회원 (DATA-MODEL 3장). 소셜 로그인으로 처음 들어오면 닉네임·직군·내 지역이 빈 채로 만들어지고,
  * 온보딩에서 셋을 모두 채워야 서비스를 쓸 수 있다.
  */
 @Entity
@@ -32,8 +37,9 @@ public class User {
     @Column(name = "job_code", length = 30)
     private String jobCode;
 
-    @Column(name = "district_code", length = 20)
-    private String districtCode;
+    /** 내 지역(권역 1개 이상, 상한 없음)을 화면 순서로 쉼표로 이어 저장한다 (DATA-MODEL 3장). 정해지지 않았으면 {@code null}. */
+    @Column(name = "region_codes", length = 255)
+    private String regionCodes;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -51,8 +57,7 @@ public class User {
     @Column(name = "withdrawn_at")
     private Instant withdrawnAt;
 
-    protected User() {
-    }
+    protected User() {}
 
     private User(String email, Instant createdAt) {
         this.email = email;
@@ -79,31 +84,42 @@ public class User {
     }
 
     /**
-     * 닉네임·직군·지역을 정한다. 온보딩과 이후 수정이 같은 동작이다.
-     * 값의 형식과 닉네임 중복은 호출한 쪽이 검사한다.
+     * 닉네임·직군·내 지역을 정한다. 온보딩과 이후 수정이 같은 동작이다.
+     * 값의 형식·개수와 닉네임 중복은 호출한 쪽이 검사한다. 내 지역은 순서를 저장하지 않고 화면 순서로 둔다.
      */
-    public void updateProfile(String nickname, String jobCode, String districtCode) {
+    public void updateProfile(String nickname, String jobCode, Collection<String> regionCodes) {
         this.nickname = nickname;
         this.jobCode = jobCode;
-        this.districtCode = districtCode;
+        this.regionCodes = regionCodes.isEmpty()
+                ? null
+                : String.join(
+                        ",",
+                        regionCodes.stream()
+                                .distinct()
+                                .sorted(Comparator.comparingInt(User::regionOrder))
+                                .toList());
+    }
+
+    private static int regionOrder(String code) {
+        return RegionCode.find(code).map(Enum::ordinal).orElse(Integer.MAX_VALUE);
     }
 
     /**
-     * 탈퇴한다. 개인정보를 비우고(닉네임·이메일·직군·지역) 행과 {@code id} 는 남긴다 (PRD 4.1, DATA-MODEL 3장).
+     * 탈퇴한다. 개인정보를 비우고(닉네임·이메일·직군·내 지역) 행과 {@code id} 는 남긴다 (PRD 4.1, DATA-MODEL 3장).
      * 소셜 계정 연결은 호출한 쪽이 지운다.
      */
     public void withdraw(Instant now) {
         this.nickname = null;
         this.email = null;
         this.jobCode = null;
-        this.districtCode = null;
+        this.regionCodes = null;
         this.status = UserStatus.WITHDRAWN;
         this.withdrawnAt = now;
     }
 
-    /** 온보딩(닉네임·직군·지역 입력)을 마쳤는가. */
+    /** 온보딩(닉네임·직군·내 지역 입력)을 마쳤는가. */
     public boolean isOnboarded() {
-        return nickname != null && jobCode != null && districtCode != null;
+        return nickname != null && jobCode != null && regionCodes != null;
     }
 
     public Long getId() {
@@ -118,8 +134,9 @@ public class User {
         return jobCode;
     }
 
-    public String getDistrictCode() {
-        return districtCode;
+    /** 내 지역 코드. 화면 순서이고, 정해지지 않았으면 빈 목록이다. */
+    public List<String> getRegionCodes() {
+        return regionCodes == null ? List.of() : Arrays.asList(regionCodes.split(","));
     }
 
     public String getEmail() {

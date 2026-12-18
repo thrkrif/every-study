@@ -49,5 +49,4 @@ public record TrustProperties(
         @Min(1) @DefaultValue("3") int hostRestrictPoints,
         @Min(1) @DefaultValue("7") int hostRestrictDays,
         @Min(1) @DefaultValue("5") int hostReviewPoints,
-        @Min(1) @DefaultValue("30") int hostLongRestrictDays) {
-}
+        @Min(1) @DefaultValue("30") int hostLongRestrictDays) {}

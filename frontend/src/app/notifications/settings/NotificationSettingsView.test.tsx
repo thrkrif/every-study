@@ -8,7 +8,7 @@ const ME = {
   id: 7,
   nickname: "준비생",
   jobCode: "IT",
-  districtCode: "X",
+  regionCodes: ["X"],
   role: "USER",
   onboarded: true,
   joinedAt: "2026-11-17T00:00:00Z",
@@ -68,24 +68,25 @@ describe("NotificationSettingsView", () => {
     expect(
       await screen.findByRole("switch", { name: "푸시 알림" }),
     ).toBeChecked();
-    expect(screen.getByRole("switch", { name: "이메일" })).not.toBeChecked();
+    expect(
+      screen.queryByRole("switch", { name: "이메일" }),
+    ).not.toBeInTheDocument();
   });
 
   it("끄면 바로 바뀐 것으로 보이고 그 채널만 서버에 보낸다", async () => {
-    mock((body) => json(200, { push: true, email: false, ...body }));
+    mock((body) => json(200, { push: true, email: true, ...body }));
     renderView();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("switch", { name: "이메일" }));
+    await user.click(await screen.findByRole("switch", { name: "푸시 알림" }));
 
-    expect(screen.getByRole("switch", { name: "이메일" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "푸시 알림" })).not.toBeChecked();
     await vi.waitFor(() => {
       const put = fetchMock.mock.calls.find(
         ([, init]) => init?.method === "PUT",
       );
-      expect(JSON.parse(String(put?.[1]?.body))).toEqual({ email: false });
+      expect(JSON.parse(String(put?.[1]?.body))).toEqual({ push: false });
     });
-    expect(screen.getByRole("switch", { name: "푸시 알림" })).toBeChecked();
   });
 
   it("저장에 실패하면 이전 값으로 되돌리고 안내한다", async () => {

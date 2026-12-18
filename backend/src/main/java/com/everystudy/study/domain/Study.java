@@ -48,20 +48,30 @@ public class Study {
     @Column(name = "topic_code", nullable = false, length = 30)
     private String topicCode;
 
-    @Column(name = "district_code", nullable = false, length = 20)
+    /** 권역. 비대면이면 {@code null} (DATA-MODEL 4장). */
+    @Column(name = "district_code", length = 20)
     private String districtCode;
 
-    @Column(name = "place_name", nullable = false, length = 100)
+    // 장소 열은 대면만 채운다. 비대면이면 모두 null 이다 (DB CHECK 가 같이 막는다).
+    @Column(name = "place_name", length = 100)
     private String placeName;
 
-    @Column(name = "place_address", nullable = false, length = 200)
+    @Column(name = "place_address", length = 200)
     private String placeAddress;
 
-    @Column(nullable = false, precision = 9, scale = 6)
+    @Column(precision = 9, scale = 6)
     private BigDecimal latitude;
 
-    @Column(nullable = false, precision = 9, scale = 6)
+    @Column(precision = 9, scale = 6)
     private BigDecimal longitude;
+
+    /** 비대면 회의 링크. 참여자에게만 내준다. 대면이면 {@code null} (PRD 4.2). */
+    @Column(name = "meeting_url", length = 500)
+    private String meetingUrl;
+
+    /** 회의 서비스 코드(예: DISCORD). 링크 호스트로 정해 저장하고 누구나 본다. 대면이면 {@code null}. */
+    @Column(name = "meeting_service", length = 20)
+    private String meetingService;
 
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
@@ -80,9 +90,6 @@ public class Study {
     @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "min_attendance_rate")
     private Integer minAttendanceRate;
-
-    @Column(name = "allow_newcomer", nullable = false)
-    private boolean allowNewcomer;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -114,43 +121,73 @@ public class Study {
     @Column(name = "job_code", nullable = false, length = 30)
     private Set<String> targetJobCodes = new LinkedHashSet<>();
 
-    protected Study() {
-    }
+    protected Study() {}
 
     /** 장소 (카카오맵에서 고른 값). 좌표는 체크인 거리 계산의 기준이다. */
-    public record Place(String name, String address, BigDecimal latitude, BigDecimal longitude) {
+    public record Place(String name, String address, BigDecimal latitude, BigDecimal longitude) {}
+
+    /** 비대면 회의 (PRD 4.2). {@code service} 는 링크 호스트로 정한 서비스 코드다. */
+    public record Meeting(String url, String service) {}
+
+    /**
+     * 진행 방식에 따른 위치. 대면이면 권역과 장소, 비대면이면 회의만 있다.
+     *
+     * @param districtCode 장소 주소로 정한 권역 (대면)
+     */
+    public record Venue(StudyKind kind, String districtCode, Place place, Meeting meeting) {
+
+        public static Venue offline(String districtCode, Place place) {
+            return new Venue(StudyKind.OFFLINE, districtCode, place, null);
+        }
+
+        public static Venue online(Meeting meeting) {
+            return new Venue(StudyKind.ONLINE, null, null, meeting);
+        }
     }
 
-    /** 입장 기준 (PRD 4.7). 최소 출석률이 {@code null} 이면 기준이 없다. */
-    public record EntryCriteria(Integer minAttendanceRate, boolean allowNewcomer) {
-    }
+    /**
+     * 입장 기준 (PRD 4.7). 최소 출석률이 {@code null} 이면 기준이 없다.
+     * 신규는 기준과 관계없이 참여할 수 있어 신규 허용 여부는 없다. DB 의 allow_newcomer 열은 쓰지 않고 기본값으로 남는다.
+     */
+    public record EntryCriteria(Integer minAttendanceRate) {}
 
     /**
      * 새 스터디를 연다. 상태는 {@code ACTIVE} 이고, 주최자를 참여자로 넣는 것은 호출한 쪽이 한다.
      *
      * @param sessionDate {@code startAt} 의 KST 날짜
      */
-    public static Study open(long hostId, String title, String description, String topicCode, String districtCode,
-            Set<String> targetJobCodes, Place place, Instant startAt, int durationMin, LocalDate sessionDate,
-            int capacity, EntryCriteria entryCriteria, Instant now) {
+    public static Study open(
+            long hostId,
+            String title,
+            String description,
+            String topicCode,
+            Venue venue,
+            Set<String> targetJobCodes,
+            Instant startAt,
+            int durationMin,
+            LocalDate sessionDate,
+            int capacity,
+            EntryCriteria entryCriteria,
+            Instant now) {
         Study study = new Study();
         study.hostId = hostId;
-        study.kind = StudyKind.OFFLINE;
+        study.kind = venue.kind();
         study.title = title;
         study.description = description;
         study.topicCode = topicCode;
-        study.districtCode = districtCode;
         study.targetJobCodes = new LinkedHashSet<>(targetJobCodes);
-        study.placeName = place.name();
-        study.placeAddress = place.address();
-        study.latitude = place.latitude();
-        study.longitude = place.longitude();
+        if (venue.kind() == StudyKind.OFFLINE) {
+            study.districtCode = venue.districtCode();
+            study.placeAt(venue.place());
+        } else {
+            study.meetingUrl = venue.meeting().url();
+            study.meetingService = venue.meeting().service();
+        }
         study.startAt = startAt;
         study.durationMin = durationMin;
         study.sessionDate = sessionDate;
         study.capacity = capacity;
         study.minAttendanceRate = entryCriteria.minAttendanceRate();
-        study.allowNewcomer = entryCriteria.allowNewcomer();
         study.status = StudyStatus.ACTIVE;
         study.createdAt = now;
         study.updatedAt = now;
@@ -173,16 +210,34 @@ public class Study {
         this.updatedAt = now;
     }
 
-    /** 일정·장소를 고친다 (PRD 4.2: 주최자 혼자일 때만). {@code sessionDate} 는 {@code startAt} 의 KST 날짜다. */
-    public void reschedule(Instant startAt, int durationMin, LocalDate sessionDate, Place place, Instant now) {
+    /**
+     * 일정(과 대면이면 장소)을 고친다 (PRD 4.2: 주최자 혼자일 때만). {@code sessionDate} 는 {@code startAt} 의 KST 날짜이고,
+     * {@code districtCode} 는 장소 주소로 정한 권역이다. 비대면이면 {@code place}·{@code districtCode} 는 무시한다.
+     */
+    public void reschedule(
+            Instant startAt, int durationMin, LocalDate sessionDate, Place place, String districtCode, Instant now) {
         this.startAt = startAt;
         this.durationMin = durationMin;
         this.sessionDate = sessionDate;
+        if (kind == StudyKind.OFFLINE) {
+            this.districtCode = districtCode;
+            placeAt(place);
+        }
+        this.updatedAt = now;
+    }
+
+    /** 비대면 회의 링크를 바꾼다 (PRD 4.2: 언제든). 대면인지 검사는 호출한 쪽이 끝냈다. */
+    public void changeMeeting(Meeting meeting, Instant now) {
+        this.meetingUrl = meeting.url();
+        this.meetingService = meeting.service();
+        this.updatedAt = now;
+    }
+
+    private void placeAt(Place place) {
         this.placeName = place.name();
         this.placeAddress = place.address();
         this.latitude = place.latitude();
         this.longitude = place.longitude();
-        this.updatedAt = now;
     }
 
     /** 정원을 바꾼다. 범위와 현재 참여자 수 검사는 호출한 쪽이 끝냈다. */
@@ -246,7 +301,20 @@ public class Study {
         return districtCode;
     }
 
+    public StudyKind getKind() {
+        return kind;
+    }
+
+    /** 비대면이면 {@code null}. */
+    public Meeting getMeeting() {
+        return kind == StudyKind.ONLINE ? new Meeting(meetingUrl, meetingService) : null;
+    }
+
+    /** 장소. 비대면이면 {@code null}. */
     public Place getPlace() {
+        if (kind == StudyKind.ONLINE) {
+            return null;
+        }
         return new Place(placeName, placeAddress, latitude, longitude);
     }
 
@@ -267,7 +335,7 @@ public class Study {
     }
 
     public EntryCriteria getEntryCriteria() {
-        return new EntryCriteria(minAttendanceRate, allowNewcomer);
+        return new EntryCriteria(minAttendanceRate);
     }
 
     public Instant getJudgedAt() {

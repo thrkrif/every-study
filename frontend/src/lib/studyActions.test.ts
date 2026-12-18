@@ -8,6 +8,7 @@ import {
   jobCategoryOf,
   leaveConfirmText,
   leftNotice,
+  manageErrorText,
   shouldRefetchAfter,
   type ActionContext,
 } from "./studyActions";
@@ -23,7 +24,17 @@ const BASE = {
   memberCount: 2,
   targetJobCodes: [],
   myState: "NONE",
+  entryCriteria: { minAttendanceRate: null },
 } as unknown as StudyDetail;
+
+const rated = (rate: number) => ({
+  attendanceRate: rate,
+  windowCount: 10,
+  noShow: 0,
+  late: 0,
+  lateCancel: 0,
+  isNewcomer: false,
+});
 
 function context(
   study: Partial<StudyDetail> = {},
@@ -39,6 +50,7 @@ function context(
       ["IT", "IT·개발"],
       ["DESIGN", "디자인"],
     ]),
+    myAttendance: null,
     ...rest,
   };
 }
@@ -132,6 +144,25 @@ describe("actionOf", () => {
       "join-blocked",
     );
   });
+
+  it("출석률이 최소 출석률보다 낮으면 숫자와 함께 막고, 신규이거나 모르면 신청할 수 있다", () => {
+    const study = { entryCriteria: { minAttendanceRate: 70 } };
+    expect(actionOf(context(study, { myAttendance: rated(50) }))).toEqual({
+      kind: "join-blocked",
+      text: "출석률 70% 이상만 참여할 수 있는 스터디예요.\n내 출석률은 50%예요.",
+    });
+    expect(actionOf(context(study, { myAttendance: rated(70) })).kind).toBe(
+      "join",
+    );
+    expect(
+      actionOf(
+        context(study, {
+          myAttendance: { ...rated(0), attendanceRate: null, isNewcomer: true },
+        }),
+      ).kind,
+    ).toBe("join");
+    expect(actionOf(context(study)).kind).toBe("join");
+  });
 });
 
 describe("jobCategoryOf", () => {
@@ -150,8 +181,22 @@ describe("actionErrorText", () => {
   it("오류 코드별 안내를 낸다", () => {
     expect(actionErrorText(error("STUDY_FULL"))).toContain("대기하기");
     expect(actionErrorText(error("ENTRY_CRITERIA_NOT_MET"))).toContain(
-      "입장 기준",
+      "최소 출석률",
     );
+    expect(
+      actionErrorText(error("ENTRY_CRITERIA_NOT_MET"), {
+        minRate: 70,
+        myRate: 55.5,
+      }),
+    ).toBe(
+      "출석률 70% 이상만 참여할 수 있는 스터디예요.\n내 출석률은 55.5%예요.",
+    );
+    expect(
+      actionErrorText(error("ENTRY_CRITERIA_NOT_MET"), {
+        minRate: 70,
+        myRate: null,
+      }),
+    ).toBe("출석률 70% 이상만 참여할 수 있는 스터디예요.");
     expect(actionErrorText(error("LOCK_TIMEOUT"))).toContain("한 번 더");
     expect(actionErrorText(error("JOB_NOT_ALLOWED"))).toContain("희망 직군");
     expect(
@@ -183,13 +228,13 @@ describe("shouldRefetchAfter", () => {
 });
 
 describe("leaveConfirmText", () => {
-  it("참여자: 사전 취소는 영향 없음, 직전 취소는 기록 안내", () => {
-    expect(
-      leaveConfirmText({
-        cancelType: "EARLY",
-        penaltyApplies: false,
-      }).lines.join(" "),
-    ).toContain("영향이 없어요");
+  it("참여자: 사전 취소도 3시간 안 취소의 불이익을 먼저 알리고 지금은 영향 없다고 덧붙인다. 직전 취소는 기록 안내", () => {
+    const early = leaveConfirmText({
+      cancelType: "EARLY",
+      penaltyApplies: false,
+    }).lines;
+    expect(early[0]).toContain("출석률이 깎일 수 있어요");
+    expect(early.join(" ")).toContain("영향이 없어요");
     expect(
       leaveConfirmText({ cancelType: "LATE", penaltyApplies: true }).lines.join(
         " ",
@@ -228,5 +273,27 @@ describe("leftNotice", () => {
     expect(leftNotice({ cancelType: "EARLY" })).toBe("참여를 취소했어요.");
     expect(leftNotice({ outcome: "CANCELLED" })).toBe("스터디를 취소했어요.");
     expect(leftNotice({ outcome: "TRANSFERRED" })).toContain("새 주최자");
+  });
+});
+
+describe("진행 방식에 맞춘 문구 (T-090)", () => {
+  it("비대면 주최를 넘길 때는 장소 대신 회의 링크가 그대로라고 안내한다", () => {
+    const preview = {
+      hostOutcome: "TRANSFERRED" as const,
+      penaltyApplies: false,
+    };
+    expect(leaveConfirmText(preview, true).lines[0]).toContain(
+      "일정과 회의 링크는 그대로예요.",
+    );
+    expect(leaveConfirmText(preview).lines[0]).toContain(
+      "일정과 장소는 그대로예요.",
+    );
+  });
+
+  it("비대면 일정 잠금 오류에는 장소를 말하지 않는다", () => {
+    const locked = new ApiError({ status: 409, code: "SCHEDULE_LOCKED" });
+    expect(manageErrorText(locked, 2, true)).toContain("일정은 바꿀 수 없어요");
+    expect(manageErrorText(locked, 2, true)).not.toContain("장소");
+    expect(manageErrorText(locked, 2)).toContain("일정·장소는 바꿀 수 없어요");
   });
 });

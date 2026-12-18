@@ -1,6 +1,9 @@
 package com.everystudy.study.domain;
 
-/** 진행 방식. MVP 는 대면 고정이고, 비대면을 더할 자리만 둔다 (PRD 4.2). */
+/** 진행 방식 (PRD 4.2). 개설 때 정하고 바꿀 수 없다. */
 public enum StudyKind {
-    OFFLINE
+    /** 대면: 장소에서 만난다. 권역·장소가 있고 위치·코드로 체크인한다. */
+    OFFLINE,
+    /** 비대면: 회의 링크로 만난다. 권역·장소가 없고 주최자 코드로 체크인한다. */
+    ONLINE
 }

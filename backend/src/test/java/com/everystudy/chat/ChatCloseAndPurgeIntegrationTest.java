@@ -68,8 +68,8 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
     void setUp() {
         cleanDatabase(jdbc);
         at(T0);
-        jdbc.update("INSERT INTO user (nickname, role, status, created_at) VALUES ('주최자', 'USER', 'ACTIVE', ?)",
-                utc(T0));
+        jdbc.update(
+                "INSERT INTO user (nickname, role, status, created_at) VALUES ('주최자', 'USER', 'ACTIVE', ?)", utc(T0));
         hostId = jdbc.queryForObject("SELECT MAX(id) FROM user", Long.class);
         studyId = study("ACTIVE");
         roomId = room(studyId);
@@ -89,7 +89,8 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
 
         at("2026-11-25T15:00:00Z");
         tx.executeWithoutResult(s -> publisher.publishEvent(new StudyEnded(studyId)));
-        assertThat(jdbc.queryForMap("SELECT * FROM chat_room WHERE id = ?", roomId).get("closed_at"))
+        assertThat(jdbc.queryForMap("SELECT * FROM chat_room WHERE id = ?", roomId)
+                        .get("closed_at"))
                 .isEqualTo(utc(T0));
     }
 
@@ -151,16 +152,19 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message WHERE room_id = ?", Integer.class, roomId))
                 .isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message WHERE room_id = ?", Integer.class,
-                otherRoom)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_message WHERE room_id = ?", Integer.class, otherRoom))
+                .isEqualTo(1);
     }
 
     @Test
     @DisplayName("한 번에 지우는 건수에 상한이 있어 남은 건은 다음 실행이 이어서 지운다")
     void batchLimit() {
         for (int i = 0; i < 250; i++) {
-            jdbc.update("INSERT INTO chat_message (room_id, sender_id, kind, content, created_at) "
-                    + "VALUES (?, NULL, 'SYSTEM', 'x', ?)", roomId, utc(T0));
+            jdbc.update(
+                    "INSERT INTO chat_message (room_id, sender_id, kind, content, created_at) "
+                            + "VALUES (?, NULL, 'SYSTEM', 'x', ?)",
+                    roomId,
+                    utc(T0));
         }
         tx.executeWithoutResult(s -> publisher.publishEvent(new StudyEnded(studyId)));
         at("2026-12-10T00:00:00Z");
@@ -194,9 +198,9 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
-                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, '2026-11-24', 6, NULL, TRUE, ?, ?, ?)
+                    '경기 수원시 장안구', 37.300000, 127.010000, ?, 120, '2026-11-24', 6, NULL, ?, ?, ?)
                 """, hostId, utc(T0), status, utc(T0), utc(T0));
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
@@ -211,12 +215,20 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
     }
 
     private void messageIn(long room, String content) {
-        jdbc.update("INSERT INTO chat_message (room_id, sender_id, kind, content, created_at) "
-                + "VALUES (?, ?, 'TEXT', ?, ?)", room, hostId, content, utc(T0));
+        jdbc.update(
+                "INSERT INTO chat_message (room_id, sender_id, kind, content, created_at) "
+                        + "VALUES (?, ?, 'TEXT', ?, ?)",
+                room,
+                hostId,
+                content,
+                utc(T0));
     }
 
     private void notice() {
-        jdbc.update("INSERT INTO chat_notice (room_id, content, updated_by, updated_at) VALUES (?, '공지', ?, ?)",
-                roomId, hostId, utc(T0));
+        jdbc.update(
+                "INSERT INTO chat_notice (room_id, content, updated_by, updated_at) VALUES (?, '공지', ?, ?)",
+                roomId,
+                hostId,
+                utc(T0));
     }
 }

@@ -21,6 +21,8 @@ body {
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
   font-weight: var(--text-body-weight);
+  /* 문구의 줄바꿈 문자(\n)를 화면에서도 줄바꿈으로 보인다 (DESIGN 7장). 연속 공백은 하나로 줄인다 */
+  white-space: pre-line;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

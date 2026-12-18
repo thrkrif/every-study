@@ -16,7 +16,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record AdminProperties(@DefaultValue List<String> emails) {
 
     boolean isAdminEmail(String email) {
-        return email != null && emails.stream().anyMatch(admin -> admin.strip().toLowerCase(Locale.ROOT)
-                .equals(email.strip().toLowerCase(Locale.ROOT)));
+        return email != null
+                && emails.stream()
+                        .anyMatch(admin -> admin.strip()
+                                .toLowerCase(Locale.ROOT)
+                                .equals(email.strip().toLowerCase(Locale.ROOT)));
     }
 }

@@ -6,5 +6,4 @@ package com.everystudy.user.service;
  * @param role      역할 이름 ({@code USER}, {@code ADMIN})
  * @param onboarded 온보딩(닉네임·직군·지역)을 마쳤는가
  */
-public record SocialUser(long userId, String role, boolean onboarded) {
-}
+public record SocialUser(long userId, String role, boolean onboarded) {}

@@ -36,23 +36,26 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChatRoomService {
 
     /** 방 상태. {@code notice} 는 없으면 {@code null}. */
-    public record RoomView(String status, Notice notice, long unreadCount) {
-    }
+    public record RoomView(String status, Notice notice, long unreadCount) {}
 
-    public record Notice(String content, Instant updatedAt) {
-    }
+    public record Notice(String content, Instant updatedAt) {}
 
     /**
      * 메시지 한 건. 내가 차단한 사람의 메시지는 {@code hidden}, 운영자가 지운 메시지는 {@code deleted} 이고 둘 다
      * {@code content} 가 {@code null} 이다. 시스템 메시지는 {@code senderId} 가 {@code null} 이다.
      */
-    public record MessageView(long id, String kind, Long senderId, String senderNickname, String content,
-            boolean hidden, boolean deleted, Instant createdAt) {
-    }
+    public record MessageView(
+            long id,
+            String kind,
+            Long senderId,
+            String senderNickname,
+            String content,
+            boolean hidden,
+            boolean deleted,
+            Instant createdAt) {}
 
     /** 이전 대화 한 페이지. 최근 것부터이고, {@code nextCursor} 는 다음 요청의 {@code before} 값이다. */
-    public record MessagePage(List<MessageView> items, String nextCursor) {
-    }
+    public record MessagePage(List<MessageView> items, String nextCursor) {}
 
     private final StudySessions sessions;
     private final ChatRoomRepository rooms;
@@ -63,8 +66,14 @@ public class ChatRoomService {
     private final TimeProvider time;
     private final ApplicationEventPublisher events;
 
-    ChatRoomService(StudySessions sessions, ChatRoomRepository rooms, ChatMessageRepository messages,
-            ChatNoticeRepository notices, ChatReadRepository reads, UserDirectory users, TimeProvider time,
+    ChatRoomService(
+            StudySessions sessions,
+            ChatRoomRepository rooms,
+            ChatMessageRepository messages,
+            ChatNoticeRepository notices,
+            ChatReadRepository reads,
+            UserDirectory users,
+            TimeProvider time,
             ApplicationEventPublisher events) {
         this.events = events;
         this.sessions = sessions;
@@ -79,7 +88,8 @@ public class ChatRoomService {
     @Transactional(readOnly = true)
     public RoomView room(long studyId, long userId) {
         ChatRoom room = roomOfMember(studyId, userId);
-        Notice notice = notices.findById(room.getId()).map(n -> new Notice(n.getContent(), n.getUpdatedAt()))
+        Notice notice = notices.findById(room.getId())
+                .map(n -> new Notice(n.getContent(), n.getUpdatedAt()))
                 .orElse(null);
         return new RoomView(room.getStatus().name(), notice, reads.unreadCount(room.getId(), userId));
     }
@@ -87,17 +97,21 @@ public class ChatRoomService {
     @Transactional(readOnly = true)
     public MessagePage history(long studyId, long userId, Long before, int size) {
         ChatRoom room = openRoomOfMember(studyId, userId);
-        List<ChatMessage> rows = messages.findBefore(room.getId(), before == null ? Long.MAX_VALUE : before,
-                PageRequest.of(0, size + 1));
+        List<ChatMessage> rows = messages.findBefore(
+                room.getId(), before == null ? Long.MAX_VALUE : before, PageRequest.of(0, size + 1));
         boolean hasNext = rows.size() > size;
         List<ChatMessage> page = hasNext ? rows.subList(0, size) : rows;
 
-        Set<Long> senderIds = page.stream().map(ChatMessage::getSenderId).filter(id -> id != null)
+        Set<Long> senderIds = page.stream()
+                .map(ChatMessage::getSenderId)
+                .filter(id -> id != null)
                 .collect(Collectors.toSet());
         Set<Long> blocked = reads.blockedAmong(userId, senderIds);
         Map<Long, PublicUser> senders = users.findPublic(senderIds);
-        List<MessageView> items = page.stream().map(m -> view(m, blocked, senders)).toList();
-        return new MessagePage(items, hasNext ? String.valueOf(page.get(page.size() - 1).getId()) : null);
+        List<MessageView> items =
+                page.stream().map(m -> view(m, blocked, senders)).toList();
+        return new MessagePage(
+                items, hasNext ? String.valueOf(page.get(page.size() - 1).getId()) : null);
     }
 
     /** 공지를 고정·수정한다. 현재 주최자가 {@code ACTIVE} 참여자일 때만 된다 (PLAN X-13). */
@@ -138,13 +152,20 @@ public class ChatRoomService {
         boolean deleted = m.isDeleted();
         String content = hidden || deleted ? null : m.getContent();
         String kind = m.getKind() == ChatMessageKind.SYSTEM ? "SYSTEM" : "TEXT";
-        return new MessageView(m.getId(), kind, senderId, sender == null ? null : sender.nickname(), content, hidden,
-                deleted, m.getCreatedAt());
+        return new MessageView(
+                m.getId(),
+                kind,
+                senderId,
+                sender == null ? null : sender.nickname(),
+                content,
+                hidden,
+                deleted,
+                m.getCreatedAt());
     }
 
     private StudySessions.Session memberSession(long studyId, long userId) {
-        StudySessions.Session session = sessions.read(studyId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        StudySessions.Session session =
+                sessions.read(studyId, userId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
@@ -165,7 +186,8 @@ public class ChatRoomService {
     }
 
     private ChatRoom openRoom(long studyId) {
-        ChatRoom room = rooms.findByStudyId(studyId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+        ChatRoom room =
+                rooms.findByStudyId(studyId).orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         if (room.getStatus() == ChatRoomStatus.CLOSED) {
             throw new BusinessException(ChatErrorCode.CHAT_CLOSED);
         }

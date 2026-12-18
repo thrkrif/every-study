@@ -1,6 +1,5 @@
 package com.everystudy.study.service;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.everystudy.common.error.BusinessException;
 import com.everystudy.common.error.CommonErrorCode;
 import com.everystudy.common.random.RandomSource;
@@ -25,6 +24,7 @@ import com.everystudy.study.repository.StudyRepository;
 import com.everystudy.study.repository.StudyWaitingRepository;
 import com.everystudy.trust.service.AttendanceEventRecorder;
 import com.everystudy.trust.service.HostPenaltyRecorder;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -53,8 +53,7 @@ public class StudyLeaveService {
      * 나가기 결과. 참여자는 {@code cancelType} 만, 주최자는 {@code outcome} 만 담긴다(없는 쪽은 응답에서 생략).
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Left(CancelType cancelType, HostOutcome outcome) {
-    }
+    public record Left(CancelType cancelType, HostOutcome outcome) {}
 
     /**
      * 나가기 사전 조회 (API 4장). 참여자는 {@code cancelType}, 주최자는 {@code hostOutcome} 이 담긴다(없는 쪽은 생략).
@@ -63,8 +62,7 @@ public class StudyLeaveService {
      *                       (PRD 4.13B)
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Preview(CancelType cancelType, HostOutcome hostOutcome, boolean penaltyApplies) {
-    }
+    public record Preview(CancelType cancelType, HostOutcome hostOutcome, boolean penaltyApplies) {}
 
     private final StudyRepository studies;
     private final StudyMemberRepository members;
@@ -80,10 +78,19 @@ public class StudyLeaveService {
     private final RandomSource random;
     private final ApplicationEventPublisher eventPublisher;
 
-    StudyLeaveService(StudyRepository studies, StudyMemberRepository members, StudyWaitingRepository waiting,
-            HostTransferRepository transfers, AttendanceEventRecorder events, HostPenaltyRecorder penalties,
-            NotificationRecorder notifications, WaitingNotifier waitingNotifier, StudyProperties properties,
-            StudyLockProperties lock, TimeProvider time, RandomSource random,
+    StudyLeaveService(
+            StudyRepository studies,
+            StudyMemberRepository members,
+            StudyWaitingRepository waiting,
+            HostTransferRepository transfers,
+            AttendanceEventRecorder events,
+            HostPenaltyRecorder penalties,
+            NotificationRecorder notifications,
+            WaitingNotifier waitingNotifier,
+            StudyProperties properties,
+            StudyLockProperties lock,
+            TimeProvider time,
+            RandomSource random,
             ApplicationEventPublisher eventPublisher) {
         this.studies = studies;
         this.members = members;
@@ -208,8 +215,8 @@ public class StudyLeaveService {
         if (otherActiveMembers(study.getId(), hostId).isEmpty()) {
             return new Preview(null, HostOutcome.CANCELLED, false);
         }
-        return new Preview(null, HostOutcome.TRANSFERRED,
-                penalties.isLeaveWithinPenaltyWindow(study.getStartAt(), now));
+        return new Preview(
+                null, HostOutcome.TRANSFERRED, penalties.isLeaveWithinPenaltyWindow(study.getStartAt(), now));
     }
 
     /** 남은 참여자: 주최자를 뺀 {@code ACTIVE} 참여자 (참여 순서). */
@@ -238,10 +245,15 @@ public class StudyLeaveService {
     private void notifyNewHost(Study study, long newHostId, Instant now) {
         Instant endsAt = study.getStartAt().plusSeconds(study.getDurationMin() * 60L);
         String key = "HOST_ASSIGNED:" + study.getId() + ":" + newHostId + ":" + now.toEpochMilli();
-        notifications.record(NotificationRequest.allChannels(newHostId, NotificationType.HOST_ASSIGNED,
-                study.getId(), "새 주최자가 되었어요",
+        notifications.record(NotificationRequest.allChannels(
+                newHostId,
+                NotificationType.HOST_ASSIGNED,
+                study.getId(),
+                "새 주최자가 되었어요",
                 "'" + abbreviate(study.getTitle()) + "' 의 주최자가 나가 새 주최자로 배정되었어요. 일정과 장소는 그대로예요.",
-                key, now, endsAt));
+                key,
+                now,
+                endsAt));
     }
 
     /** 파투를 대기자에게 알린다. 참여자는 주최자뿐이었으므로 알릴 사람은 대기자뿐이다. 시작 시각이 지나면 의미가 없다. */
@@ -250,8 +262,15 @@ public class StudyLeaveService {
         String body = "'" + abbreviate(study.getTitle()) + "' 은(는) 주최자가 나가 취소되었어요.";
         for (StudyWaiting waiter : waiting.findByStudyId(study.getId())) {
             String key = "STUDY_CANCELLED:" + study.getId() + ":" + waiter.getUserId();
-            notifications.record(NotificationRequest.allChannels(waiter.getUserId(), NotificationType.STUDY_CANCELLED,
-                    study.getId(), title, body, key, now, study.getStartAt()));
+            notifications.record(NotificationRequest.allChannels(
+                    waiter.getUserId(),
+                    NotificationType.STUDY_CANCELLED,
+                    study.getId(),
+                    title,
+                    body,
+                    key,
+                    now,
+                    study.getStartAt()));
         }
     }
 

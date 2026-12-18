@@ -38,7 +38,6 @@ jobs:
           . tools/git-policy.sh
           check_branch_name "$HEAD_REF"
           check_pr_base "$HEAD_REF" "$BASE_REF"
-          check_no_mvp_hook .claude/settings.json "$BASE_REF"
 
       - name: 커밋 메시지 (Conventional Commits)
         env:
@@ -116,7 +115,7 @@ jobs:
       - name: 설치본(.claude/hooks)이 원본과 같은지
         run: |
           set -e
-          for f in _lib.sh guard-bash.sh guard-bash-mvp.sh guard-files.sh run-guard.sh; do
+          for f in _lib.sh guard-bash.sh guard-files.sh run-guard.sh; do
             cmp "tools/hooks-src/$f" ".claude/hooks/$f" \
               || { echo "::error::설치본이 원본과 다름: $f — 사람이 'bash tools/hooks-ctl.sh install' 후 함께 커밋하세요"; exit 1; }
           done
@@ -185,6 +184,10 @@ jobs:
           distribution: temurin
           java-version: '21'   # ADR-0001 확정값. 변경 시 함께 수정
       - uses: gradle/actions/setup-gradle@v4
+      # 포맷이 어긋나면 테스트를 돌리기 전에 바로 실패한다 (palantir-java-format, ADR-0001).
+      - name: 포맷 검사 (Spotless)
+        working-directory: backend
+        run: ./gradlew spotlessCheck
       # 단위·통합 테스트를 따로 실행해 어느 층이 실패했는지 바로 보이게 한다 (ARCHITECTURE 8.1).
       - name: 단위·슬라이스 테스트
         working-directory: backend
@@ -229,6 +232,17 @@ jobs:
         run: bash tools/tests/remote-deploy.sh
 
 
+  # ── 프로젝트 2. pre-commit 포맷 검사 스크립트 (tools/spotless-staged-check.sh) ─
+  precommit-scripts:
+    name: precommit-scripts (포맷 검사 스크립트 자체 테스트)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 포맷 검사 스크립트 자체 테스트 (Gradle 은 가짜)
+        run: bash tools/tests/spotless-staged-check.sh
+
+
   # ── 필수 상태 검사용 집계 ─────────────────────────────────
   # 서버 규칙에는 이 job("CI 통과") 하나만 필수로 지정하면 된다.
   # 건너뛴 job(skipped)은 통과로, 실패·취소는 실패로 본다. 프로젝트 job 을 더하면 needs 에도 넣는다.
@@ -236,7 +250,7 @@ jobs:
   ci-pass:
     name: CI 통과
     if: always()
-    needs: [policy, secrets, docs, hooks, migrations, changes, backend, frontend, deploy-scripts]
+    needs: [policy, secrets, docs, hooks, migrations, changes, backend, frontend, deploy-scripts, precommit-scripts]
     runs-on: ubuntu-latest
     steps:
       - name: 결과 집계

@@ -143,7 +143,10 @@ export function MyStudiesView({ now = () => new Date() }: ViewProps) {
                 study={study}
                 now={current}
                 districtLabel={
-                  districtLabels.get(study.districtCode) ?? study.districtCode
+                  study.districtCode === null
+                    ? "비대면"
+                    : (districtLabels.get(study.districtCode) ??
+                      study.districtCode)
                 }
               />
             </li>

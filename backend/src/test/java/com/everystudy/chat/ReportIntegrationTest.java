@@ -43,10 +43,18 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void setUp() {
         cleanDatabase(jdbc);
-        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(7001L, "admin@example.com")).getCookie("access_token");
-        reporter = FakeSocialProvider.login(mvc, "kakao", kakaoUser(7002L, null)).getCookie("access_token");
-        outsider = FakeSocialProvider.login(mvc, "kakao", kakaoUser(7003L, null)).getCookie("access_token");
-        csrf = mvc.get().uri("/api/v1/me").cookie(admin).exchange().getResponse().getCookie("XSRF-TOKEN");
+        admin = FakeSocialProvider.login(mvc, "kakao", kakaoUser(7001L, "admin@example.com"))
+                .getCookie("access_token");
+        reporter =
+                FakeSocialProvider.login(mvc, "kakao", kakaoUser(7002L, null)).getCookie("access_token");
+        outsider =
+                FakeSocialProvider.login(mvc, "kakao", kakaoUser(7003L, null)).getCookie("access_token");
+        csrf = mvc.get()
+                .uri("/api/v1/me")
+                .cookie(admin)
+                .exchange()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
         adminId = idOf("kakao", 7001L);
         reporterId = idOf("kakao", 7002L);
         outsiderId = idOf("kakao", 7003L);
@@ -61,11 +69,12 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     void fileAndDuplicate() {
         assertThat(report(reporter, "STUDY", studyId, "SPAM_AD", null)).hasStatus(201);
         assertCode(report(reporter, "STUDY", studyId, "ABUSE", null), 409, "ALREADY_REPORTED");
+        member(outsiderId);
         assertThat(report(reporter, "USER", outsiderId, "HARASSMENT", "불쾌한 말")).hasStatus(201);
         long message = message(outsiderId, "TEXT", null);
-        member(outsiderId);
         assertThat(report(reporter, "MESSAGE", message, "ABUSE", null)).hasStatus(201);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM report", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM report", Integer.class))
+                .isEqualTo(3);
     }
 
     @Test
@@ -79,6 +88,34 @@ class ReportIntegrationTest extends IntegrationTestSupport {
         assertThat(report(reporter, "USER", 999999L, "ABUSE", null)).hasStatus(404);
         assertThat(report(reporter, "MESSAGE", 999999L, "ABUSE", null)).hasStatus(404);
         assertThat(report(reporter, "STUDY", studyId, "OTHER", "상세")).hasStatus(201);
+    }
+
+    @Test
+    @DisplayName("사용자 신고는 이미 시작한 스터디에 함께 있었던 사람만 하고, 아니면 403 이다 (시작 전에 나간 사람은 함께 있지 않았다)")
+    void userReportNeedsSharedStartedStudy() {
+        // 함께 참여한 적 없음
+        assertCode(report(reporter, "USER", outsiderId, "ABUSE", null), 403, "FORBIDDEN");
+
+        // 함께 참여했지만 아직 시작 전
+        member(outsiderId);
+        jdbc.update("UPDATE study SET start_at = DATE_ADD(NOW(6), INTERVAL 1 DAY) WHERE id = ?", studyId);
+        assertCode(report(reporter, "USER", outsiderId, "ABUSE", null), 403, "FORBIDDEN");
+
+        // 시작 전에 나갔으면 시작 뒤에도 함께 있지 않았다
+        jdbc.update("UPDATE study SET start_at = DATE_SUB(NOW(6), INTERVAL 2 HOUR) WHERE id = ?", studyId);
+        jdbc.update(
+                "UPDATE study_member SET status = 'LEFT', left_at = DATE_SUB(NOW(6), INTERVAL 3 HOUR) "
+                        + "WHERE study_id = ? AND user_id = ?",
+                studyId,
+                outsiderId);
+        assertCode(report(reporter, "USER", outsiderId, "ABUSE", null), 403, "FORBIDDEN");
+
+        // 시작 뒤에 나갔으면 함께 있었다
+        jdbc.update(
+                "UPDATE study_member SET left_at = DATE_SUB(NOW(6), INTERVAL 1 HOUR) WHERE study_id = ? AND user_id = ?",
+                studyId,
+                outsiderId);
+        assertThat(report(reporter, "USER", outsiderId, "ABUSE", null)).hasStatus(201);
     }
 
     @Test
@@ -101,9 +138,11 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     @DisplayName("신고 큐는 기본이 열린 신고이고 대상 요약이 붙는다. 반려·처리 완료는 사유 필수, 한 번만, 감사 로그가 남는다")
     void queueAndHandle() throws Exception {
         report(reporter, "STUDY", studyId, "SPAM_AD", null);
+        member(outsiderId);
         report(reporter, "USER", outsiderId, "ABUSE", null);
 
-        MvcTestResult queue = mvc.get().uri("/api/v1/admin/reports").cookie(admin).exchange();
+        MvcTestResult queue =
+                mvc.get().uri("/api/v1/admin/reports").cookie(admin).exchange();
         assertThat(queue).hasStatus(200);
         assertThat((List<String>) JsonPath.read(body(queue), "$.items[*].targetSummary"))
                 .containsExactly("외부인", "모각코");
@@ -120,29 +159,53 @@ class ReportIntegrationTest extends IntegrationTestSupport {
         assertThat(handle(second, "resolve", "경고 조치함")).hasStatus(200);
         assertThat(handle(999999, "resolve", "없음")).hasStatus(404);
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'REPORT_DISMISS'",
-                Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'REPORT_RESOLVE'",
-                Integer.class)).isEqualTo(1);
-        assertThat((List<Integer>) JsonPath.read(body(mvc.get().uri("/api/v1/admin/reports").cookie(admin)
-                .exchange()), "$.items[*].id")).isEmpty();
-        assertThat((List<Integer>) JsonPath.read(body(mvc.get().uri("/api/v1/admin/reports?status=all")
-                .cookie(admin).exchange()), "$.items[*].id")).containsExactly(first, second);
-        assertThat(mvc.get().uri("/api/v1/admin/reports?status=nope").cookie(admin).exchange()).hasStatus(400);
-        assertThat(mvc.get().uri("/api/v1/admin/reports").cookie(reporter).exchange()).hasStatus(403);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'REPORT_DISMISS'", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'REPORT_RESOLVE'", Integer.class))
+                .isEqualTo(1);
+        assertThat((List<Integer>) JsonPath.read(
+                        body(mvc.get()
+                                .uri("/api/v1/admin/reports")
+                                .cookie(admin)
+                                .exchange()),
+                        "$.items[*].id"))
+                .isEmpty();
+        assertThat((List<Integer>) JsonPath.read(
+                        body(mvc.get()
+                                .uri("/api/v1/admin/reports?status=all")
+                                .cookie(admin)
+                                .exchange()),
+                        "$.items[*].id"))
+                .containsExactly(first, second);
+        assertThat(mvc.get()
+                        .uri("/api/v1/admin/reports?status=nope")
+                        .cookie(admin)
+                        .exchange())
+                .hasStatus(400);
+        assertThat(mvc.get().uri("/api/v1/admin/reports").cookie(reporter).exchange())
+                .hasStatus(403);
     }
 
     private MvcTestResult report(Cookie user, String type, long targetId, String reason, String detail) {
         String json = "{\"targetType\":\"" + type + "\",\"targetId\":" + targetId + ",\"reason\":\"" + reason + "\""
                 + (detail == null ? "" : ",\"detail\":\"" + detail + "\"") + "}";
-        return mvc.post().uri("/api/v1/reports").cookie(user, csrf).header("X-XSRF-TOKEN", csrf.getValue())
-                .contentType("application/json").content(json).exchange();
+        return mvc.post()
+                .uri("/api/v1/reports")
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType("application/json")
+                .content(json)
+                .exchange();
     }
 
     private MvcTestResult handle(long id, String action, String note) {
-        return mvc.post().uri("/api/v1/admin/reports/" + id + "/" + action).cookie(admin, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue()).contentType("application/json")
-                .content("{\"note\":\"" + note + "\"}").exchange();
+        return mvc.post()
+                .uri("/api/v1/admin/reports/" + id + "/" + action)
+                .cookie(admin, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType("application/json")
+                .content("{\"note\":\"" + note + "\"}")
+                .exchange();
     }
 
     private static void assertCode(MvcTestResult result, int status, String code) {
@@ -154,7 +217,9 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     }
 
     private long idOf(String provider, long providerUserId) {
-        return jdbc.queryForObject("SELECT user_id FROM social_account WHERE provider_user_id = ?", Long.class,
+        return jdbc.queryForObject(
+                "SELECT user_id FROM social_account WHERE provider_user_id = ?",
+                Long.class,
                 Long.toString(providerUserId));
     }
 
@@ -162,10 +227,10 @@ class ReportIntegrationTest extends IntegrationTestSupport {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
-                    min_attendance_rate, allow_newcomer, status, created_at, updated_at)
+                    min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
                     '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-30 03:00:00', 120, '2026-11-30', 6,
-                    NULL, TRUE, 'ACTIVE', NOW(6), NOW(6))
+                    NULL, 'ACTIVE', NOW(6), NOW(6))
                 """, reporterId);
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         jdbc.update("INSERT INTO chat_room (study_id, status, created_at) VALUES (?, 'OPEN', NOW(6))", id);
@@ -174,13 +239,20 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     }
 
     private void member(long userId) {
-        jdbc.update("INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', NOW(6))",
-                studyId, userId);
+        jdbc.update(
+                "INSERT INTO study_member (study_id, user_id, status, joined_at) VALUES (?, ?, 'ACTIVE', NOW(6))",
+                studyId,
+                userId);
     }
 
     private long message(Long senderId, String kind, String deletedAt) {
-        jdbc.update("INSERT INTO chat_message (room_id, sender_id, kind, content, deleted_at, created_at) "
-                + "VALUES (?, ?, ?, '내용', ?, NOW(6))", roomId, senderId, kind, deletedAt);
+        jdbc.update(
+                "INSERT INTO chat_message (room_id, sender_id, kind, content, deleted_at, created_at) "
+                        + "VALUES (?, ?, ?, '내용', ?, NOW(6))",
+                roomId,
+                senderId,
+                kind,
+                deletedAt);
         return jdbc.queryForObject("SELECT MAX(id) FROM chat_message", Long.class);
     }
 }

@@ -25,15 +25,19 @@ class CheckinController {
 
     /** 위치 체크인. 이미 했으면 처음 결과를 {@code 200} 으로 돌려준다(멱등). */
     @PostMapping("/checkins")
-    CheckinService.Result checkIn(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    CheckinService.Result checkIn(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody CheckinRequest request) {
-        return checkins.checkInByLocation(id, user.userId(), request.latitude(), request.longitude(),
-                request.accuracyForStorage());
+        return checkins.checkInByLocation(
+                id, user.userId(), request.latitude(), request.longitude(), request.accuracyForStorage());
     }
 
     /** 코드 체크인. 위치 권한 거부·GPS 실패 시의 대체 수단이다. 이미 했으면 처음 결과를 {@code 200} 으로 돌려준다(멱등). */
     @PostMapping("/checkins/code")
-    CheckinService.Result checkInByCode(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+    CheckinService.Result checkInByCode(
+            @AuthenticationPrincipal LoginUser user,
+            @PathVariable long id,
             @Valid @RequestBody CheckinCodeRequest request) {
         return checkins.checkInByCode(id, user.userId(), request.code());
     }

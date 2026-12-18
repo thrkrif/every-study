@@ -19,8 +19,8 @@ public class SocialUserService {
     private final TimeProvider time;
     private final AdminProperties admins;
 
-    public SocialUserService(UserRepository users, SocialAccountRepository socialAccounts, TimeProvider time,
-            AdminProperties admins) {
+    public SocialUserService(
+            UserRepository users, SocialAccountRepository socialAccounts, TimeProvider time, AdminProperties admins) {
         this.users = users;
         this.socialAccounts = socialAccounts;
         this.time = time;
@@ -40,7 +40,8 @@ public class SocialUserService {
         SocialProvider socialProvider = SocialProvider.find(provider)
                 .orElseThrow(() -> new IllegalArgumentException("지원하지 않는 소셜 공급자: " + provider));
 
-        User user = socialAccounts.findByProviderAndProviderUserId(socialProvider, providerUserId)
+        User user = socialAccounts
+                .findByProviderAndProviderUserId(socialProvider, providerUserId)
                 .map(account -> users.findById(account.getUserId()).orElseThrow())
                 .orElseGet(() -> register(socialProvider, providerUserId, verifiedEmail));
         user.refreshEmail(verifiedEmail);

@@ -25,21 +25,21 @@ type Props = {
 /** 신고 실패를 안내 문구로 바꾼다 (서버 코드 기준) */
 function failureText(error: unknown): string {
   if (isApiError(error, "ALREADY_REPORTED")) {
-    return "이미 신고한 대상이에요. 운영자가 확인하고 있어요.";
+    return "이미 신고한 대상이에요.\n운영자가 확인하고 있어요.";
   }
   if (isApiError(error, "RATE_LIMITED")) {
-    return "신고를 너무 많이 보냈어요. 잠시 뒤 다시 시도해 주세요.";
+    return "신고를 너무 많이 보냈어요.\n잠시 뒤 다시 시도해 주세요.";
   }
   if (isApiError(error, "NOT_FOUND")) {
-    return "신고할 대상을 찾을 수 없어요. 이미 삭제됐을 수 있어요.";
+    return "신고할 대상을 찾을 수 없어요.\n이미 삭제됐을 수 있어요.";
   }
   if (isApiError(error, "FORBIDDEN")) {
     return "이 대상은 신고할 수 없어요.";
   }
   if (isApiError(error, "VALIDATION_FAILED")) {
-    return "내용을 다시 확인해 주세요. 내 메시지나 나 자신은 신고할 수 없어요.";
+    return "내용을 다시 확인해 주세요.\n내 메시지나 나 자신은 신고할 수 없어요.";
   }
-  return "신고를 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  return "신고를 보내지 못했어요.\n잠시 뒤 다시 시도해 주세요.";
 }
 
 /**
@@ -77,7 +77,7 @@ export function ReportForm({
   if (sent) {
     return (
       <div className={styles.done} role="status">
-        <p>신고를 접수했어요. 운영자가 확인해요.</p>
+        <p>신고를 접수했어요.{"\n"}운영자가 확인할게요.</p>
         <div className={styles.actions}>
           <Button onClick={onClose}>닫기</Button>
         </div>

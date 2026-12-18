@@ -8,5 +8,4 @@ import org.springframework.boot.test.context.SpringBootTest;
  * 컨텍스트를 공유한다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-public abstract class WebSocketIntegrationTestSupport extends IntegrationTestSupport {
-}
+public abstract class WebSocketIntegrationTestSupport extends IntegrationTestSupport {}

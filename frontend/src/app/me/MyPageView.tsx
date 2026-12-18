@@ -1,5 +1,6 @@
 "use client";
 
+import { districtsOf, regionLabels } from "@/lib/api/meta";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -80,10 +81,13 @@ export function MyPageView() {
 
   const me = session.me;
   const jobs = meta.data ? codeNames(meta.data.jobs) : undefined;
-  const regions = meta.data ? codeNames(meta.data.regions) : undefined;
+  const regions = regionLabels(
+    me.regionCodes,
+    meta.data ? districtsOf(meta.data.regions) : [],
+  );
   const facts = [
     me.jobCode ? (jobs?.get(me.jobCode) ?? me.jobCode) : null,
-    me.districtCode ? (regions?.get(me.districtCode) ?? me.districtCode) : null,
+    regions.length > 0 ? regions.join(" · ") : null,
   ].filter((fact): fact is string => fact !== null);
   const items = records.data?.pages.flatMap((page) => page.items) ?? [];
 

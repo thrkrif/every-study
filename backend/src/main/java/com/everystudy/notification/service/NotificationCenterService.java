@@ -26,12 +26,16 @@ public class NotificationCenterService {
         this.time = time;
     }
 
-    public record Item(long id, NotificationType type, Long studyId, String title, String body, boolean read,
-            Instant notifiedAt) {
-    }
+    public record Item(
+            long id,
+            NotificationType type,
+            Long studyId,
+            String title,
+            String body,
+            boolean read,
+            Instant notifiedAt) {}
 
-    public record Page(List<Item> items, String nextCursor) {
-    }
+    public record Page(List<Item> items, String nextCursor) {}
 
     @Transactional(readOnly = true)
     public Page list(long userId, String cursor, int size) {
@@ -60,10 +64,17 @@ public class NotificationCenterService {
     @Transactional
     public void markRead(long userId, long notificationId) {
         Instant now = time.now();
-        Notification notification = notifications.findById(notificationId)
+        Notification notification = notifications
+                .findById(notificationId)
                 .filter(n -> n.getUserId() == userId && n.isVisibleAt(now))
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         notification.markRead(now);
+    }
+
+    /** 보이는 알림 중 안 읽은 수. 아직 보이지 않는 예약 알림은 세지 않는다. */
+    @Transactional(readOnly = true)
+    public long unreadCount(long userId) {
+        return notifications.countUnreadVisible(userId, time.now());
     }
 
     /** 보이는 알림을 모두 읽음으로. */
@@ -73,7 +84,13 @@ public class NotificationCenterService {
     }
 
     private static Item item(Notification n) {
-        return new Item(n.getId(), NotificationType.valueOf(n.getType()), n.getStudyId(), n.getTitle(), n.getBody(),
-                n.getReadAt() != null, n.getVisibleAt());
+        return new Item(
+                n.getId(),
+                NotificationType.valueOf(n.getType()),
+                n.getStudyId(),
+                n.getTitle(),
+                n.getBody(),
+                n.getReadAt() != null,
+                n.getVisibleAt());
     }
 }

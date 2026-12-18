@@ -1,20 +1,31 @@
 import { apiFetch } from "./client";
 
-/** `POST /studies` 요청 (API 4장 개설 요청). */
+/** 진행 방식 (PRD 4.2) */
+export type StudyKind = "OFFLINE" | "ONLINE";
+
+/**
+ * `POST /studies` 요청 (API 4장 개설 요청). 지역(권역)은 보내지 않는다. 서버가 장소 주소로 정한다.
+ * 대면은 `place`, 비대면은 `meetingUrl` 만 보낸다.
+ */
 export type CreateStudyInput = {
+  kind: StudyKind;
   title: string;
   description: string;
   topicCode: string;
-  districtCode: string;
   /** 직군 대분류. 비우면 직군 무관 */
   targetJobCodes: string[];
-  place: { name: string; address: string; latitude: number; longitude: number };
+  place?: {
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  };
+  meetingUrl?: string;
   /** ISO-8601 UTC */
   startAt: string;
   durationMin: number;
   capacity: number;
   minAttendanceRate: number | null;
-  allowNewcomer: boolean;
 };
 
 export function createStudy(input: CreateStudyInput): Promise<{ id: number }> {
@@ -47,15 +58,18 @@ export type StudyHost = {
 
 export type EntryCriteria = {
   minAttendanceRate: number | null;
-  allowNewcomer: boolean;
 };
 
 /** 목록의 한 항목 (`GET /studies`) */
 export type StudySummary = {
   id: number;
+  kind: StudyKind;
   title: string;
   topicCode: string;
-  districtCode: string;
+  /** 권역. 비대면이면 null */
+  districtCode: string | null;
+  /** 비대면의 회의 서비스 코드(예: DISCORD). 대면이면 null */
+  meetingService: string | null;
   startAt: string;
   durationMin: number;
   capacity: number;
@@ -72,11 +86,15 @@ export type StudySort = "latest" | "deadline";
 
 /** 목록 조건 (API 4장 목록 조회). 비운 값은 보내지 않는다 */
 export type StudyFilters = {
-  regionCode?: string;
+  /** 이 권역들의 대면 스터디. 비대면은 이 조건과 관계없이 나온다 (PRD 4.3) */
+  regionCodes?: string[];
+  kind?: StudyKind;
   topicCode?: string;
   jobCode?: string;
   myJob?: boolean;
   includeClosed?: boolean;
+  /** 이 날짜(KST, YYYY-MM-DD)에 시작하는 스터디만 */
+  date?: string;
   sort: StudySort;
 };
 
@@ -88,11 +106,14 @@ export function fetchStudies(
   signal?: AbortSignal,
 ): Promise<StudyPage> {
   const params = new URLSearchParams();
-  if (filters.regionCode) params.set("regionCode", filters.regionCode);
+  if (filters.regionCodes && filters.regionCodes.length > 0)
+    params.set("regionCodes", filters.regionCodes.join(","));
+  if (filters.kind) params.set("kind", filters.kind);
   if (filters.topicCode) params.set("topicCode", filters.topicCode);
   if (filters.jobCode) params.set("jobCode", filters.jobCode);
   if (filters.myJob) params.set("myJob", "true");
   if (filters.includeClosed) params.set("includeClosed", "true");
+  if (filters.date) params.set("date", filters.date);
   params.set("sort", filters.sort);
   params.set("size", String(STUDY_PAGE_SIZE));
   if (cursor) params.set("cursor", cursor);
@@ -110,7 +131,15 @@ export type MyState = "NONE" | "MEMBER" | "WAITING" | "HOST";
 /** 상세 (`GET /studies/{id}`). 비회원도 열람한다 */
 export type StudyDetail = StudySummary & {
   description: string;
-  place: { name: string; address: string; latitude: number; longitude: number };
+  /** 대면의 장소. 비대면이면 null */
+  place: {
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  } | null;
+  /** 비대면 회의 링크. 참여자·주최자에게만 있다 (PRD 4.2) */
+  meetingUrl: string | null;
   sessionDate: string;
   status: "ACTIVE" | "ENDED" | "CANCELLED";
   members: StudyMember[];
@@ -175,6 +204,8 @@ export function fetchLeavePreview(id: number): Promise<LeavePreview> {
 export type UpdateStudyInput = {
   title?: string;
   description?: string;
+  /** 비대면 회의 링크. 언제든 바꿀 수 있다 */
+  meetingUrl?: string;
   /** 일정·장소는 주최자 혼자이고 시작 전일 때만 보낼 수 있다 */
   startAt?: string;
   durationMin?: number;

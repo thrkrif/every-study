@@ -10,7 +10,7 @@ const me = (role: "USER" | "ADMIN") => ({
   id: 1,
   nickname: "운영자",
   jobCode: "IT",
-  districtCode: "X",
+  regionCodes: ["X"],
   role,
   onboarded: true,
   joinedAt: "2026-11-01T00:00:00Z",
@@ -24,7 +24,6 @@ const appeal = (id: number, over: Record<string, unknown> = {}) => ({
   applicantNickname: "신청자",
   verdictType: "NO_SHOW_CANDIDATE",
   reason: `사유 ${id}`,
-  hostOpinion: "의견 있음",
   status: "OPEN",
   dueAt: "2026-11-25T03:00:00Z",
   createdAt: "2026-11-23T05:00:00Z",
@@ -95,12 +94,12 @@ describe("AdminAppealsView", () => {
     ).toBe(false);
   });
 
-  it("열린 이의의 사유와 주최자 의견을 보여 준다", async () => {
+  it("열린 이의의 사유를 보여 준다", async () => {
     mock("ADMIN", [{ items: [appeal(5)], nextCursor: null }]);
     renderView();
 
     expect(await screen.findByText("사유 5")).toBeInTheDocument();
-    expect(screen.getByText("의견 있음")).toBeInTheDocument();
+    expect(screen.queryByText("주최자 의견")).not.toBeInTheDocument();
     expect(screen.getByText(/신청자 · 모각코 · 노쇼 후보/)).toBeInTheDocument();
   });
 
