@@ -26,7 +26,8 @@
 }
 
 .chip[data-phase="CLOSED"],
-.chip[data-phase="ENDED"] {
+.chip[data-phase="ENDED"],
+.chip[data-phase="CANCELLED"] {
   background: var(--color-neutral-bg);
   color: var(--color-ink-sub);
 }

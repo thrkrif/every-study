@@ -4,7 +4,7 @@ import { useState } from "react";
 import { isApiError } from "@/lib/api/errors";
 import {
   REPORT_DETAIL_MAX,
-  REPORT_REASONS,
+  reportReasonsFor,
   fileReport,
   type ReportReason,
   type ReportTargetType,
@@ -96,7 +96,7 @@ export function ReportForm({
       <p className={styles.title}>{targetLabel}을 신고할까요?</p>
       <ChoiceChips
         legend="신고 사유"
-        choices={REPORT_REASONS}
+        choices={reportReasonsFor(targetType)}
         value={reason}
         onChange={(value) => setReason(value as ReportReason)}
       />

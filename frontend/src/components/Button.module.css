@@ -8,7 +8,14 @@
   border: 1px solid transparent;
   font-size: var(--text-body-size);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+/* 채움 버튼(width 100%)과 한 줄에 놓여도 보조·글자 버튼이 줄어들어 글자가 세로로 쌓이지 않게 한다 */
+.button[data-variant="secondary"],
+.button[data-variant="text"] {
+  flex-shrink: 0;
 }
 
 .button[data-variant="primary"] {

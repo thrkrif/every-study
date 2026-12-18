@@ -1,6 +1,7 @@
 // 상세 화면의 참여·대기·나가기 버튼을 정하는 규칙 (PLAN T-024, API 4장, DESIGN 6장 상세).
 // 화면(React)과 분리해 두어 상태 조합을 표로 검증한다.
 import { ApiError } from "./api/errors";
+import { hasFinished } from "./studyFormat";
 import type { CodeOption } from "./api/meta";
 import type {
   CancelType,
@@ -85,6 +86,10 @@ export function actionOf(context: ActionContext): StudyAction {
           ? "열리지 않은 스터디예요."
           : "끝난 스터디예요.",
     };
+  }
+  if (hasFinished(study, now)) {
+    // 진행 시간이 끝나면 서버의 종료 처리(KST 자정)를 기다리지 않고 끝난 것으로 보인다 (T-103)
+    return { kind: "none", text: "끝난 스터디예요." };
   }
   if (context.session === "loading") return { kind: "none", text: "" };
   if (context.session === "anonymous") return { kind: "login" };

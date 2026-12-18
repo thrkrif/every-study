@@ -22,6 +22,15 @@ export const REPORT_REASONS: readonly { value: ReportReason; label: string }[] =
     { value: "OTHER", label: "기타" },
   ];
 
+/** 대상에 맞는 사유만. "부적절한 모집"은 스터디(모집글) 신고에만 보인다 (T-103) */
+export function reportReasonsFor(
+  targetType: ReportTargetType,
+): readonly { value: ReportReason; label: string }[] {
+  return targetType === "STUDY"
+    ? REPORT_REASONS
+    : REPORT_REASONS.filter((item) => item.value !== "INAPPROPRIATE_RECRUIT");
+}
+
 export const REPORT_DETAIL_MAX = 500;
 
 export function fileReport(
