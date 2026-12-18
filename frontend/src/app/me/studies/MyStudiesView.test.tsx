@@ -195,7 +195,9 @@ describe("MyStudiesView", () => {
     renderView();
     await screen.findByText("스터디 1");
 
-    await userEvent.click(screen.getByRole("radio", { name: "주최" }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: "내가 개설한 모임" }),
+    );
     expect(await screen.findByText("스터디 5")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("radio", { name: "전체" }));

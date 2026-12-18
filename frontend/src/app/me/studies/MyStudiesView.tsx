@@ -101,8 +101,8 @@ export function MyStudiesView({ now = () => new Date() }: ViewProps) {
         hideLegend
         choices={[
           { value: ALL, label: "전체" },
-          { value: "host", label: "주최" },
-          { value: "member", label: "참여" },
+          { value: "host", label: "내가 개설한 모임" },
+          { value: "member", label: "내가 참여한 모임" },
         ]}
         value={role}
         onChange={setRole}

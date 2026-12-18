@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.91"
+version: "0.92"
 based_on:
   - docs/PRD.md@0.32
   - docs/ARCHITECTURE.md@0.27
@@ -351,6 +351,9 @@ based_on:
   - FR: FR-0302, FR-1001, FR-1101
 
 - [x] T-104 [BE] 진행 시간이 지난 스터디는 지난 모임으로
+  - FR: FR-1001
+
+- [x] T-105 [FE] 내 스터디 역할 칩을 "내가 개설한 모임·내가 참여한 모임"으로
   - FR: FR-1001
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
