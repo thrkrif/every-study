@@ -19,6 +19,7 @@ const BASE = {
   id: 1,
   status: "ACTIVE",
   startAt: "2026-11-20T05:00:00Z",
+  durationMin: 120,
   checkinOpensAt: "2026-11-20T04:50:00Z",
   capacity: 4,
   memberCount: 2,
@@ -295,5 +296,21 @@ describe("진행 방식에 맞춘 문구 (T-090)", () => {
     expect(manageErrorText(locked, 2, true)).toContain("일정은 바꿀 수 없어요");
     expect(manageErrorText(locked, 2, true)).not.toContain("장소");
     expect(manageErrorText(locked, 2)).toContain("일정·장소는 바꿀 수 없어요");
+  });
+});
+
+describe("진행 시간이 끝난 스터디 (T-103)", () => {
+  it("참여자·주최자 모두에게 끝났다고만 보인다 (나가기·참여 버튼 없음)", () => {
+    // 3시간 전에 시작한 2시간짜리. 서버는 아직 ACTIVE 다
+    const finished = {
+      startAt: "2026-11-17T22:00:00Z",
+      status: "ACTIVE" as const,
+    };
+    for (const myState of ["MEMBER", "HOST", "NONE"] as const) {
+      expect(actionOf(context({ ...finished, myState }))).toEqual({
+        kind: "none",
+        text: "끝난 스터디예요.",
+      });
+    }
   });
 });

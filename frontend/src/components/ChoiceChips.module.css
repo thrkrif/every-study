@@ -34,15 +34,14 @@
   cursor: pointer;
 }
 
-/* 고르기 전후로 칩 너비가 같아야 줄바꿈이 흔들리지 않는다.
-   체크 표시는 왼쪽 여백 안에 겹쳐 두고, 글자 굵기는 바꾸지 않는다 */
+/* 목록 위 "내 지역" 칩과 같은 모양: 좌우 여백이 같고, 고르면 글자 앞에 같은 크기의 체크가 붙는다 (T-103, 사용자 요청) */
 .face {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--touch-min);
-  padding: 0 var(--space-5);
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-chip);
   background: var(--color-surface);
@@ -58,12 +57,6 @@
 
 .input:checked + .face::before {
   content: "✓";
-  position: absolute;
-  left: 7px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: var(--text-caption-size);
-  line-height: 1;
 }
 
 .input:focus-visible + .face {
