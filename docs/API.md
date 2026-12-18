@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.54"
+version: "0.55"
 based_on:
-  - docs/PRD.md@0.32
+  - docs/PRD.md@0.33
   - docs/ARCHITECTURE.md@0.27
   - docs/DATA-MODEL.md@0.45
 covers:
@@ -376,10 +376,12 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 | `GET /api/v1/studies/{id}/chat/messages?before=&size=` | 참여자 | FR-1201 | 이전 대화 (커서). 차단한 사용자 메시지는 숨김 처리 표시 |
 | `PUT /api/v1/studies/{id}/chat/notice` | 주최자 | FR-1202 | 공지 고정·수정 |
 | `PUT /api/v1/studies/{id}/chat/read` | 참여자 | FR-1203 | `{ "lastReadMessageId": 123 }` |
+| `GET /api/v1/me/chat-rooms` | 회원 | FR-1206 | 채팅 목록과 헤더 배지 (아래 **채팅 목록**). 페이징 없음 |
 
 - **방 상태** 응답: `{ status, notice: { content, updatedAt } | null, unreadCount }`. 참여자(`ACTIVE`)만 쓴다: 스터디 없음 `404`, 참여자 아님·나간 사람 `403`. 닫힌 방도 상태는 준다(`status: "CLOSED"`).
 - **이전 대화**: `before`(메시지 id, 1 이상, 없으면 맨 끝)보다 앞선 메시지를 **최근 것부터** `size`(1~100, 기본 30)건. 응답 `{ items: [{ id, kind, senderId, senderNickname, content, hidden, deleted, createdAt }], nextCursor }`이고 `nextCursor`는 다음 요청의 `before`로 넘길 문자열(더 없으면 `null`). `kind`는 `TEXT`/`SYSTEM`(시스템 메시지는 `senderId`가 `null`). 내가 차단한 사람의 메시지는 `hidden: true`, 운영자가 지운 메시지는 `deleted: true`이고 둘 다 `content`가 `null`이다. 닫힌 방은 `409 CHAT_CLOSED`.
 - **공지**: `{ "content": "..." }`(공백 제외 1~500자)를 보내면 고정하고, 다시 보내면 고쳐 쓴다(지우는 API는 없다). 응답 `{ content, updatedAt }`. 현재 주최자이면서 `ACTIVE` 참여자일 때만 되고, 시작 후 나간 주최자는 `403`이다 (PLAN X-13). 닫힌 방은 `409 CHAT_CLOSED`.
+- **채팅 목록** (`GET /me/chat-rooms`, PRD 4.12 v0.33): 내가 `ACTIVE` 참여자(주최 포함)이고 방이 `OPEN`인 것만. 응답 `{ "totalUnread": 4, "items": [ { "studyId", "title", "kind", "topicCode", "districtCode", "startAt", "unreadCount", "lastMessage": { "id", "kind", "senderNickname", "mine", "content", "hidden", "deleted", "createdAt" } | null } ] }`. `lastMessage`는 그 방의 가장 최근 메시지이고 모양은 이전 대화와 같다(차단한 사람의 메시지는 `hidden: true`이고 `content`는 비운다, 지워진 메시지는 `deleted: true`). 탈퇴한 보낸 사람은 `senderNickname: null`. 정렬은 `lastMessage.createdAt` 최근 순, 메시지가 없는 방은 그 뒤에 `startAt` 빠른 순. `unreadCount`는 방 상태의 것과 같은 규칙(DATA-MODEL `chat_read_state`), `totalUnread`는 그 합이다. 방이 없으면 `{ "totalUnread": 0, "items": [] }`.
 - **읽음**: `lastReadMessageId`(0 이상)를 올리기만 하고 방의 마지막 메시지 번호를 넘으면 그 번호로 맞춘다. `204`. 닫힌 방은 `409 CHAT_CLOSED`.
 - **차단**(7장 `blocks`): `PUT`·`DELETE` 모두 `204`이고 멱등이다. 자기 자신은 `400 VALIDATION_FAILED`, 없는 사용자는 `404`.
 
