@@ -120,6 +120,24 @@ class MyStudyIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("진행 시간(2시간)이 지난 스터디는 서버 종료 처리 전(ACTIVE)이어도 지난 모임이고, 진행 중이면 다가오는 모임이다")
+    void finishedByTimeIsPast() {
+        long finished = study(hostId, inHours(-3), 4, "ACTIVE");
+        long running = study(hostId, inHours(-1), 4, "ACTIVE");
+
+        assertThat(list(host, "?state=upcoming"))
+                .bodyJson()
+                .extractingPath("$.items[*].id")
+                .asArray()
+                .containsExactly((int) running);
+        assertThat(list(host, "?state=past"))
+                .bodyJson()
+                .extractingPath("$.items[*].id")
+                .asArray()
+                .containsExactly((int) finished);
+    }
+
+    @Test
     @DisplayName("나간 스터디와 대기 중인 스터디는 내 스터디가 아니다")
     void leftAndWaitingAreExcluded() {
         long left = study(hostId, inHours(48), 4, "ACTIVE");
