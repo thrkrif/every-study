@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.88"
+version: "0.89"
 based_on:
   - docs/PRD.md@0.32
   - docs/ARCHITECTURE.md@0.27
@@ -362,11 +362,11 @@ based_on:
 | 번호 | 내용 | 필요한 작업 |
 |---|---|---|
 | H-1 | 카카오·구글 OAuth 앱 등록(로컬 리다이렉트 URI), JWT 서명 키. 등록할 값과 환경변수 이름은 `backend/README.md` "소셜 로그인 준비" | T-004 |
-| H-2 | 카카오맵 JavaScript 키와 로컬 도메인 제한. **로컬 동작 확인(2026-12-15)**: 사람이 카카오맵 사용 설정을 켜고 JavaScript SDK 도메인에 `http://192.168.219.102:3000`(휴대폰으로 보는 로컬 주소)을 더해, 로컬에서 실제 지도와 장소 검색이 동작한다(예시 장소 대신). 운영 도메인 동작은 출시 점검(T-067)에서 본다. 이전 기록 — **일부 보류(2026-11-18)**: 키와 JavaScript SDK 도메인은 등록했고, 카카오맵 사용 설정은 운영 준비 때 켠다. 그 전까지 개발 서버(`next dev`)와 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드한 임시 배포는 지도 대신 예시 장소를 보여 준다(`frontend/src/lib/devPlaces.ts`) | T-010 |
+| H-2 | 카카오맵 JavaScript 키와 로컬 도메인 제한. **완료(2026-12-18)**: 운영(`https://every-study.kr`)에서도 실제 지도와 장소 검색이 동작하는 것을 사람이 확인했다. 운영 빌드는 GitHub Actions 변수 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 키를 넣고, `NEXT_PUBLIC_SAMPLE_PLACES`는 지웠다(`deploy/CD.md` 5번). **로컬 동작 확인(2026-12-15)**: 사람이 카카오맵 사용 설정을 켜고 JavaScript SDK 도메인에 `http://192.168.219.102:3000`(휴대폰으로 보는 로컬 주소)을 더해, 로컬에서 실제 지도와 장소 검색이 동작한다(예시 장소 대신). 이전 기록 — **일부 보류(2026-11-18)**: 키와 JavaScript SDK 도메인은 등록했고, 카카오맵 사용 설정은 운영 준비 때 켠다. 그 전까지 개발 서버(`next dev`)와 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드한 임시 배포는 지도 대신 예시 장소를 보여 준다(`frontend/src/lib/devPlaces.ts`) | T-010 |
 | H-3 | VAPID 키 쌍 | T-042 |
 | H-4 | **확인됨(2026-11-16)**: GitHub 룰셋으로 main·develop에 PR 필수, 필수 검사 `CI 통과`, 삭제·force push 금지를 적용 (저장소 공개 전환) | T-001 |
 | H-6 | 서버(또는 임시 호스트·터널), 도메인, DNS, TLS 인증서. **진행(2026-11-23)**: 도메인 `every-study.kr` 구매 완료. **완료(2026-12-10)**: AWS EC2(서울)·탄력적 IP·가비아 DNS A 레코드(`app`, `api`, `@`) 설정. TLS 는 Caddy 가 자동 발급 | T-013, T-065 |
-| H-7 | 배포 도메인을 카카오맵 허용 도메인과 OAuth 리다이렉트 URI에 등록. **진행(2026-12-10)**: OAuth 리다이렉트 URI와 구글·카카오 JavaScript 도메인(루트 `https://every-study.kr`)은 사람이 등록했다. 카카오맵 허용 도메인은 H-2 키를 받을 때 등록한다 | T-013 |
+| H-7 | 배포 도메인을 카카오맵 허용 도메인과 OAuth 리다이렉트 URI에 등록. **진행(2026-12-10)**: OAuth 리다이렉트 URI와 구글·카카오 JavaScript 도메인(루트 `https://every-study.kr`)은 사람이 등록했다. 카카오맵 허용 도메인은 H-2 키를 받을 때 등록한다. **완료(2026-12-18)**: 카카오맵 JavaScript SDK 도메인에 루트를 등록해 운영에서 지도가 동작한다 | T-013 |
 | H-8 | 에이전트의 develop 병합 허용(`guard-bash`, `gh pr merge` 는 develop 대상만)을 유지할지 판단: 함께 작업하는 사람이 생기거나 실제 사용자를 받기 전에, 허용을 조이려면 `tools/hooks-src/guard-bash.sh` 의 병합 규칙을 바꾸고 사람이 `! bash tools/hooks-ctl.sh install` 로 반영 | T-068 |
 
 ## 6. 위험

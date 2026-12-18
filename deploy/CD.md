@@ -125,8 +125,8 @@ GitHub는 저장소 설정에 따라 OIDC `sub`를 두 형식 중 하나로 보�
 | `AWS_DEPLOY_ROLE_ARN` | 위 4번 역할의 ARN (`arn:aws:iam::<계정ID>:role/every-study-github-deploy`) |
 | `EC2_INSTANCE_ID` | `i-...` (인스턴스 ID) |
 | `APP_DOMAIN` | `every-study.kr` |
-| `NEXT_PUBLIC_SAMPLE_PLACES` | 지도 키가 없는 동안 `true`. 키가 생기면 비운다 |
-| `NEXT_PUBLIC_KAKAO_MAP_APP_KEY` | (선택) 카카오맵 JavaScript 키. 브라우저에 공개되는 키다 |
+| `NEXT_PUBLIC_KAKAO_MAP_APP_KEY` | 카카오맵 JavaScript 키(REST·Admin 키가 아니다). 브라우저에 공개되는 키라 Secrets가 아니라 Variables에 두고, 카카오 콘솔의 JavaScript SDK 도메인 제한으로 보호한다 |
+| `NEXT_PUBLIC_SAMPLE_PLACES` | (선택) 지도 키 없이 시험하는 임시 환경에서만 `true`(지도 대신 예시 장소). 운영에서는 두지 않는다 |
 | `BUILD_RUNNER` | (선택) 비우면 Arm 러너(`ubuntu-24.04-arm`). Arm 러너를 쓸 수 없으면 `ubuntu-latest`로 두면 에뮬레이션으로 빌드한다(훨씬 느리다) |
 
 `NEXT_PUBLIC_*`는 프론트 이미지를 **빌드할 때** 굳는다. 값을 바꾸면 프론트를 다시 배포해야 반영된다.
