@@ -19,7 +19,11 @@ import org.springframework.stereotype.Repository;
 public class MyStudyRepository {
 
     /** @param upcoming {@code true} 면 진행 중({@code ACTIVE}), {@code false} 면 끝난 것(종료·파투) */
-    public record Condition(long userId, MyRole role, boolean upcoming, Cursor cursor, int size) {}
+    /**
+     * @param now 진행 시간이 끝났는지 가르는 지금 시각. 다가오는 목록은 아직 끝나지 않은 진행 중(`ACTIVE`) 스터디, 지난 목록은
+     *     종료·파투이거나 진행 시간(시작 + 진행 시간)이 지난 스터디다 (T-104)
+     */
+    public record Condition(long userId, MyRole role, boolean upcoming, Cursor cursor, int size, Instant now) {}
 
     /** 직전 페이지의 마지막 항목. */
     public record Cursor(Instant startAt, long id) {}
@@ -62,7 +66,13 @@ public class MyStudyRepository {
                 .addValue("userId", condition.userId())
                 .addValue("limit", condition.size() + 1);
 
-        sql.append(condition.upcoming() ? " AND s.status = 'ACTIVE'" : " AND s.status IN ('ENDED', 'CANCELLED')");
+        // 서버의 종료 처리는 KST 자정이라(PRD 4.14), 진행 시간이 끝난 스터디는 그 전에도 지난 모임으로 본다 (T-104)
+        String finished = "DATE_ADD(s.start_at, INTERVAL s.duration_min MINUTE) <= :now";
+        sql.append(
+                condition.upcoming()
+                        ? " AND s.status = 'ACTIVE' AND NOT (" + finished + ")"
+                        : " AND (s.status IN ('ENDED', 'CANCELLED') OR " + finished + ")");
+        params.addValue("now", utc(condition.now()));
         if (condition.role() == MyRole.HOST) {
             sql.append(" AND s.host_id = :userId");
         } else if (condition.role() == MyRole.MEMBER) {
