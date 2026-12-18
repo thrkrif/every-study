@@ -68,7 +68,7 @@ class ChatRoomListIntegrationTest extends IntegrationTestSupport {
             member(id, meId, "ACTIVE");
         }
         member(left, meId, "LEFT");
-        member(others, friendId, "ACTIVE");
+        // others 는 친구만 참여한 방이다 (study() 가 주최자를 참여자로 넣는다)
         message(roomOf(older), friendId, "TEXT", "먼저 온 말");
         message(roomOf(newer), friendId, "TEXT", "나중에 온 말");
         message(roomOf(closed), friendId, "TEXT", "닫힌 방");
