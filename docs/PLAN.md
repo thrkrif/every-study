@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.90"
+version: "0.91"
 based_on:
   - docs/PRD.md@0.32
   - docs/ARCHITECTURE.md@0.27
   - docs/DATA-MODEL.md@0.45
-  - docs/API.md@0.53
+  - docs/API.md@0.54
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -349,6 +349,9 @@ based_on:
 
 - [x] T-103 [FE] 끝난 스터디 표시와 신고 폼·칩·상태 칩 화면 다듬기
   - FR: FR-0302, FR-1001, FR-1101
+
+- [x] T-104 [BE] 진행 시간이 지난 스터디는 지난 모임으로
+  - FR: FR-1001
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰
