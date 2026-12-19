@@ -127,6 +127,23 @@ public class StudySessions {
                 .toList();
     }
 
+    /**
+     * {@code studyIds} 중 진행 시간(시작 + 진행 시간)이 {@code now} 까지 끝난 스터디. 채팅방을 끝나는 시각에 닫을 때 쓴다
+     * (PRD 4.14 v0.34, PLAN T-108). 상태는 보지 않는다(종료·파투는 이미 이벤트로 닫힌다).
+     */
+    @Transactional(readOnly = true)
+    public List<Long> finishedAmong(Collection<Long> studyIds, Instant now) {
+        if (studyIds.isEmpty()) {
+            return List.of();
+        }
+        return studies.findAllById(studyIds).stream()
+                .filter(s ->
+                        !s.getStartAt().plusSeconds(s.getDurationMin() * 60L).isAfter(now))
+                .map(Study::getId)
+                .sorted()
+                .toList();
+    }
+
     /** 지금 {@code ACTIVE} 인 참여자 ID (주최자 포함, 참여 순서). */
     @Transactional(readOnly = true)
     public List<Long> activeMemberIds(long studyId) {

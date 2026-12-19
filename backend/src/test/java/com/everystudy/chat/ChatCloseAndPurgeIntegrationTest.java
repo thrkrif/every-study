@@ -3,6 +3,7 @@ package com.everystudy.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.everystudy.chat.service.ChatPurgeService;
+import com.everystudy.chat.service.ChatRoomCloseService;
 import com.everystudy.study.event.StudyCancelled;
 import com.everystudy.study.event.StudyEnded;
 import com.everystudy.support.IntegrationTestSupport;
@@ -60,6 +61,9 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
     @Autowired
     ChatPurgeService purge;
 
+    @Autowired
+    ChatRoomCloseService closer;
+
     private long hostId;
     private long studyId;
     private long roomId;
@@ -92,6 +96,33 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForMap("SELECT * FROM chat_room WHERE id = ?", roomId)
                         .get("closed_at"))
                 .isEqualTo(utc(T0));
+    }
+
+    @Test
+    @DisplayName("진행 시간(2시간)이 끝나는 시각에 방을 닫고, 그 전에는 열어 둔다. 다시 돌려도 처음 닫은 값 그대로 (T-108)")
+    void closesWhenSessionFinishes() {
+        // 같은 날 3시간 뒤에 시작하는 다른 스터디는 그대로 열려 있어야 한다
+        long later = study("ACTIVE");
+        jdbc.update("UPDATE study SET start_at = ? WHERE id = ?", utc("2026-11-24T18:00:00Z"), later);
+        long laterRoom = room(later);
+
+        at("2026-11-24T16:59:59Z");
+        assertThat(closer.closeFinished()).isZero();
+        assertThat(status(roomId)).isEqualTo("OPEN");
+
+        at("2026-11-24T17:00:00Z");
+        assertThat(closer.closeFinished()).isEqualTo(1);
+        Map<String, Object> room = jdbc.queryForMap("SELECT * FROM chat_room WHERE id = ?", roomId);
+        assertThat(room).containsEntry("status", "CLOSED");
+        assertThat(room.get("closed_at")).isEqualTo(utc("2026-11-24T17:00:00Z"));
+        assertThat(room.get("purge_after")).isEqualTo(utc("2026-12-01T17:00:00Z"));
+        assertThat(status(laterRoom)).isEqualTo("OPEN");
+
+        at("2026-11-24T17:05:00Z");
+        assertThat(closer.closeFinished()).isZero();
+        assertThat(jdbc.queryForMap("SELECT * FROM chat_room WHERE id = ?", roomId)
+                        .get("closed_at"))
+                .isEqualTo(utc("2026-11-24T17:00:00Z"));
     }
 
     @Test
@@ -180,6 +211,10 @@ class ChatCloseAndPurgeIntegrationTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("SELECT purged_at FROM chat_room WHERE id = ?", LocalDateTime.class, roomId))
                 .isNotNull();
         assertThat(purge.purgeDueRooms()).isZero();
+    }
+
+    private String status(long room) {
+        return jdbc.queryForObject("SELECT status FROM chat_room WHERE id = ?", String.class, room);
     }
 
     private int count(String table) {

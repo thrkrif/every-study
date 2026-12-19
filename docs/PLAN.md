@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.95"
+version: "0.96"
 based_on:
-  - docs/PRD.md@0.33
-  - docs/ARCHITECTURE.md@0.27
-  - docs/DATA-MODEL.md@0.45
-  - docs/API.md@0.55
+  - docs/PRD.md@0.34
+  - docs/ARCHITECTURE.md@0.28
+  - docs/DATA-MODEL.md@0.46
+  - docs/API.md@0.56
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -361,6 +361,16 @@ based_on:
 
 - [x] T-107 [FE] 헤더 채팅과 채팅 목록 화면
   - FR: FR-1206
+
+- [x] T-108 [BE] 채팅방을 스터디가 끝나는 시각에 닫기
+  - FR: FR-1201
+
+- [ ] T-109 [FE] 채팅방에 닫히는 시각 안내
+  - 선행: T-108 · 결정 D-30
+  - 참조: PRD 4.12·4.14 v0.34, DESIGN 6장 채팅방
+  - 완료: 열린 방 위에 "이 채팅방은 스터디가 끝나는 (오늘 오후 3:00)에 닫혀요. 닫힌 뒤에는 대화를 볼 수 없어요." · 테스트: 열린 방에 안내, 닫힌 방·나간 사람에게는 없음
+  - FR: FR-1201
+  - 문서: DESIGN 6장 채팅방
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰
