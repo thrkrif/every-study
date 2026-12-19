@@ -136,10 +136,16 @@ async function fillUntilReview(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("checkbox", { name: "IT·개발" }));
   await next(user);
 
-  await user.click(screen.getByRole("radio", { name: "20일 금" }));
-  await user.click(screen.getByRole("radio", { name: "오후" }));
-  await user.click(screen.getByRole("radio", { name: "2시" }));
-  await user.click(screen.getByRole("radio", { name: "30분" }));
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "날짜" }),
+    "2026-11-20",
+  );
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "오전/오후" }),
+    "PM",
+  );
+  await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
+  await user.selectOptions(screen.getByRole("combobox", { name: "분" }), "30");
   await next(user);
 
   await user.type(screen.getByLabelText("장소 검색"), "수원역");
@@ -220,9 +226,15 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
-    await user.click(screen.getByRole("radio", { name: "20일 금" }));
-    await user.click(screen.getByRole("radio", { name: "오후" }));
-    await user.click(screen.getByRole("radio", { name: "2시" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "날짜" }),
+      "2026-11-20",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "오전/오후" }),
+      "PM",
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
     await next(user);
 
     await user.click(screen.getByRole("radio", { name: "비대면" }));
@@ -286,20 +298,17 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
 
-    const dates = within(
-      screen.getByRole("group", { name: "날짜" }),
-    ).getAllByRole("radio");
-    expect(dates).toHaveLength(15);
-    expect(
-      screen.getByRole("radio", { name: "18일 수 · 오늘" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "2일 수" })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("radio", { name: "3일 목" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("radio", { name: "17일 화" }),
-    ).not.toBeInTheDocument();
+    const select = screen.getByRole("combobox", { name: "날짜" });
+    const labels = within(select)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(labels).toHaveLength(15);
+    // 기본은 오늘이다 (T-111)
+    expect(select).toHaveValue("2026-11-18");
+    expect(labels[0]).toBe("11월 18일 (수) · 오늘");
+    expect(labels).toContain("12월 2일 (수)");
+    expect(labels).not.toContain("12월 3일 (목)");
+    expect(labels).not.toContain("11월 17일 (화)");
   });
 
   it("오늘 이미 지난 시각이면 다음으로 넘어가지 않는다", async () => {
@@ -314,9 +323,15 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
-    await user.click(screen.getByRole("radio", { name: "18일 수 · 오늘" }));
-    await user.click(screen.getByRole("radio", { name: "오전" }));
-    await user.click(screen.getByRole("radio", { name: "9시" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "날짜" }),
+      "2026-11-18",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "오전/오후" }),
+      "AM",
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "9");
     await next(user);
 
     expect(
@@ -339,8 +354,11 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
-    await user.click(screen.getByRole("radio", { name: "20일 금" }));
-    await user.click(screen.getByRole("radio", { name: "2시" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "날짜" }),
+      "2026-11-20",
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
     await next(user);
     await user.type(screen.getByLabelText("장소 검색"), "기흥");
     await user.click(screen.getByRole("button", { name: "찾기" }));
