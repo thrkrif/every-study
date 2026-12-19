@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
-import { ChoiceChips } from "@/components/ChoiceChips";
 import { PlacePicker } from "@/components/PlacePicker";
+import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
@@ -469,12 +469,9 @@ function ScheduleSection({
         참여자가 한 명이라도 생기면 {online ? "일정은" : "일정과 장소는"} 바꿀
         수 없어요.
       </p>
-      <ChoiceChips
-        legend="날짜"
-        choices={dates.map((item) => ({
-          value: item.date,
-          label: `${item.day}일 ${item.weekday}${item.isToday ? " · 오늘" : ""}`,
-        }))}
+      <DateSelect
+        label="날짜"
+        options={dates}
         value={date}
         onChange={edit(setDate)}
       />

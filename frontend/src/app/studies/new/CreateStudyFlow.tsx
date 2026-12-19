@@ -9,6 +9,7 @@ import { CheckChips } from "@/components/CheckChips";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { PlacePicker } from "@/components/PlacePicker";
 import { ProgressSteps } from "@/components/ProgressSteps";
+import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
@@ -128,7 +129,8 @@ function CreateStudyForm({
   const [description, setDescription] = useState("");
   const [topic, setTopic] = useState<string>();
   const [targetJobs, setTargetJobs] = useState<string[]>([]);
-  const [date, setDate] = useState<string>();
+  // 기본은 오늘 (T-111, 사용자 요청)
+  const [date, setDate] = useState<string | undefined>(() => dates[0]?.date);
   const [period, setPeriod] = useState<"AM" | "PM">("PM");
   const [hour12, setHour12] = useState<number>();
   const [minute, setMinute] = useState<number>(0);
@@ -381,12 +383,9 @@ function CreateStudyForm({
                 {pickedDateLabel(dates, date)} · {formatClock(minuteOfDay)}
               </p>
             )}
-            <ChoiceChips
-              legend="날짜"
-              choices={dates.map((item) => ({
-                value: item.date,
-                label: `${item.day}일 ${item.weekday}${item.isToday ? " · 오늘" : ""}`,
-              }))}
+            <DateSelect
+              label="날짜"
+              options={dates}
               value={date}
               onChange={(value) => {
                 setDate(value);
