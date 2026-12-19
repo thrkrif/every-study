@@ -56,6 +56,10 @@ public class StudySessions {
     public record JudgementTarget(
             long studyId, String title, boolean cancelled, long hostId, List<Long> activeMemberIds) {}
 
+    /** 스터디 한 건의 요약. 다른 모듈이 목록에 제목·일시를 붙일 때 쓴다 (채팅 목록, PLAN T-106). */
+    public record Brief(
+            long studyId, String title, String kind, String topicCode, String districtCode, Instant startAt) {}
+
     private final StudyRepository studies;
     private final StudyMemberRepository members;
     private final StudyProperties properties;
@@ -103,6 +107,24 @@ public class StudySessions {
     @Transactional(readOnly = true)
     public boolean metInStartedStudy(long first, long second, Instant now) {
         return members.metInStartedStudy(first, second, now);
+    }
+
+    /** 내가 지금 {@code ACTIVE} 참여자(주최 포함)인 스터디의 요약. 스터디 상태는 거르지 않는다. */
+    @Transactional(readOnly = true)
+    public List<Brief> activeStudiesOf(long userId) {
+        List<Long> ids = members.findActiveStudyIds(userId);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return studies.findAllById(ids).stream()
+                .map(s -> new Brief(
+                        s.getId(),
+                        s.getTitle(),
+                        s.getKind().name(),
+                        s.getTopicCode(),
+                        s.getDistrictCode(),
+                        s.getStartAt()))
+                .toList();
     }
 
     /** 지금 {@code ACTIVE} 인 참여자 ID (주최자 포함, 참여 순서). */

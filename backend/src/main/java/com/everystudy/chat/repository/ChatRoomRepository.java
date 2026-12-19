@@ -13,6 +13,10 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
 
     Optional<ChatRoom> findByStudyId(Long studyId);
 
+    /** 이 스터디들의 방 중 상태가 {@code status} 인 것 (채팅 목록, PLAN T-106). */
+    List<ChatRoom> findByStudyIdInAndStatus(
+            java.util.Collection<Long> studyIds, com.everystudy.chat.domain.ChatRoomStatus status);
+
     /** 보관 기간이 지났고 메시지 삭제를 끝내지 않은 방, 오래된 것부터. */
     @Query("""
             SELECT r.id FROM ChatRoom r

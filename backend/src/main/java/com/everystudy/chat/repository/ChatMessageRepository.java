@@ -14,6 +14,13 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     @Query("SELECT m FROM ChatMessage m WHERE m.roomId = :roomId AND m.id < :beforeId ORDER BY m.id DESC")
     List<ChatMessage> findBefore(@Param("roomId") long roomId, @Param("beforeId") long beforeId, Pageable pageable);
 
+    /** 방마다 가장 최근 메시지 한 건 (채팅 목록, PLAN T-106). 메시지가 없는 방은 빠진다. */
+    @Query("""
+            SELECT m FROM ChatMessage m
+            WHERE m.id IN (SELECT MAX(x.id) FROM ChatMessage x WHERE x.roomId IN :roomIds GROUP BY x.roomId)
+            """)
+    List<ChatMessage> findLatestIn(@Param("roomIds") java.util.Collection<Long> roomIds);
+
     @Query("SELECT COALESCE(MAX(m.id), 0) FROM ChatMessage m WHERE m.roomId = :roomId")
     long latestId(@Param("roomId") long roomId);
 
