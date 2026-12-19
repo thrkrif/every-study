@@ -30,7 +30,11 @@ public abstract class IntegrationTestSupport {
 
     // 로컬 compose.yaml 의 MySQL 과 같은 버전을 쓴다.
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci");
+            .withCommand(
+                    "--character-set-server=utf8mb4",
+                    "--collation-server=utf8mb4_0900_ai_ci",
+                    // 설정이 다른 테스트마다 Spring 컨텍스트가 캐시에 남아 커넥션 풀(10개)을 쥐고 있다. 기본 한도 151 은 컨텍스트 15개면 찬다.
+                    "--max-connections=500");
 
     static {
         MYSQL.start();
