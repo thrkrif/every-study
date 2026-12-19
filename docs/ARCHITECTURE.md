@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.28"
+version: "0.29"
 based_on:
   - docs/PRD.md@0.34
 covers:
@@ -227,6 +227,15 @@ covers:
 - 역프록시 뒤라 `prod`는 `X-Forwarded-*`를 읽는다(`server.forward-headers-strategy: native`). 쿠키 `Domain`은 등록 도메인으로 둬서 프론트 JS가 CSRF 쿠키를 읽는다 (ADR-0002).
 - 프론트와 백엔드는 같은 사이트(예: `<도메인>`, `api.<도메인>`)로 두어 쿠키 인증을 단순하게 유지한다.
 - 환경: `local`, `prod` (스테이징은 필요해질 때). `prod`는 Spring 프로파일(`SPRING_PROFILES_ACTIVE=prod`)로 켜고, 개발용 도구인 API 문서와 Swagger UI는 `prod`에서 끈다. DB 백업과 복구 절차는 배포 확정 시 정한다.
+
+### 9.1 관측 (확정, PLAN D-31)
+
+- **화면·저장소·알림은 외부 서비스(Grafana Cloud 무료 플랜)에 두고, 서버에는 수집기(Grafana Alloy) 하나만 둔다.** 2GB VM에 Prometheus·Loki·Grafana를 함께 띄우면 메모리가 모자라고, 서버가 멈추면 모니터링도 같이 멈춘다.
+- **백엔드 지표**: Spring Boot Actuator와 Micrometer가 요청 수·응답 시간·상태 코드, DB 커넥션 풀, JVM 지표를 만든다. 업무 API와 **다른 포트**로만 열고, 역프록시(Caddy)와 호스트에는 연결하지 않는다. 수집기만 Docker 네트워크로 읽는다.
+- **서버 자원·로그**: 수집기가 VM의 CPU·메모리·디스크와 컨테이너 로그를 읽어 보낸다. 로그는 외부로 나가므로 7장의 금지 항목(토큰·이메일·정확한 좌표)이 없어야 한다.
+- **서버 다운**은 서버 밖에서 주기적으로 접속해 확인한다.
+- **DAU·MAU는 DB로 센다.** 회원마다 하루 한 행을 남겨 집계한다(PLAN T-120). 지표 태그에 회원 ID를 넣지 않는다(시리즈 수가 회원 수만큼 늘고 개인 식별값이 외부로 나간다). 외부에는 집계한 숫자만 보낸다.
+- 에러 묶음 도구(Sentry)와 화면 분석 도구(GA4·PostHog)는 지금 두지 않는다. 필요해지면 개인정보 처리방침(PLAN T-066)과 함께 정한다.
 
 ## 10. 확장 지점 (규모가 커질 때)
 
