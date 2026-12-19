@@ -23,6 +23,9 @@ const STUDY = (myState: string) => ({
   myState,
   status: "ACTIVE",
   members: [],
+  // KST 2026-11-23 13:00 시작, 2시간 → 15:00 에 끝난다
+  startAt: "2026-11-23T04:00:00Z",
+  durationMin: 120,
 });
 
 const msg = (id: number, over: Record<string, unknown> = {}) => ({
@@ -305,6 +308,31 @@ describe("ChatRoomView", () => {
     expect(screen.getByLabelText("메시지")).toBeDisabled();
     expect(screen.getByRole("button", { name: "보내기" })).toBeDisabled();
     expect(sockets).toHaveLength(0);
+  });
+
+  it("열린 방에는 스터디가 끝나는 시각에 닫힌다는 안내가 보인다 (T-109)", async () => {
+    mock({});
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <ChatRoomView
+          id="1"
+          connect={connect}
+          now={() => new Date("2026-11-23T03:00:00Z")}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText(
+        /이 채팅방은 스터디가 끝나는 오늘 오후 3:00에 닫혀요/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/닫힌 뒤에는 대화를 볼 수 없어요/),
+    ).toBeInTheDocument();
   });
 
   it("방이 열린 채로 있다가 ROOM_CLOSED 가 오면 입력이 막힌다", async () => {

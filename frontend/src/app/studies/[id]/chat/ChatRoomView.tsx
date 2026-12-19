@@ -21,6 +21,7 @@ import {
 import { isApiError } from "@/lib/api/errors";
 import { blockUser, unblockUser } from "@/lib/api/reports";
 import { fetchStudy } from "@/lib/api/studies";
+import { formatWhen } from "@/lib/studyFormat";
 import {
   blockedSenders,
   isHostChangeNotice,
@@ -41,6 +42,8 @@ type Props = {
   id: string;
   /** 실시간 연결을 만든다. 테스트에서 가짜로 바꿔 끼운다 */
   connect?: ChatSocketFactory;
+  /** 지금 시각. 테스트에서 고정한다 */
+  now?: () => Date;
 };
 
 /** 보낼 수 없는 사유를 보여 줄 문구 (서버 코드 → 안내) */
@@ -62,7 +65,11 @@ function rejectionText(code: string): string {
  * 새 메시지를 받는다. 연결이 끊겼다 다시 붙을 때마다 최근 대화를 다시 받아 빠진 구간을 채운다(id 로 합쳐 중복이 없다).
  * 닫힌 방은 입력을 막고, 차단한 사람·지운 메시지는 내용 없이 표시한다.
  */
-export function ChatRoomView({ id, connect = connectChatSocket }: Props) {
+export function ChatRoomView({
+  id,
+  connect = connectChatSocket,
+  now = () => new Date(),
+}: Props) {
   const studyId = /^\d+$/.test(id) ? Number(id) : undefined;
   const session = useSession();
   const member = session.status === "member";
@@ -125,6 +132,15 @@ export function ChatRoomView({ id, connect = connectChatSocket }: Props) {
       initialStatus={room.data.status}
       initialNotice={room.data.notice}
       initialUnread={room.data.unreadCount}
+      closesAt={
+        study.data?.startAt && study.data.durationMin
+          ? new Date(
+              new Date(study.data.startAt).getTime() +
+                study.data.durationMin * 60_000,
+            ).toISOString()
+          : undefined
+      }
+      now={now}
       connect={connect}
     />
   );
@@ -138,6 +154,9 @@ type RoomProps = {
   initialStatus: "OPEN" | "CLOSED";
   initialNotice: ChatNotice | null;
   initialUnread: number;
+  /** 방이 닫히는 시각 = 스터디가 끝나는 시각(시작 + 진행 시간, PRD 4.14 v0.34). 스터디를 아직 못 읽었으면 없다 */
+  closesAt: string | undefined;
+  now: () => Date;
   connect: ChatSocketFactory;
 };
 
@@ -149,6 +168,8 @@ function ChatRoom({
   initialStatus,
   initialNotice,
   initialUnread,
+  closesAt,
+  now,
   connect,
 }: RoomProps) {
   const [closedByEvent, setClosedByEvent] = useState(false);
@@ -357,6 +378,13 @@ function ChatRoom({
       {status === "CLOSED" && (
         <p role="status" className={styles.banner} data-tone="closed">
           스터디가 끝나 채팅방이 닫혔어요.{"\n"}대화는 일정 기간 뒤 삭제돼요.
+        </p>
+      )}
+      {status === "OPEN" && !left && closesAt && (
+        // 스터디가 끝나는 시각에 방이 닫힌다는 것을 미리 알린다 (PRD 4.14 v0.34, T-109)
+        <p className={styles.banner} data-tone="info">
+          이 채팅방은 스터디가 끝나는 {formatWhen(closesAt, now())}에 닫혀요.
+          {"\n"}닫힌 뒤에는 대화를 볼 수 없어요.
         </p>
       )}
       {left && status === "OPEN" && (
