@@ -5,6 +5,11 @@
 server:
   forward-headers-strategy: native
 
+# 지표 포트. 다른 컨테이너의 수집기가 Docker 네트워크로 읽어야 하므로 모든 주소에서 받는다. compose 의 ports 와 Caddy 에는 연결하지 않는다 (ARCHITECTURE 9.1).
+management:
+  server:
+    address: 0.0.0.0
+
 # API 문서와 Swagger UI 는 개발용이라 운영에서는 열지 않는다 (PLAN D-19).
 springdoc:
   api-docs:

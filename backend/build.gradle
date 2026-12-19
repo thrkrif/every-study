@@ -38,6 +38,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
     // Spring Boot BOM 밖이라 버전을 직접 적는다. 3.x 가 Boot 4 호환 계열이다.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
+    // 운영 지표: 요청·커넥션 풀·JVM 지표를 Prometheus 형식으로 내준다 (ARCHITECTURE 9.1)
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
     runtimeOnly 'com.mysql:mysql-connector-j'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 

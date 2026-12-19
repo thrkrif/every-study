@@ -55,6 +55,8 @@ cd backend
 - `.env`의 값에는 따옴표를 쓰지 않는다 (`KEY=value`). Spring은 따옴표를 값의 일부로 읽는다.
 - 같은 이름의 환경변수가 있으면 환경변수가 우선한다. `.env`가 없는 환경(운영, CI)에서는 환경변수만 쓴다.
 
+운영 지표(요청, DB 커넥션, JVM)는 업무 포트와 따로 `http://localhost:8091/actuator/prometheus`에서 본다(바꾸려면 환경변수 `MANAGEMENT_PORT`). 내 컴퓨터에서만 접속되고, 운영에서는 Docker 네트워크 안에서만 열린다([ARCHITECTURE 9.1](../docs/ARCHITECTURE.md)).
+
 실행 후 API 문서를 보는 주소:
 
 - Swagger UI: `http://localhost:8090/swagger-ui/index.html`
