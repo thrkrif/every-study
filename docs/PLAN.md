@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.100"
+version: "0.101"
 based_on:
   - docs/PRD.md@0.34
-  - docs/ARCHITECTURE.md@0.29
-  - docs/DATA-MODEL.md@0.46
+  - docs/ARCHITECTURE.md@0.30
+  - docs/DATA-MODEL.md@0.47
   - docs/API.md@0.56
 ---
 
@@ -374,11 +374,7 @@ based_on:
 - [x] T-111 [FE] 날짜를 선택 상자로, 기본 오늘
   - FR: FR-0201
 
-- [ ] T-120 [공통] 하루 활동 기록 (DAU·MAU)
-  - 선행: T-004 · 결정 D-31, D-32
-  - 참조: ARCHITECTURE 9.1, DATA-MODEL 3장
-  - 완료: 로그인한 회원이 API를 부르면 한국 날짜 기준 하루 한 행만 기록 · 비회원 요청은 기록하지 않음 · 기록이 실패해도 원래 요청은 성공 · 보관 기간이 지난 행 삭제 · DAU·MAU 조회문 문서화 · 테스트: 같은 날 여러 번 1행, KST 자정 경계, 비회원 0행, 기록 실패, 보관 경계
-  - 문서: DATA-MODEL 2·3·10장, ARCHITECTURE 4.7
+- [x] T-120 [공통] 하루 활동 기록 (DAU·MAU)
 
 - [ ] T-121 [공통] 백엔드 지표 노출
   - 선행: T-013 · 결정 D-31
