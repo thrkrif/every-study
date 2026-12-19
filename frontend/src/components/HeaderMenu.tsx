@@ -5,32 +5,36 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { logout } from "@/lib/api/me";
+import { CHAT_ROOMS_QUERY_KEY, fetchMyChatRooms } from "@/lib/api/chat";
 import {
   UNREAD_COUNT_QUERY_KEY,
   fetchUnreadCount,
 } from "@/lib/api/notifications";
+import { badgeText } from "@/lib/chatList";
 import { useSession } from "@/lib/session";
 import styles from "./HeaderMenu.module.css";
 
 /** 안 읽은 수를 다시 읽는 간격(ms). 에이전트 결정(T-102): 서버 부담과 새 알림을 알아채는 시간 사이의 기본값 */
 const UNREAD_REFRESH_MS = 60_000;
 
-/** 안 읽은 알림 배지. 0이면 그리지 않고, 99를 넘으면 "99+" 로 줄인다 */
-function UnreadBadge({ count }: { count: number }) {
+/** 안 읽은 수 배지. 0이면 그리지 않고, 99를 넘으면 "99+" 로 줄인다. `what` 은 화면 낭독용 이름("알림", "채팅") */
+function UnreadBadge({ count, what }: { count: number; what: string }) {
   if (count <= 0) return null;
   return (
     <>
       <span className={styles.badge} aria-hidden="true">
-        {count > 99 ? "99+" : count}
+        {badgeText(count)}
       </span>
-      <span className="visually-hidden">안 읽은 알림 {count}개</span>
+      <span className="visually-hidden">
+        안 읽은 {what} {count}개
+      </span>
     </>
   );
 }
 
 /**
  * 헤더 오른쪽 메뉴 (DESIGN 5장 상단 헤더). 비회원은 로그인, 회원은 스터디 만들기와 로그아웃.
- * 마이페이지(T-036)·내 스터디(T-026)·알림(T-025)은 그 화면으로 가는 링크다.
+ * 마이페이지(T-036)·내 스터디(T-026)·채팅(T-107)·알림(T-025)은 그 화면으로 가는 링크다.
  * 휴대폰(767px 이하)은 폭이 모자라 "스터디 만들기"만 두고 나머지는 "메뉴" 버튼으로 펼친다 (DESIGN 5장 상단 헤더).
  */
 export function HeaderMenu() {
@@ -49,6 +53,15 @@ export function HeaderMenu() {
     refetchOnWindowFocus: true,
   });
   const unreadCount = unread.data ?? 0;
+  // 안 읽은 채팅 수 (PRD 4.12 v0.33, T-107). 채팅 목록 화면과 같은 캐시를 쓴다
+  const chatRooms = useQuery({
+    queryKey: CHAT_ROOMS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchMyChatRooms(signal),
+    enabled: session.status === "member",
+    refetchInterval: UNREAD_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+  const chatUnread = chatRooms.data?.totalUnread ?? 0;
 
   if (session.status === "anonymous") {
     return (
@@ -88,7 +101,7 @@ export function HeaderMenu() {
         onClick={() => setOpen((value) => !value)}
       >
         메뉴
-        <UnreadBadge count={unreadCount} />
+        <UnreadBadge count={unreadCount + chatUnread} what="알림·채팅" />
       </button>
       <div
         id={menuId}
@@ -104,9 +117,13 @@ export function HeaderMenu() {
         <Link href="/me/studies" className={styles.item} onClick={close}>
           내 스터디
         </Link>
+        <Link href="/chats" className={styles.item} onClick={close}>
+          채팅
+          <UnreadBadge count={chatUnread} what="채팅" />
+        </Link>
         <Link href="/notifications" className={styles.item} onClick={close}>
           알림
-          <UnreadBadge count={unreadCount} />
+          <UnreadBadge count={unreadCount} what="알림" />
         </Link>
         {session.me.role === "ADMIN" && (
           <Link href="/admin" className={styles.item} onClick={close}>

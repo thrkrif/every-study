@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
@@ -8,6 +8,7 @@ import { ReportForm } from "@/components/ReportForm";
 import buttonStyles from "@/components/Button.module.css";
 import { TextAreaField } from "@/components/TextAreaField";
 import {
+  CHAT_ROOMS_QUERY_KEY,
   CHAT_MESSAGE_MAX,
   CHAT_NOTICE_MAX,
   fetchChatMessages,
@@ -176,6 +177,7 @@ function ChatRoom({
 
   const socketRef = useRef<ChatSocket | null>(null);
   const markedRef = useRef<number | null>(null);
+  const queryClient = useQueryClient();
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const topRef = useRef<HTMLDivElement | null>(null);
 
@@ -229,10 +231,15 @@ function ChatRoom({
   useEffect(() => {
     if (lastId === null || lastId === markedRef.current || !open) return;
     markedRef.current = lastId;
-    markChatRead(studyId, lastId).catch(() => {
-      markedRef.current = null;
-    });
-  }, [lastId, open, studyId]);
+    markChatRead(studyId, lastId)
+      // 헤더 배지와 채팅 목록의 안 읽은 수를 다시 읽는다 (T-107)
+      .then(() =>
+        queryClient.invalidateQueries({ queryKey: CHAT_ROOMS_QUERY_KEY }),
+      )
+      .catch(() => {
+        markedRef.current = null;
+      });
+  }, [lastId, open, studyId, queryClient]);
 
   // 실시간 연결: 열린 방에서만 연다. 재연결할 때마다 최근 대화를 다시 받는다.
   useEffect(() => {
