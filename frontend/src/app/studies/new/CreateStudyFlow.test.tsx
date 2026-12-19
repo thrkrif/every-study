@@ -137,9 +137,12 @@ async function fillUntilReview(user: ReturnType<typeof userEvent.setup>) {
   await next(user);
 
   await user.click(screen.getByRole("radio", { name: "20일 금" }));
-  await user.click(screen.getByRole("radio", { name: "오후" }));
-  await user.click(screen.getByRole("radio", { name: "2시" }));
-  await user.click(screen.getByRole("radio", { name: "30분" }));
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "오전/오후" }),
+    "PM",
+  );
+  await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
+  await user.selectOptions(screen.getByRole("combobox", { name: "분" }), "30");
   await next(user);
 
   await user.type(screen.getByLabelText("장소 검색"), "수원역");
@@ -221,8 +224,11 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
     await user.click(screen.getByRole("radio", { name: "20일 금" }));
-    await user.click(screen.getByRole("radio", { name: "오후" }));
-    await user.click(screen.getByRole("radio", { name: "2시" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "오전/오후" }),
+      "PM",
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
     await next(user);
 
     await user.click(screen.getByRole("radio", { name: "비대면" }));
@@ -315,8 +321,11 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
     await user.click(screen.getByRole("radio", { name: "18일 수 · 오늘" }));
-    await user.click(screen.getByRole("radio", { name: "오전" }));
-    await user.click(screen.getByRole("radio", { name: "9시" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "오전/오후" }),
+      "AM",
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "9");
     await next(user);
 
     expect(
@@ -340,7 +349,7 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
     await user.click(screen.getByRole("radio", { name: "20일 금" }));
-    await user.click(screen.getByRole("radio", { name: "2시" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
     await next(user);
     await user.type(screen.getByLabelText("장소 검색"), "기흥");
     await user.click(screen.getByRole("button", { name: "찾기" }));

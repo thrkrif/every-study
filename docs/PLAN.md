@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.97"
+version: "0.98"
 based_on:
   - docs/PRD.md@0.34
   - docs/ARCHITECTURE.md@0.28
@@ -367,6 +367,9 @@ based_on:
 
 - [x] T-109 [FE] 채팅방에 닫히는 시각 안내
   - FR: FR-1201
+
+- [x] T-110 [FE] 시작 시각을 선택 상자 3개로
+  - FR: FR-0201
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰
