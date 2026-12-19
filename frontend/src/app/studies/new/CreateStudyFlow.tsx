@@ -9,6 +9,7 @@ import { CheckChips } from "@/components/CheckChips";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { PlacePicker } from "@/components/PlacePicker";
 import { ProgressSteps } from "@/components/ProgressSteps";
+import { TimeSelect } from "@/components/TimeSelect";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
@@ -276,10 +277,6 @@ function CreateStudyForm({
 
   const topicName = topics.find((item) => item.code === topic)?.name;
   const districtLabel = districts.find((item) => item.code === district)?.label;
-  const minuteChoices = Array.from(
-    { length: 60 / rules.startMinuteUnit },
-    (_, i) => i * rules.startMinuteUnit,
-  );
 
   return (
     <main className={styles.page}>
@@ -396,35 +393,18 @@ function CreateStudyForm({
                 clear("startAt");
               }}
             />
-            <ChoiceChips
-              legend="오전/오후"
-              choices={[
-                { value: "AM", label: "오전" },
-                { value: "PM", label: "오후" },
-              ]}
-              value={period}
-              onChange={(value) => setPeriod(value as "AM" | "PM")}
-            />
-            <ChoiceChips
-              legend="시"
-              choices={Array.from({ length: 12 }, (_, i) => {
-                const hour = i === 0 ? 12 : i;
-                return { value: String(hour), label: `${hour}시` };
-              })}
-              value={hour12 === undefined ? undefined : String(hour12)}
-              onChange={(value) => {
-                setHour12(Number(value));
+            <TimeSelect
+              label="시작 시각"
+              period={period}
+              hour12={hour12}
+              minute={minute}
+              minuteUnit={rules.startMinuteUnit}
+              onPeriodChange={setPeriod}
+              onHourChange={(value) => {
+                setHour12(value);
                 clear("startAt");
               }}
-            />
-            <ChoiceChips
-              legend="분"
-              choices={minuteChoices.map((value) => ({
-                value: String(value),
-                label: `${String(value).padStart(2, "0")}분`,
-              }))}
-              value={String(minute)}
-              onChange={(value) => setMinute(Number(value))}
+              onMinuteChange={setMinute}
             />
             {errorOf("startAt") && (
               <p className={styles.fieldError} role="alert">

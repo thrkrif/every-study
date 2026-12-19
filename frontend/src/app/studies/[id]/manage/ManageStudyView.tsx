@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { PlacePicker } from "@/components/PlacePicker";
+import { TimeSelect } from "@/components/TimeSelect";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
@@ -434,10 +435,6 @@ function ScheduleSection({
     ((hour12 % 12) + (period === "PM" ? 12 : 0)) * 60 + minute;
   const durationMax = maxDuration(minuteOfDay);
   const effectiveDuration = Math.min(duration, durationMax);
-  const minuteChoices = Array.from(
-    { length: 60 / rules.startMinuteUnit },
-    (_, index) => index * rules.startMinuteUnit,
-  );
 
   const save = () => {
     if (isPastStart(date, minuteOfDay, now())) {
@@ -481,32 +478,15 @@ function ScheduleSection({
         value={date}
         onChange={edit(setDate)}
       />
-      <ChoiceChips
-        legend="오전/오후"
-        choices={[
-          { value: "AM", label: "오전" },
-          { value: "PM", label: "오후" },
-        ]}
-        value={period}
-        onChange={edit((value: string) => setPeriod(value as "AM" | "PM"))}
-      />
-      <ChoiceChips
-        legend="시"
-        choices={Array.from({ length: 12 }, (_, i) => {
-          const hour = i === 0 ? 12 : i;
-          return { value: String(hour), label: `${hour}시` };
-        })}
-        value={String(hour12)}
-        onChange={edit((value: string) => setHour12(Number(value)))}
-      />
-      <ChoiceChips
-        legend="분"
-        choices={minuteChoices.map((value) => ({
-          value: String(value),
-          label: `${String(value).padStart(2, "0")}분`,
-        }))}
-        value={String(minute)}
-        onChange={edit((value: string) => setMinute(Number(value)))}
+      <TimeSelect
+        label="시작 시각"
+        period={period}
+        hour12={hour12}
+        minute={minute}
+        minuteUnit={rules.startMinuteUnit}
+        onPeriodChange={edit(setPeriod)}
+        onHourChange={edit(setHour12)}
+        onMinuteChange={edit(setMinute)}
       />
       <p className={`${styles.picked} num`} aria-live="polite">
         {formatClock(minuteOfDay)}
