@@ -54,6 +54,35 @@ public class ChatReadRepository {
                 .single();
     }
 
+    /**
+     * 여러 방의 읽지 않은 메시지 수를 한 번에 센다. 규칙은 {@link #unreadCount} 와 같다. 0인 방은 결과에 없다.
+     *
+     * @return 방 ID → 읽지 않은 수
+     */
+    public java.util.Map<Long, Long> unreadCounts(Collection<Long> roomIds, long userId) {
+        if (roomIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        jdbc.sql("""
+                SELECT m.room_id, COUNT(*) AS unread FROM chat_message m
+                LEFT JOIN chat_read_state s ON s.room_id = m.room_id AND s.user_id = :userId
+                WHERE m.room_id IN (:roomIds)
+                  AND m.id > COALESCE(s.last_read_message_id, 0)
+                  AND m.deleted_at IS NULL
+                  AND (m.sender_id IS NULL
+                       OR (m.sender_id <> :userId
+                           AND m.sender_id NOT IN (SELECT b.blocked_id FROM block b WHERE b.blocker_id = :userId)))
+                GROUP BY m.room_id
+                """)
+                .param("roomIds", roomIds)
+                .param("userId", userId)
+                .query((rs, row) -> java.util.Map.entry(rs.getLong("room_id"), rs.getLong("unread")))
+                .list()
+                .forEach(e -> counts.put(e.getKey(), e.getValue()));
+        return counts;
+    }
+
     /** {@code candidates} 중 {@code blockerId} 가 차단한 사용자. */
     public Set<Long> blockedAmong(long blockerId, Collection<Long> candidates) {
         if (candidates.isEmpty()) {

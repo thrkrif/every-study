@@ -1,8 +1,8 @@
 ---
 status: draft
 based_on:
-  - docs/PRD.md@0.32
-  - docs/ARCHITECTURE.md@0.27
+  - docs/PRD.md@0.34
+  - docs/ARCHITECTURE.md@0.28
 ---
 
 # ADR-0004: 정원·승계 동시성과 정합성

@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.53"
+version: "0.56"
 based_on:
-  - docs/PRD.md@0.32
-  - docs/ARCHITECTURE.md@0.27
-  - docs/DATA-MODEL.md@0.45
+  - docs/PRD.md@0.34
+  - docs/ARCHITECTURE.md@0.28
+  - docs/DATA-MODEL.md@0.46
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -159,7 +159,7 @@ covers:
 | `GET /api/v1/me` | 회원 | FR-0102, FR-0103, FR-0106 | 프로필, `onboarded` 여부. 이용 제한 현황은 제재 작업(PLAN T-035a)에서 더한다 |
 | `PUT /api/v1/me/profile` | 회원 | FR-0102, FR-0103, FR-0106 | 온보딩·수정: `nickname`, `jobCode`, `regionCodes`. 바뀐 내 정보를 돌려준다 |
 | `DELETE /api/v1/me` | 회원 | FR-0104 | 탈퇴 (PRD 4.1). 진행 중 스터디에 나가기 규칙을 먼저 적용하고(참여 취소·주최자 승계·파투, 대기 삭제) 개인정보 삭제·미발송 알림 취소·토큰 폐기를 한 트랜잭션으로 처리한다. `204`, 로그인 쿠키를 지우고 새 CSRF 토큰을 받게 한다. 이미 탈퇴했어도 `204`(멱등). 이미 시작한 스터디의 참여자는 그대로 두고 출석 판정에 맡긴다. 이미 발급된 액세스 토큰은 만료(최대 15분)까지 일부 API 에서 통과할 수 있고 `GET /me`는 `401`이다 |
-| `GET /api/v1/me/studies?role=host\|member&state=upcoming\|past&cursor&size` | 회원 | FR-1001 | 내 스터디 (마이페이지). 내가 `ACTIVE` 참여자인 스터디만 나온다(나간 스터디·대기 중인 스터디 제외). `role` 생략 시 주최·참여 모두, `host`는 지금 내가 주최자인 것, `member`는 주최자가 아닌 참여. `state` 기본 `upcoming`: 진행 중(`ACTIVE`)은 시작이 빠른 순, `past`: 종료·파투(`ENDED`/`CANCELLED`)는 최근 것부터. `cursor`·`size`(1~50, 기본 20)는 목록과 같고 다른 `state`의 커서는 `400`. 응답 `{ items: [{ id, title, kind, topicCode, districtCode, startAt, durationMin, capacity, memberCount, status, role }], nextCursor }` (`role`은 `HOST`/`MEMBER`). 잘못된 `role`·`state`·`size`는 `400 VALIDATION_FAILED` |
+| `GET /api/v1/me/studies?role=host\|member&state=upcoming\|past&cursor&size` | 회원 | FR-1001 | 내 스터디 (마이페이지). 내가 `ACTIVE` 참여자인 스터디만 나온다(나간 스터디·대기 중인 스터디 제외). `role` 생략 시 주최·참여 모두, `host`는 지금 내가 주최자인 것, `member`는 주최자가 아닌 참여. `state` 기본 `upcoming`: 아직 끝나지 않은 진행 중(`ACTIVE`이고 시작 + 진행 시간 전)은 시작이 빠른 순, `past`: 종료·파투(`ENDED`/`CANCELLED`)이거나 **진행 시간이 지난 것**(서버 종료 처리는 KST 자정이라 그 전에도, T-104)은 최근 것부터. `cursor`·`size`(1~50, 기본 20)는 목록과 같고 다른 `state`의 커서는 `400`. 응답 `{ items: [{ id, title, kind, topicCode, districtCode, startAt, durationMin, capacity, memberCount, status, role }], nextCursor }` (`role`은 `HOST`/`MEMBER`). 잘못된 `role`·`state`·`size`는 `400 VALIDATION_FAILED` |
 | `GET /api/v1/me/attendance?cursor&size` | 회원 | FR-1002 | 지난 출석 기록. 스터디마다 **현재 판정** 하나씩, 최근에 쌓인 판정부터(커서, `size` 1~50 기본 20). 응답 `{ items: [{ eventId, studyId, studyTitle, type, occurredAt, appealable, appealDueAt, appealId }], nextCursor }`. `type`은 현재 판정(DATA-MODEL 5장). `appealable`은 이의 대상 판정이고 아직 내지 않았고 기한 안일 때만 `true`, `appealDueAt`은 이의 대상 판정에만 값이 있고 `appealId`는 이미 낸 이의가 있을 때만 값이 있다. `eventId`가 이의 신청 경로(5장)의 값이다 |
 | `GET /api/v1/me/notifications` | 회원 | FR-0506 | 알림 센터 (커서). `POST /{id}/read`, `POST /read-all` (아래) |
 | `GET /api/v1/me/notifications/unread-count` | 회원 | FR-0506 | 헤더 배지용 안 읽은 수 `{ "count": 3 }`. 보이는 시각이 지난 내 알림 중 안 읽은 것만 센다(예약 알림 제외) |
@@ -376,10 +376,12 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 | `GET /api/v1/studies/{id}/chat/messages?before=&size=` | 참여자 | FR-1201 | 이전 대화 (커서). 차단한 사용자 메시지는 숨김 처리 표시 |
 | `PUT /api/v1/studies/{id}/chat/notice` | 주최자 | FR-1202 | 공지 고정·수정 |
 | `PUT /api/v1/studies/{id}/chat/read` | 참여자 | FR-1203 | `{ "lastReadMessageId": 123 }` |
+| `GET /api/v1/me/chat-rooms` | 회원 | FR-1206 | 채팅 목록과 헤더 배지 (아래 **채팅 목록**). 페이징 없음 |
 
 - **방 상태** 응답: `{ status, notice: { content, updatedAt } | null, unreadCount }`. 참여자(`ACTIVE`)만 쓴다: 스터디 없음 `404`, 참여자 아님·나간 사람 `403`. 닫힌 방도 상태는 준다(`status: "CLOSED"`).
 - **이전 대화**: `before`(메시지 id, 1 이상, 없으면 맨 끝)보다 앞선 메시지를 **최근 것부터** `size`(1~100, 기본 30)건. 응답 `{ items: [{ id, kind, senderId, senderNickname, content, hidden, deleted, createdAt }], nextCursor }`이고 `nextCursor`는 다음 요청의 `before`로 넘길 문자열(더 없으면 `null`). `kind`는 `TEXT`/`SYSTEM`(시스템 메시지는 `senderId`가 `null`). 내가 차단한 사람의 메시지는 `hidden: true`, 운영자가 지운 메시지는 `deleted: true`이고 둘 다 `content`가 `null`이다. 닫힌 방은 `409 CHAT_CLOSED`.
 - **공지**: `{ "content": "..." }`(공백 제외 1~500자)를 보내면 고정하고, 다시 보내면 고쳐 쓴다(지우는 API는 없다). 응답 `{ content, updatedAt }`. 현재 주최자이면서 `ACTIVE` 참여자일 때만 되고, 시작 후 나간 주최자는 `403`이다 (PLAN X-13). 닫힌 방은 `409 CHAT_CLOSED`.
+- **채팅 목록** (`GET /me/chat-rooms`, PRD 4.12 v0.33): 내가 `ACTIVE` 참여자(주최 포함)이고 방이 `OPEN`인 것만. 응답 `{ "totalUnread": 4, "items": [ { "studyId", "title", "kind", "topicCode", "districtCode", "startAt", "unreadCount", "lastMessage": { "id", "kind", "senderNickname", "mine", "content", "hidden", "deleted", "createdAt" } | null } ] }`. `lastMessage`는 그 방의 가장 최근 메시지이고 모양은 이전 대화와 같다(차단한 사람의 메시지는 `hidden: true`이고 `content`는 비운다, 지워진 메시지는 `deleted: true`). 탈퇴한 보낸 사람은 `senderNickname: null`. 정렬은 `lastMessage.createdAt` 최근 순, 메시지가 없는 방은 그 뒤에 `startAt` 빠른 순. `unreadCount`는 방 상태의 것과 같은 규칙(DATA-MODEL `chat_read_state`), `totalUnread`는 그 합이다. 방이 없으면 `{ "totalUnread": 0, "items": [] }`.
 - **읽음**: `lastReadMessageId`(0 이상)를 올리기만 하고 방의 마지막 메시지 번호를 넘으면 그 번호로 맞춘다. `204`. 닫힌 방은 `409 CHAT_CLOSED`.
 - **차단**(7장 `blocks`): `PUT`·`DELETE` 모두 `204`이고 멱등이다. 자기 자신은 `400 VALIDATION_FAILED`, 없는 사용자는 `404`.
 
@@ -394,7 +396,7 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 - 전송과 구독마다 서버가 `ACTIVE` 참여 여부를 검사하고, 거부는 STOMP `ERROR`로 보낸다. 방이 `CLOSED`면 전송을 거부한다 (PRD 4.14).
 - **연결**: `/ws`의 핸드셰이크는 쿠키로 인증한다. 쿠키가 없거나 토큰이 틀리면 `401`, `Origin`이 프론트 오리진이 아니면 `403`이고 연결되지 않는다. 연결된 STOMP 세션의 사용자는 쿠키의 회원이며 STOMP 헤더의 계정 정보는 쓰지 않는다 (ADR-0002 결정 5). 목적지는 이 장의 표에 있는 것만 쓸 수 있고 그 밖의 구독·전송은 거부한다.
 - **`ERROR` 프레임**: `message` 헤더에 오류 코드가 실린다: 참여자가 아님·나감 `FORBIDDEN`, 없는 스터디 `NOT_FOUND`, 닫힌 방에 전송 `CHAT_CLOSED`, 허용되지 않은 목적지 `FORBIDDEN`.
-- **방 주제 이벤트**(`/topic/studies/{id}/chat`): `{ "type": "MESSAGE", "message": { ...이전 대화의 메시지와 같은 모양 } }`, `{ "type": "NOTICE", "notice": { content, updatedAt } }`(공지 변경). `{ "type": "ROOM_CLOSED" }`(방 폐쇄: 스터디 종료·파투). 이 이벤트를 보낸 뒤 서버가 방의 구독을 모두 끊는다. 서버는 DB에 저장해 커밋한 뒤에 보낸다. 주제는 모든 구독자가 같아서 차단 숨김은 서버가 가릴 수 없으니 클라이언트가 `senderId`로 가리고, 다시 불러오면 REST가 가려서 준다.
+- **방 주제 이벤트**(`/topic/studies/{id}/chat`): `{ "type": "MESSAGE", "message": { ...이전 대화의 메시지와 같은 모양 } }`, `{ "type": "NOTICE", "notice": { content, updatedAt } }`(공지 변경). `{ "type": "ROOM_CLOSED" }`(방 폐쇄: 스터디가 끝나는 시각(시작 + 진행 시간, 최대 1분 늦게)·종료·파투, PRD 4.14 v0.34). 이 이벤트를 보낸 뒤 서버가 방의 구독을 모두 끊는다. 서버는 DB에 저장해 커밋한 뒤에 보낸다. 주제는 모든 구독자가 같아서 차단 숨김은 서버가 가릴 수 없으니 클라이언트가 `senderId`로 가리고, 다시 불러오면 REST가 가려서 준다.
 - **시스템 메시지**: 참여 확정("OO님이 입장했어요"), 나가기("OO님이 나갔어요", 주최자·시작 후 나간 주최자 포함), 승계("OO님이 새 주최자가 됐어요")는 `kind: SYSTEM`(`senderId` `null`) 메시지로 저장되어 방 주제로 전달된다. 변경과 같은 트랜잭션에서 저장하므로 롤백되면 남지 않는다 (PLAN X-8).
 - **구독 종료**: 나가면 서버가 그 사용자의 방 구독을 끊고 본인의 `/user/queue/events`로 `{ "type": "SUBSCRIPTION_ENDED", "studyId": 1, "reason": "LEFT" }`를 보낸다. 이후 전송은 `FORBIDDEN`으로 거부된다. 서버 1대의 내장 브로커 기준이다.
 - **전송 본문**: 앞뒤 공백을 자르고 1~1000자. 어긋나면 저장하지 않고 보낸 사람의 `/user/queue/events`에만 `{ "type": "SEND_REJECTED", "code": "VALIDATION_FAILED" }`를 보낸다(연결은 유지).

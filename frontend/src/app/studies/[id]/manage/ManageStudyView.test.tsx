@@ -187,7 +187,7 @@ describe("ManageStudyView", () => {
       screen.queryByRole("button", { name: "일정·장소 저장" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("group", { name: "날짜" }),
+      screen.queryByRole("combobox", { name: "날짜" }),
     ).not.toBeInTheDocument();
   });
 
@@ -198,7 +198,7 @@ describe("ManageStudyView", () => {
     expect(
       await screen.findByRole("button", { name: "일정·장소 저장" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "날짜" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "날짜" })).toBeInTheDocument();
     expect(
       screen.queryByText(/일정·장소는 바꿀 수 없어요/),
     ).not.toBeInTheDocument();
@@ -215,12 +215,22 @@ describe("ManageStudyView", () => {
     renderManage();
 
     // 11월 21일(토) 오전 10시 30분으로
-    await userEvent.click(
-      await screen.findByRole("radio", { name: "21일 토" }),
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "날짜" }),
+      "2026-11-21",
     );
-    await userEvent.click(screen.getByRole("radio", { name: "오전" }));
-    await userEvent.click(screen.getByRole("radio", { name: "10시" }));
-    await userEvent.click(screen.getByRole("radio", { name: "30분" }));
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "오전/오후" }),
+      "AM",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "시" }),
+      "10",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "분" }),
+      "30",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "일정·장소 저장" }),
     );
@@ -240,11 +250,18 @@ describe("ManageStudyView", () => {
     mock({ ...DETAIL, scheduleEditable: true, memberCount: 1, members: [] });
     renderManage();
 
-    await userEvent.click(
-      await screen.findByRole("radio", { name: /18일 수/ }),
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "날짜" }),
+      "2026-11-18",
     );
-    await userEvent.click(screen.getByRole("radio", { name: "오전" }));
-    await userEvent.click(screen.getByRole("radio", { name: "9시" }));
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "오전/오후" }),
+      "AM",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "시" }),
+      "9",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "일정·장소 저장" }),
     );

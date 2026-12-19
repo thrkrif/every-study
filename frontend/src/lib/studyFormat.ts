@@ -56,19 +56,44 @@ export function formatClockOf(at: string): string {
   return formatClock(kst(new Date(at)).minuteOfDay);
 }
 
+/** 진행 시간이 끝났는가 (시작 + 진행 시간). 서버의 종료 처리(KST 자정, PRD 4.14)보다 먼저 화면에서 끝난 것으로 보인다 */
+export function hasFinished(
+  study: Pick<StudySummary, "startAt" | "durationMin">,
+  now: Date,
+): boolean {
+  return (
+    new Date(study.startAt).getTime() + study.durationMin * 60_000 <=
+    now.getTime()
+  );
+}
+
 /**
- * 상태 칩 (PRD 4.14). 종료·파투는 종료, 시작했으면 진행 중,
+ * 시간과 상태로만 정하는 칩. 파투는 취소됨, 종료됐거나 진행 시간이 지났으면 종료, 시작했으면 진행 중.
+ * 아직 시작 전이면 null (모집 중·마감은 `phaseOf`가 정한다). 내 스터디 목록처럼 모집 여부를 모르는 곳에서 쓴다.
+ */
+export function timePhaseOf(
+  study: Pick<StudySummary, "startAt" | "durationMin"> &
+    Partial<Pick<StudyDetail, "status">>,
+  now: Date,
+): StudyPhase | null {
+  if (study.status === "CANCELLED") return "CANCELLED";
+  if (study.status === "ENDED" || hasFinished(study, now)) return "ENDED";
+  if (new Date(study.startAt).getTime() <= now.getTime()) return "IN_PROGRESS";
+  return null;
+}
+
+/**
+ * 상태 칩 (PRD 4.14). 파투는 취소됨, 종료됐거나 진행 시간이 지났으면 종료, 시작했으면 진행 중,
  * 모집 중(서버 파생값)이 아니면 마감이다.
  */
 export function phaseOf(
-  study: Pick<StudyDetail, "startAt"> &
-    Partial<Pick<StudyDetail, "status">> &
-    Pick<StudySummary, "recruiting">,
+  study: Pick<StudySummary, "startAt" | "durationMin" | "recruiting"> &
+    Partial<Pick<StudyDetail, "status">>,
   now: Date,
 ): StudyPhase {
-  if (study.status && study.status !== "ACTIVE") return "ENDED";
-  if (new Date(study.startAt).getTime() <= now.getTime()) return "IN_PROGRESS";
-  return study.recruiting ? "RECRUITING" : "CLOSED";
+  return (
+    timePhaseOf(study, now) ?? (study.recruiting ? "RECRUITING" : "CLOSED")
+  );
 }
 
 /** 출석 지표 한 줄. 기록이 없으면 "신규" */
@@ -117,6 +142,15 @@ export function verdictLabel(type: AttendanceVerdict): string {
 export function formatDay(at: string): string {
   const parts = kst(new Date(at));
   return `${parts.month}월 ${parts.day}일 (${parts.weekday})`;
+}
+
+/** 채팅 목록의 마지막 메시지 시각 (DESIGN 6장 채팅 목록): 오늘이면 "오후 3:12", 어제면 "어제", 그 전은 "12월 15일" */
+export function formatChatTime(at: string, now: Date): string {
+  const parts = kst(new Date(at));
+  const gap = kst(now).dayNumber - parts.dayNumber;
+  if (gap <= 0) return formatClock(parts.minuteOfDay);
+  if (gap === 1) return "어제";
+  return `${parts.month}월 ${parts.day}일`;
 }
 
 /** 주최자 사실 칩 (PRD 4.13D): "주최 N회 중 직전 이탈 N회", 5회 이상이면 비율 */

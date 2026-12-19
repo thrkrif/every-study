@@ -48,15 +48,20 @@ describe("스터디 표시 규칙", () => {
     );
   });
 
-  it("상태는 종료·파투 → 진행 중 → 모집 중/마감 순으로 정한다", () => {
+  it("상태는 파투 → 종료(진행 시간이 지남 포함) → 진행 중 → 모집 중/마감 순으로 정한다", () => {
     const future = "2026-11-20T05:00:00Z";
-    expect(phaseOf({ startAt: future, recruiting: true }, NOW)).toBe(
+    const base = { durationMin: 120 };
+    expect(phaseOf({ ...base, startAt: future, recruiting: true }, NOW)).toBe(
       "RECRUITING",
     );
-    expect(phaseOf({ startAt: future, recruiting: false }, NOW)).toBe("CLOSED");
+    expect(phaseOf({ ...base, startAt: future, recruiting: false }, NOW)).toBe(
+      "CLOSED",
+    );
+    // 30분 전에 시작한 2시간짜리: 진행 중
     expect(
       phaseOf(
         {
+          ...base,
           startAt: "2026-11-18T00:30:00Z",
           recruiting: false,
           status: "ACTIVE",
@@ -64,8 +69,36 @@ describe("스터디 표시 규칙", () => {
         NOW,
       ),
     ).toBe("IN_PROGRESS");
+    // 3시간 전에 시작한 2시간짜리: 서버가 아직 ACTIVE 여도 종료 (T-103)
     expect(
-      phaseOf({ startAt: future, recruiting: false, status: "CANCELLED" }, NOW),
+      phaseOf(
+        {
+          ...base,
+          startAt: "2026-11-17T22:00:00Z",
+          recruiting: false,
+          status: "ACTIVE",
+        },
+        NOW,
+      ),
+    ).toBe("ENDED");
+    // 끝나는 시각 정각부터 종료
+    expect(
+      phaseOf(
+        { ...base, startAt: "2026-11-17T23:00:00Z", recruiting: false },
+        NOW,
+      ),
+    ).toBe("ENDED");
+    expect(
+      phaseOf(
+        { ...base, startAt: future, recruiting: false, status: "CANCELLED" },
+        NOW,
+      ),
+    ).toBe("CANCELLED");
+    expect(
+      phaseOf(
+        { ...base, startAt: future, recruiting: false, status: "ENDED" },
+        NOW,
+      ),
     ).toBe("ENDED");
   });
 

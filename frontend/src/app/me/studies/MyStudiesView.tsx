@@ -14,7 +14,8 @@ import {
   type MyStudyState,
 } from "@/lib/api/myStudies";
 import { useMetaOptions, useSession } from "@/lib/session";
-import { formatWhen } from "@/lib/studyFormat";
+import { StatusChip } from "@/components/StatusChip";
+import { formatWhen, timePhaseOf } from "@/lib/studyFormat";
 import styles from "./MyStudiesView.module.css";
 
 const ALL = "";
@@ -100,8 +101,8 @@ export function MyStudiesView({ now = () => new Date() }: ViewProps) {
         hideLegend
         choices={[
           { value: ALL, label: "전체" },
-          { value: "host", label: "주최" },
-          { value: "member", label: "참여" },
+          { value: "host", label: "내가 개설한 모임" },
+          { value: "member", label: "내가 참여한 모임" },
         ]}
         value={role}
         onChange={setRole}
@@ -178,14 +179,8 @@ function MyStudyCard({
   districtLabel: string;
 }) {
   const roleText = study.role === "HOST" ? "주최" : "참여";
-  const statusText =
-    study.status === "CANCELLED"
-      ? "취소됨"
-      : study.status === "ENDED"
-        ? "종료"
-        : new Date(study.startAt).getTime() <= now.getTime()
-          ? "진행 중"
-          : null;
+  // 상세·목록과 같은 상태 칩을 쓴다 (T-103)
+  const phase = timePhaseOf(study, now);
   return (
     <div className={styles.card}>
       <Link href={`/studies/${study.id}`} className={styles.main}>
@@ -193,7 +188,7 @@ function MyStudyCard({
           <span className={styles.role} data-role={study.role}>
             {roleText}
           </span>
-          {statusText && <span className={styles.status}>{statusText}</span>}
+          {phase && <StatusChip phase={phase} />}
         </span>
         <span className={`${styles.when} num`}>
           {formatWhen(study.startAt, now)}
@@ -202,15 +197,18 @@ function MyStudyCard({
         <span className={styles.meta}>{districtLabel}</span>
         <SeatRow capacity={study.capacity} memberCount={study.memberCount} />
       </Link>
-      {study.role === "HOST" && study.status === "ACTIVE" && (
-        <Link
-          href={`/studies/${study.id}/manage`}
-          className={`${buttonStyles.button} ${styles.manage}`}
-          data-variant="secondary"
-        >
-          관리
-        </Link>
-      )}
+      {/* 진행 시간이 끝난 스터디는 관리할 일이 없다 (T-103) */}
+      {study.role === "HOST" &&
+        study.status === "ACTIVE" &&
+        phase !== "ENDED" && (
+          <Link
+            href={`/studies/${study.id}/manage`}
+            className={`${buttonStyles.button} ${styles.manage}`}
+            data-variant="secondary"
+          >
+            관리
+          </Link>
+        )}
     </div>
   );
 }

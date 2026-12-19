@@ -2,6 +2,7 @@ package com.everystudy.study.service;
 
 import com.everystudy.common.error.FieldViolation;
 import com.everystudy.common.error.InvalidInputException;
+import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.MyRole;
 import com.everystudy.study.repository.MyStudyRepository;
 import java.nio.charset.StandardCharsets;
@@ -55,9 +56,11 @@ public class MyStudyQueryService {
     private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
 
     private final MyStudyRepository repository;
+    private final TimeProvider time;
 
-    MyStudyQueryService(MyStudyRepository repository) {
+    MyStudyQueryService(MyStudyRepository repository, TimeProvider time) {
         this.repository = repository;
+        this.time = time;
     }
 
     /** @throws InvalidInputException 커서가 망가졌거나 다른 {@code state} 의 것 */
@@ -65,7 +68,7 @@ public class MyStudyQueryService {
     public Page find(long userId, Query query) {
         MyStudyRepository.Cursor cursor = decode(query.cursor(), query.state());
         List<MyStudyRepository.Row> rows = repository.find(new MyStudyRepository.Condition(
-                userId, query.role(), query.state() == State.UPCOMING, cursor, query.size()));
+                userId, query.role(), query.state() == State.UPCOMING, cursor, query.size(), time.now()));
         boolean hasNext = rows.size() > query.size();
         List<MyStudyRepository.Row> page = hasNext ? rows.subList(0, query.size()) : rows;
 

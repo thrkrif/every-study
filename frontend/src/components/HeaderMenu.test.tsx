@@ -30,6 +30,7 @@ const fetchMock = vi.fn<typeof fetch>();
 let loggedIn: boolean;
 let role: "USER" | "ADMIN";
 let unread: number;
+let chatUnread: number;
 
 function renderMenu() {
   const client = new QueryClient({
@@ -49,6 +50,7 @@ describe("HeaderMenu", () => {
     loggedIn = true;
     role = "USER";
     unread = 0;
+    chatUnread = 0;
     fetchMock.mockImplementation(async (url, init) => {
       const path = new URL(String(url)).pathname.replace("/api/v1", "");
       if (path === "/auth/logout" && init?.method === "POST") {
@@ -58,6 +60,8 @@ describe("HeaderMenu", () => {
       if (path === "/me" && loggedIn) return json(200, { ...ME, role });
       if (path === "/me/notifications/unread-count" && loggedIn)
         return json(200, { count: unread });
+      if (path === "/me/chat-rooms" && loggedIn)
+        return json(200, { totalUnread: chatUnread, items: [] });
       return json(401, { status: 401, code: "UNAUTHENTICATED" });
     });
   });
@@ -128,14 +132,22 @@ describe("HeaderMenu", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("안 읽은 알림이 있으면 알림 링크와 메뉴 버튼에 수를 보인다", async () => {
+  it("안 읽은 알림·채팅이 있으면 각 링크에, 메뉴 버튼에는 합계를 보인다", async () => {
     unread = 3;
+    chatUnread = 2;
     renderMenu();
 
-    const link = await screen.findByRole("link", { name: /알림/ });
-    expect(await screen.findAllByText("안 읽은 알림 3개")).toHaveLength(2);
-    expect(link).toHaveTextContent("3");
-    expect(screen.getByRole("button", { name: /메뉴/ })).toHaveTextContent("3");
+    expect(await screen.findByText("안 읽은 알림 3개")).toBeInTheDocument();
+    expect(await screen.findByText("안 읽은 채팅 2개")).toBeInTheDocument();
+    expect(
+      await screen.findByText("안 읽은 알림·채팅 5개"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /알림/ })).toHaveTextContent("3");
+    expect(screen.getByRole("link", { name: /채팅/ })).toHaveAttribute(
+      "href",
+      "/chats",
+    );
+    expect(screen.getByRole("button", { name: /메뉴/ })).toHaveTextContent("5");
   });
 
   it("안 읽은 알림이 없으면 배지를 그리지 않는다", async () => {
@@ -150,6 +162,6 @@ describe("HeaderMenu", () => {
     renderMenu();
 
     expect(await screen.findAllByText("99+")).toHaveLength(2);
-    expect(screen.getAllByText("안 읽은 알림 120개")).toHaveLength(2);
+    expect(screen.getByText("안 읽은 알림 120개")).toBeInTheDocument();
   });
 });

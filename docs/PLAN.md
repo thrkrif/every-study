@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.88"
+version: "0.99"
 based_on:
-  - docs/PRD.md@0.32
-  - docs/ARCHITECTURE.md@0.27
-  - docs/DATA-MODEL.md@0.45
-  - docs/API.md@0.53
+  - docs/PRD.md@0.34
+  - docs/ARCHITECTURE.md@0.28
+  - docs/DATA-MODEL.md@0.46
+  - docs/API.md@0.56
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -347,6 +347,33 @@ based_on:
 - [x] T-102 [FE] 헤더의 안 읽은 알림 배지와 알림 설정 정리
   - FR: FR-0506
 
+- [x] T-103 [FE] 끝난 스터디 표시와 신고 폼·칩·상태 칩 화면 다듬기
+  - FR: FR-0302, FR-1001, FR-1101
+
+- [x] T-104 [BE] 진행 시간이 지난 스터디는 지난 모임으로
+  - FR: FR-1001
+
+- [x] T-105 [FE] 내 스터디 역할 칩을 "내가 개설한 모임·내가 참여한 모임"으로
+  - FR: FR-1001
+
+- [x] T-106 [BE] 내 채팅방 목록 API
+  - FR: FR-1206
+
+- [x] T-107 [FE] 헤더 채팅과 채팅 목록 화면
+  - FR: FR-1206
+
+- [x] T-108 [BE] 채팅방을 스터디가 끝나는 시각에 닫기
+  - FR: FR-1201
+
+- [x] T-109 [FE] 채팅방에 닫히는 시각 안내
+  - FR: FR-1201
+
+- [x] T-110 [FE] 시작 시각을 선택 상자 3개로
+  - FR: FR-0201
+
+- [x] T-111 [FE] 날짜를 선택 상자로, 기본 오늘
+  - FR: FR-0201
+
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰
   - 참조: PRD 4.6, 6장 위험(iOS Safari 위치), DESIGN 6장 체크인
@@ -362,11 +389,11 @@ based_on:
 | 번호 | 내용 | 필요한 작업 |
 |---|---|---|
 | H-1 | 카카오·구글 OAuth 앱 등록(로컬 리다이렉트 URI), JWT 서명 키. 등록할 값과 환경변수 이름은 `backend/README.md` "소셜 로그인 준비" | T-004 |
-| H-2 | 카카오맵 JavaScript 키와 로컬 도메인 제한. **로컬 동작 확인(2026-12-15)**: 사람이 카카오맵 사용 설정을 켜고 JavaScript SDK 도메인에 `http://192.168.219.102:3000`(휴대폰으로 보는 로컬 주소)을 더해, 로컬에서 실제 지도와 장소 검색이 동작한다(예시 장소 대신). 운영 도메인 동작은 출시 점검(T-067)에서 본다. 이전 기록 — **일부 보류(2026-11-18)**: 키와 JavaScript SDK 도메인은 등록했고, 카카오맵 사용 설정은 운영 준비 때 켠다. 그 전까지 개발 서버(`next dev`)와 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드한 임시 배포는 지도 대신 예시 장소를 보여 준다(`frontend/src/lib/devPlaces.ts`) | T-010 |
+| H-2 | 카카오맵 JavaScript 키와 로컬 도메인 제한. **완료(2026-12-18)**: 운영(`https://every-study.kr`)에서도 실제 지도와 장소 검색이 동작하는 것을 사람이 확인했다. 운영 빌드는 GitHub Actions 변수 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 키를 넣고, `NEXT_PUBLIC_SAMPLE_PLACES`는 지웠다(`deploy/CD.md` 5번). **로컬 동작 확인(2026-12-15)**: 사람이 카카오맵 사용 설정을 켜고 JavaScript SDK 도메인에 `http://192.168.219.102:3000`(휴대폰으로 보는 로컬 주소)을 더해, 로컬에서 실제 지도와 장소 검색이 동작한다(예시 장소 대신). 이전 기록 — **일부 보류(2026-11-18)**: 키와 JavaScript SDK 도메인은 등록했고, 카카오맵 사용 설정은 운영 준비 때 켠다. 그 전까지 개발 서버(`next dev`)와 `NEXT_PUBLIC_SAMPLE_PLACES=true`로 빌드한 임시 배포는 지도 대신 예시 장소를 보여 준다(`frontend/src/lib/devPlaces.ts`) | T-010 |
 | H-3 | VAPID 키 쌍 | T-042 |
 | H-4 | **확인됨(2026-11-16)**: GitHub 룰셋으로 main·develop에 PR 필수, 필수 검사 `CI 통과`, 삭제·force push 금지를 적용 (저장소 공개 전환) | T-001 |
 | H-6 | 서버(또는 임시 호스트·터널), 도메인, DNS, TLS 인증서. **진행(2026-11-23)**: 도메인 `every-study.kr` 구매 완료. **완료(2026-12-10)**: AWS EC2(서울)·탄력적 IP·가비아 DNS A 레코드(`app`, `api`, `@`) 설정. TLS 는 Caddy 가 자동 발급 | T-013, T-065 |
-| H-7 | 배포 도메인을 카카오맵 허용 도메인과 OAuth 리다이렉트 URI에 등록. **진행(2026-12-10)**: OAuth 리다이렉트 URI와 구글·카카오 JavaScript 도메인(루트 `https://every-study.kr`)은 사람이 등록했다. 카카오맵 허용 도메인은 H-2 키를 받을 때 등록한다 | T-013 |
+| H-7 | 배포 도메인을 카카오맵 허용 도메인과 OAuth 리다이렉트 URI에 등록. **진행(2026-12-10)**: OAuth 리다이렉트 URI와 구글·카카오 JavaScript 도메인(루트 `https://every-study.kr`)은 사람이 등록했다. 카카오맵 허용 도메인은 H-2 키를 받을 때 등록한다. **완료(2026-12-18)**: 카카오맵 JavaScript SDK 도메인에 루트를 등록해 운영에서 지도가 동작한다 | T-013 |
 | H-8 | 에이전트의 develop 병합 허용(`guard-bash`, `gh pr merge` 는 develop 대상만)을 유지할지 판단: 함께 작업하는 사람이 생기거나 실제 사용자를 받기 전에, 허용을 조이려면 `tools/hooks-src/guard-bash.sh` 의 병합 규칙을 바꾸고 사람이 `! bash tools/hooks-ctl.sh install` 로 반영 | T-068 |
 
 ## 6. 위험
