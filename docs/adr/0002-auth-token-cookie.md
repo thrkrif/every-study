@@ -2,7 +2,7 @@
 status: draft
 based_on:
   - docs/PRD.md@0.34
-  - docs/ARCHITECTURE.md@0.29
+  - docs/ARCHITECTURE.md@0.30
 ---
 
 # ADR-0002: 인증 — 소셜 로그인과 JWT 쿠키
