@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.98"
+version: "0.99"
 based_on:
   - docs/PRD.md@0.34
   - docs/ARCHITECTURE.md@0.28
@@ -369,6 +369,9 @@ based_on:
   - FR: FR-1201
 
 - [x] T-110 [FE] 시작 시각을 선택 상자 3개로
+  - FR: FR-0201
+
+- [x] T-111 [FE] 날짜를 선택 상자로, 기본 오늘
   - FR: FR-0201
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
