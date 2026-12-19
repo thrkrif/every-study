@@ -144,6 +144,15 @@ export function formatDay(at: string): string {
   return `${parts.month}월 ${parts.day}일 (${parts.weekday})`;
 }
 
+/** 채팅 목록의 마지막 메시지 시각 (DESIGN 6장 채팅 목록): 오늘이면 "오후 3:12", 어제면 "어제", 그 전은 "12월 15일" */
+export function formatChatTime(at: string, now: Date): string {
+  const parts = kst(new Date(at));
+  const gap = kst(now).dayNumber - parts.dayNumber;
+  if (gap <= 0) return formatClock(parts.minuteOfDay);
+  if (gap === 1) return "어제";
+  return `${parts.month}월 ${parts.day}일`;
+}
+
 /** 주최자 사실 칩 (PRD 4.13D): "주최 N회 중 직전 이탈 N회", 5회 이상이면 비율 */
 export function hostFact(stats: HostStats): string {
   if (stats.hostedCount === 0) return "첫 주최";

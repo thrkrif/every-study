@@ -73,3 +73,41 @@ export function markChatRead(
     body: { lastReadMessageId },
   });
 }
+
+/** 채팅 목록의 마지막 메시지 (`GET /me/chat-rooms`, API 6장). `mine` 은 내가 보낸 것인가 */
+export type ChatRoomLastMessage = {
+  id: number;
+  kind: "TEXT" | "SYSTEM";
+  /** 시스템 메시지이거나 탈퇴한 보낸 사람이면 null */
+  senderNickname: string | null;
+  mine: boolean;
+  /** 숨김·삭제면 null */
+  content: string | null;
+  hidden: boolean;
+  deleted: boolean;
+  createdAt: string;
+};
+
+/** 채팅 목록 한 방 (PRD 4.12 v0.33) */
+export type MyChatRoom = {
+  studyId: number;
+  title: string;
+  kind: "OFFLINE" | "ONLINE";
+  topicCode: string;
+  /** 비대면이면 null */
+  districtCode: string | null;
+  startAt: string;
+  unreadCount: number;
+  /** 메시지가 없으면 null */
+  lastMessage: ChatRoomLastMessage | null;
+};
+
+export type MyChatRooms = { totalUnread: number; items: MyChatRoom[] };
+
+/** 헤더 배지와 채팅 목록이 함께 쓰는 캐시 키. 채팅방에서 읽음 처리 뒤 무효화한다 */
+export const CHAT_ROOMS_QUERY_KEY = ["chat-rooms"] as const;
+
+/** 참여 중인 열린 채팅방, 최근 메시지 순 */
+export function fetchMyChatRooms(signal?: AbortSignal): Promise<MyChatRooms> {
+  return apiFetch<MyChatRooms>("/me/chat-rooms", { signal });
+}
