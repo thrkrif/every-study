@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.46"
+version: "0.47"
 based_on:
   - docs/PRD.md@0.34
-  - docs/ARCHITECTURE.md@0.29
+  - docs/ARCHITECTURE.md@0.30
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -42,7 +42,7 @@ covers:
 ## 2. 테이블 지도
 
 ```
-user ── social_account, refresh_token, notification_setting, push_subscription, notification
+user ── social_account, refresh_token, user_activity_day, notification_setting, push_subscription, notification
  │
  ├─ study ── study_target_job, study_member, study_waiting, host_transfer, checkin_code
  │     │      └─ chat_room ── chat_message, chat_notice, chat_read_state
@@ -96,6 +96,26 @@ user ── social_account, refresh_token, notification_setting, push_subscripti
 
 - 쓸 수 있는 토큰은 `used_at`과 `revoked_at`이 모두 `NULL`이고 `expires_at` 전인 행이다. 계열 하나에 그런 행은 많아야 하나다.
 - 인덱스 `(user_id)`, `(family_id)`. 만료된 행은 스케줄러가 주기적으로 지운다 (스케줄러 작업 목록에 포함, ARCHITECTURE 4.7).
+
+### `user_activity_day` (PLAN T-120, ARCHITECTURE 9.1)
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| activity_date | DATE | 활동한 날. KST 기준 |
+| user_id | BIGINT FK | |
+
+- PK `(activity_date, user_id)`: 회원마다 하루 한 행이다. 기간으로 세는 조회가 대부분이라 날짜가 앞이다. 인덱스 `(user_id)`.
+- 로그인한 회원이 `/api/v1/**`를 부르면 남긴다(비회원 제외). 접속 시각, 주소, IP는 남기지 않는다. 열어 둔 화면이 스스로 보내는 요청도 활동으로 센다.
+- 기록에 실패해도 원래 요청은 그대로 처리하고 다음 요청에서 다시 시도한다.
+- 보관 기간은 설정 `everystudy.user.activity.retention-days`이고 지난 행은 지운다. 탈퇴해도 행은 기간이 지날 때까지 둔다(PLAN D-32).
+- DAU와 MAU(오늘을 포함한 최근 30일). 서버 시간대가 UTC라 `CURDATE()`를 쓰지 않고 한국 날짜로 바꾼다.
+
+```sql
+-- 날짜별 DAU
+SELECT activity_date, COUNT(*) AS dau FROM user_activity_day GROUP BY activity_date ORDER BY activity_date;
+-- MAU
+SELECT COUNT(DISTINCT user_id) AS mau FROM user_activity_day
+WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - INTERVAL 30 DAY;
+```
 
 ## 4. 스터디
 
@@ -439,6 +459,7 @@ PK `(blocker_id, blocked_id)`, `created_at`. 채팅 메시지 숨김용 최소 �
 | 스터디 종료 처리 | `study.status='ACTIVE' AND session_date < 오늘(KST)` (세션 날짜 다음날 00:00) |
 | 채팅 보관 만료 삭제 | `chat_room.purge_after <= now AND purged_at IS NULL` |
 | 토큰 정리 | `refresh_token.expires_at < now` |
+| 하루 활동 기록 정리 | `user_activity_day.activity_date < 오늘(KST) - 보관 일수` |
 
 ## 11. 결정 현황
 
