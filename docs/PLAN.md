@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.102"
+version: "0.103"
 based_on:
   - docs/PRD.md@0.34
   - docs/ARCHITECTURE.md@0.30
@@ -376,11 +376,7 @@ based_on:
 
 - [x] T-120 [공통] 하루 활동 기록 (DAU·MAU)
 
-- [ ] T-121 [공통] 백엔드 지표 노출
-  - 선행: T-013 · 결정 D-31
-  - 참조: ARCHITECTURE 9.1
-  - 완료: 요청·DB 커넥션 풀·JVM 지표를 Prometheus 형식으로 별도 포트에 노출 · 업무 포트와 공개 도메인에서는 열리지 않음 · 테스트: 관리 포트에서 요청·커넥션 지표가 보임, 업무 포트에서는 접근 불가
-  - 문서: ARCHITECTURE 9.1, `backend/README.md`
+- [x] T-121 [공통] 백엔드 지표 노출
 
 - [ ] T-122 [공통] 수집기와 Grafana Cloud 연결
   - 선행: T-121 · 사람: H-9
