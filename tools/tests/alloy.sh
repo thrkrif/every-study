@@ -65,24 +65,26 @@ for _ in $(seq 1 60); do
 done
 docker start "$ID-alloy" >/dev/null || exit 1
 
-# 마지막에 나오는 줄(묶음 대기 3초 뒤)이 들어올 때까지 기다린다
-logs=""
+# 보낼 것은 모두 7건이다(백엔드 5, Caddy 1, MySQL 1). 다 들어올 때까지 기다린다 (여러 줄 묶음은 3초 뒤에 나온다)
+raw=""
 for _ in $(seq 1 40); do
-  logs="$(request "$ID" -G http://loki:3100/loki/api/v1/query_range --data-urlencode 'query={instance="every-study"}' --data-urlencode limit=100)"
-  case "$logs" in *12건*) case "$logs" in *"ready for connections"*) case "$logs" in *'502'*) break ;; esac ;; esac ;; esac
+  raw="$(request "$ID" -G http://loki:3100/loki/api/v1/query_range --data-urlencode 'query={instance="every-study"}' --data-urlencode limit=100)"
+  [ "$(jq '[.data.result[].values[]] | length' <<<"$raw" 2>/dev/null || echo 0)" -ge 7 ] 2>/dev/null && break
   sleep 1
 done
+# Loki 는 JSON 안의 < 를 \u003c 로 적으므로 풀어서 비교한다
+logs="$(jq -r '.data.result[] | (.stream | tojson), .values[][1]' <<<"$raw")"
 has() { grep -qF -- "$1" <<<"$logs"; }
 
 echo "로그가 도착함"
 has '12건 처리'; check "평범한 로그는 그대로" $?
 has '"service":"backend"' && has '"service":"caddy"' && has '"service":"mysql"'; check "서비스 이름 라벨" $?
-[ "$(jq '[.data.result[].values[][1] | select(contains("첫 오류") and contains("Sample.java:10"))] | length' <<<"$logs")" = 1 ]; check "자바 예외를 한 건으로 묶음" $?
+[ "$(jq '[.data.result[].values[][1] | select(contains("첫 오류") and contains("Sample.java:10"))] | length' <<<"$raw")" = 1 ]; check "자바 예외를 한 건으로 묶음" $?
 ! has '다른 컨테이너'; check "다른 컨테이너 로그는 보내지 않음" $?
 ! has 'filename'; check "파일 경로 라벨 없음" $?
 
 echo "가리기"
-[ -n "$logs" ] && ! has 'hong@example.com'; check "이메일" $?
+has '<email>' && ! has 'hong@example.com'; check "이메일" $?
 has '<coord>' && ! has '37.566535' && ! has '126.977969'; check "좌표" $?
 has '<token>' && ! has 'eyJ' && ! has 'secret-bearer'; check "토큰" $?
 has '<value>' && ! has 'secret-nickname'; check "DB 중복 오류의 입력값" $?
@@ -97,6 +99,10 @@ for name in node_cpu_seconds_total node_memory_MemAvailable_bytes node_load1 'no
 done
 
 echo
-if [ "$failed" -gt 0 ]; then docker logs --tail 30 "$ID-alloy" 2>&1; fi
+if [ "$failed" -gt 0 ]; then
+  echo "저장된 로그 (모두 가짜 값):"
+  printf '%s\n' "$logs"
+  docker logs --tail 30 "$ID-alloy" 2>&1
+fi
 echo "통과 $pass, 실패 $failed"
 [ "$failed" -eq 0 ]
