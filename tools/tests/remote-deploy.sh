@@ -20,6 +20,7 @@ cat > "$WORK/bin/docker" <<'EOF'
 echo "docker $*" >> "$FAKE_LOG"
 if [ "$1" = compose ] && [ "$2" = ps ] && [[ "$*" == *"--services"* ]]; then echo caddy; fi
 if [ "$1" = login ]; then cat >/dev/null; fi
+if [ -e "$FAKE_FAIL-alloy" ] && [[ "$*" == *" alloy" ]]; then exit 1; fi
 exit 0
 EOF
 cat > "$WORK/bin/aws" <<'EOF'
@@ -35,7 +36,7 @@ EOF
 printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/sleep"
 chmod +x "$WORK"/bin/*
 
-cp "$ROOT/deploy/compose.yaml" "$ROOT/deploy/Caddyfile" "$WORK/src/"
+cp "$ROOT/deploy/compose.yaml" "$ROOT/deploy/Caddyfile" "$ROOT/deploy/config.alloy" "$WORK/src/"
 
 new_env() {
   mkdir -p "$WORK/srv"
@@ -91,6 +92,37 @@ run config; rc=$?
 check "종료 코드 0" "$rc"
 ! grep -q 'docker pull' "$WORK/calls.log"; check "이미지를 받지 않음" $?
 grep -q "^BACKEND_IMAGE=$OLD_BACKEND\$" "$WORK/srv/.env"; check "이미지 키 그대로" $?
+grep -q 'docker compose up -d mysql backend frontend caddy$' "$WORK/calls.log"; check "서비스만 이름으로 띄움" $?
+! grep -q ' alloy$' "$WORK/calls.log"; check "모니터링을 켜지 않으면 수집기를 띄우지 않음" $?
+
+monitoring_env() { # monitoring_env <토큰>
+  new_env "$OLD_BACKEND"
+  printf 'COMPOSE_PROFILES=monitoring\nGRAFANA_CLOUD_METRICS_URL=https://m.test\nGRAFANA_CLOUD_METRICS_USER=1\nGRAFANA_CLOUD_LOGS_URL=https://l.test\nGRAFANA_CLOUD_LOGS_USER=2\nGRAFANA_CLOUD_TOKEN=%s\n' "$1" >> "$WORK/srv/.env"
+}
+
+echo "모니터링 켬"
+: > "$WORK/calls.log"; monitoring_env do-not-print-token
+run config; rc=$?
+check "종료 코드 0" "$rc"
+grep -q 'docker compose up -d --no-deps alloy$' "$WORK/calls.log"; check "수집기를 띄움" $?
+! grep -q 'do-not-print' "$WORK/out.log"; check "출력에 토큰이 없음" $?
+
+: > "$WORK/calls.log"; echo '// 예전 설정' > "$WORK/srv/config.alloy"
+run config
+grep -q 'docker compose up -d --no-deps --force-recreate alloy$' "$WORK/calls.log"; check "설정이 바뀌면 수집기를 새로 만듦" $?
+cmp -s "$ROOT/deploy/config.alloy" "$WORK/srv/config.alloy"; check "새 수집기 설정이 서버에 반영됨" $?
+
+touch "$WORK/fail-health-alloy"
+run config; rc=$?
+check "수집기가 실패해도 배포는 성공" "$rc"
+grep -q '수집기를 띄우지 못했습니다' "$WORK/out.log"; check "실패를 경고로 알림" $?
+rm -f "$WORK/fail-health-alloy"
+
+: > "$WORK/calls.log"; monitoring_env ""
+run config; rc=$?
+check "토큰이 비어도 배포는 성공" "$rc"
+! grep -q ' alloy$' "$WORK/calls.log"; check "토큰이 비면 수집기를 띄우지 않음" $?
+grep -q 'GRAFANA_CLOUD_TOKEN 가 비어' "$WORK/out.log"; check "빠진 키 이름을 알림" $?
 
 echo
 echo "통과 $pass, 실패 $failed"

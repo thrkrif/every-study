@@ -40,9 +40,9 @@ if [ -z "${DEPLOY_PLATFORM:-}" ]; then
 fi
 say "이미지 플랫폼: $DEPLOY_PLATFORM"
 
-# 배포 설정(compose·Caddyfile)을 올린다. 환경 파일은 서버에서 사람이 직접 만든다.
+# 배포 설정(compose·Caddyfile·config.alloy)을 올린다. 환경 파일은 서버에서 사람이 직접 만든다.
 ssh "$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR'"
-scp -q "$ROOT/deploy/compose.yaml" "$ROOT/deploy/Caddyfile" "$DEPLOY_HOST:$DEPLOY_DIR/"
+scp -q "$ROOT/deploy/compose.yaml" "$ROOT/deploy/Caddyfile" "$ROOT/deploy/config.alloy" "$DEPLOY_HOST:$DEPLOY_DIR/"
 ssh "$DEPLOY_HOST" "test -f '$DEPLOY_DIR/.env'" \
   || fail "서버의 $DEPLOY_DIR 에 환경 파일(.env)이 없습니다. deploy/README.md '서버 환경 파일'을 보고 만든 뒤 다시 실행하세요."
 
