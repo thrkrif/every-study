@@ -106,7 +106,7 @@ user ── social_account, refresh_token, user_activity_day, notification_setti
 - PK `(activity_date, user_id)`: 회원마다 하루 한 행이다. 기간으로 세는 조회가 대부분이라 날짜가 앞이다. 인덱스 `(user_id)`.
 - 로그인한 회원이 `/api/v1/**`를 부르면 남긴다(비회원 제외). 접속 시각, 주소, IP는 남기지 않는다. 열어 둔 화면이 스스로 보내는 요청도 활동으로 센다.
 - 기록에 실패해도 원래 요청은 그대로 처리하고 다음 요청에서 다시 시도한다.
-- 보관 기간은 설정 `everystudy.user.activity.retention-days`이고 지난 행은 지운다. 기간과 탈퇴 회원 처리는 PLAN D-32(미결정, 권장안으로 구현). 탈퇴해도 행은 기간이 지날 때까지 둔다.
+- 보관 기간은 설정 `everystudy.user.activity.retention-days`이고 지난 행은 지운다. 탈퇴해도 행은 기간이 지날 때까지 둔다(PLAN D-32).
 - DAU와 MAU(오늘을 포함한 최근 30일). 서버 시간대가 UTC라 `CURDATE()`를 쓰지 않고 한국 날짜로 바꾼다.
 
 ```sql
