@@ -6,6 +6,7 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 |---|---|
 | `compose.yaml` | 서버에서 도는 서비스. MySQL과 백엔드는 밖으로 포트를 열지 않고, Caddy만 80·443을 연다 |
 | `Caddyfile` | 루트 도메인 → 프론트, `api.` → 백엔드, `app.` → 루트로 이동(예전 주소 호환). 인증서는 Caddy가 Let's Encrypt에서 자동으로 받고 갱신한다 |
+| `grafana/dashboard.json` | Grafana 대시보드. 아래 "대시보드와 알림" |
 | `config.alloy` | 수집기(Grafana Alloy) 설정. 무엇을 보내고 로그에서 무엇을 가리는지. 아래 "모니터링" |
 | `deploy.sh` | 수동 배포: 내 컴퓨터에서 이미지를 빌드해 서버로 보내고 다시 띄운다. 레지스트리를 쓰지 않는다 |
 | `remote-deploy.sh`, `CD.md` | **자동 배포(CD)**: `main` 병합이나 수동 실행 때 GitHub Actions가 이미지를 ECR에 올리고 AWS SSM으로 서버에 시킨다. 준비와 동작은 [CD.md](CD.md) |
@@ -97,6 +98,25 @@ DEPLOY_HOST=every-study-vm APP_DOMAIN=example.com NEXT_PUBLIC_SAMPLE_PLACES=true
 3. 이 설정이 든 커밋이 이미 배포돼 있으면 서버에서 `docker compose up -d --no-deps alloy`, 아니면 다음 배포 때 함께 뜬다.
 4. `docker compose logs alloy`에 `401`이나 `error`가 없는지, 2분쯤 뒤 Grafana의 Explore에서 지표 `up`(`job`이 `vm`, `backend`)과 로그 `{instance="every-study"}`가 보이는지 확인한다.
 5. 서비스를 쓰는 시간대에 `free -h`와 `docker stats --no-stream`으로 메모리 여유를 적어 둔다.
+
+**대시보드와 알림** (PLAN T-123)
+
+- **대시보드**: Grafana > Dashboards > New > Import에 `deploy/grafana/dashboard.json`을 올린다. 위쪽 선택 칸에서 지표는 `grafanacloud-<스택>-prom`, 로그는 `grafanacloud-<스택>-logs`를 고른다. 바꾼 대시보드는 Export한 JSON으로 이 파일을 갈아 끼운다.
+- **서비스 숫자**(DAU·WAU·MAU, 리텐션, 오늘 가입·개설·참여, 출석률·노쇼율)는 백엔드가 5분마다 DB에서 세어 `everystudy_*` 지표로 내보낸다. 정의는 `UserMetrics`, `StudyMetrics`, `AttendanceRateMetrics`의 설명에 있다. Grafana Cloud는 14일만 보관하므로 그보다 긴 추세는 DB에서 센다(DATA-MODEL 3장). 회원 ID는 내보내지 않는다.
+- **알림**: Grafana > Alerting > Alert rules에서 만든다. 받을 곳은 Alerting > Contact points에 먼저 둔다.
+
+  | 알림 | 조건 (PromQL) | 대기 | 대응 |
+  |---|---|---|---|
+  | 서버 다운 | Testing & synthetics > Synthetics에서 HTTP 검사: `https://api.<도메인>/api/v1/meta/options`, 2분마다, 위치 2곳 | 두 곳 모두 실패 | 서버와 컨테이너 상태(`docker compose ps`), EC2 상태 |
+  | 수집 끊김 | `up{job="backend"} == 0 or absent(up{job="backend"})`, `absent(node_load1{job="vm"})` | 10분 | 백엔드가 죽었거나 수집기·토큰 문제. `docker compose logs alloy` |
+  | 5xx 증가 | `sum(rate(http_server_requests_seconds_count{job="backend",status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="backend"}[5m])) > 0.05 and sum(rate(http_server_requests_seconds_count{job="backend"}[5m])) > 0.02` | 5분 | 대시보드의 "백엔드 오류·경고" 로그 |
+  | 디스크 부족 | `node_filesystem_avail_bytes{job="vm",mountpoint="/"} / node_filesystem_size_bytes{job="vm",mountpoint="/"} < 0.15` | 10분 | `docker system df`, 안 쓰는 이미지 정리(`docker image prune`) |
+  | 커넥션 대기 | `max(hikaricp_connections_pending{job="backend"}) > 0` | 5분 | 느린 API·긴 트랜잭션. 대시보드의 API 오류와 응답 시간 |
+  | 메모리 부족 | `node_memory_MemAvailable_bytes{job="vm"} / node_memory_MemTotal_bytes{job="vm"} < 0.1` | 10분 | `docker stats --no-stream`. 계속되면 인스턴스를 키운다 |
+
+  5xx 조건 뒷부분은 요청이 거의 없을 때 한두 건으로 울리지 않게 하는 하한이다(분당 1건 남짓).
+
+- **무료 한도와 비교** (2026-12 측정): 지표는 백엔드 기본 약 200개 + API 하나마다 응답 종류당 9개 + VM 약 300개다. API 53개가 응답 2~3종씩이면 2천 개 안팎이고, 모든 API가 응답 8종을 내도 5천 개 아래라 한도 1만 개 안에 든다. 로그는 접근 기록을 남기지 않아 오류·작업 기록뿐이다. 서버 다운 검사는 2분마다 2곳이면 월 약 4만 3천 회로 무료 10만 회 안이다. 사용량은 Grafana > Administration > Usage(또는 Billing)에서 본다.
 
 **끄기**: `.env`에서 `COMPOSE_PROFILES` 줄을 지우고 `docker compose rm -sf alloy`.
 

@@ -2,7 +2,7 @@
 status: draft
 based_on:
   - docs/PRD.md@0.34
-  - docs/ARCHITECTURE.md@0.31
+  - docs/ARCHITECTURE.md@0.32
 ---
 
 # ADR-0005: 채팅·알림·스케줄러
