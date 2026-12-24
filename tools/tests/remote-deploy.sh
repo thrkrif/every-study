@@ -54,6 +54,8 @@ run() { # run <TARGET> — 환경변수는 호출 전에 export
 NEW_BACKEND=123.dkr.ecr.ap-northeast-2.amazonaws.com/every-study-backend:newsha
 OLD_BACKEND=123.dkr.ecr.ap-northeast-2.amazonaws.com/every-study-backend:oldsha
 
+mkdir -p "$WORK/srv"; cp "$ROOT/deploy/compose.yaml" "$WORK/srv/"   # 이미 배포된 서버처럼 같은 compose.yaml 을 둔다
+
 echo "백엔드 배포 성공"
 : > "$WORK/calls.log"; rm -f "$WORK/fail-health"
 new_env "$OLD_BACKEND"
@@ -65,6 +67,14 @@ grep -q '^JWT_SECRET=do-not-print$' "$WORK/srv/.env"; check "다른 키는 그�
 ! grep -q 'do-not-print' "$WORK/out.log"; check "출력에 비밀값이 없음" $?
 grep -q 'docker compose up -d --no-deps backend' "$WORK/calls.log"; check "백엔드만 다시 띄움" $?
 [ "$(stat -c '%a' "$WORK/srv/.env" 2>/dev/null || stat -f '%Lp' "$WORK/srv/.env")" = 600 ]; check ".env 권한 600 유지" $?
+
+echo "compose.yaml 이 바뀐 백엔드 배포 → 서비스 전체를 띄움"
+: > "$WORK/calls.log"; new_env "$OLD_BACKEND"; echo "# 예전 설정" > "$WORK/srv/compose.yaml"
+BACKEND_IMAGE="$NEW_BACKEND" run backend; rc=$?
+check "종료 코드 0" "$rc"
+grep -q 'docker compose up -d mysql backend frontend caddy$' "$WORK/calls.log"; check "로그 설정 등이 바뀐 컨테이너도 다시 만들도록 전체를 띄움" $?
+! grep -q 'up -d --no-deps backend' "$WORK/calls.log"; check "백엔드만 띄우지 않음" $?
+cmp -s "$ROOT/deploy/compose.yaml" "$WORK/srv/compose.yaml"; check "새 compose.yaml 이 서버에 반영됨" $?
 
 echo "상태 확인 실패 → 이전 이미지로 되돌림"
 : > "$WORK/calls.log"; touch "$WORK/fail-health"
