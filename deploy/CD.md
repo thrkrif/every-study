@@ -9,13 +9,14 @@ main 병합 / 수동 실행
   → deploy : SSM → EC2 에서 remote-deploy.sh
               ECR 로그인 → 이미지 받기 → .env 의 *_IMAGE 갱신 → compose up
               → HTTPS 상태 확인 → 실패하면 이전 이미지로 되돌림
+              → 정상이면 수집기(alloy) 띄우기 (모니터링을 켠 서버만)
 ```
 
 ## 언제 배포되나
 
 | 상황 | 동작 |
 |---|---|
-| `main`에 병합(push) | 바뀐 경로만: `backend/**` → 백엔드, `frontend/**` → 프론트, `deploy/**` → compose·Caddyfile 반영. 그 밖의 변경(문서 등)은 건너뜀 |
+| `main`에 병합(push) | 바뀐 경로만: `backend/**` → 백엔드, `frontend/**` → 프론트, `deploy/**` → 설정 파일(compose·Caddyfile·config.alloy) 반영. 그 밖의 변경(문서 등)은 건너뜀 |
 | Actions 화면 > Deploy > **Run workflow** | `develop` 또는 `main`을 골라 `all` / `backend` / `frontend` / `config` 배포 |
 | `develop` 병합 | 배포하지 않음 (운영 서버가 1대라 develop이 곧 운영이 되기 때문. AGENTS.md의 "main은 사람만 병합"과 맞춤) |
 
@@ -158,4 +159,5 @@ Actions > Deploy > **Run workflow** > 브랜치 `develop`(또는 `main`), target
 | SSM 단계에서 `InvalidInstanceId` | 2번 역할이 인스턴스에 붙었는지, 플릿 관리자에서 온라인인지 |
 | 서버 출력에 `AWS CLI 가 없습니다` | 3번 |
 | `ECR 에 로그인` 단계 실패 | 인스턴스 역할에 `AmazonEC2ContainerRegistryReadOnly`가 있는지 |
+| 배포는 성공했는데 서버 출력에 `경고: ... 수집기` | 모니터링 키가 비었거나 수집기 이미지를 받지 못했다. 서비스는 정상이다. [README "모니터링"](README.md) |
 | 상태 확인 실패 후 되돌림 | Actions 로그의 서버 출력(백엔드 로그). `.env` 필수 키 누락은 `docker compose` 메시지에 키 이름이 나온다 |

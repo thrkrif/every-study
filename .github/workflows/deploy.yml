@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 배포 대상 (all 은 백엔드·프론트 둘 다, config 는 이미지 없이 compose·Caddyfile 만)
+        description: 배포 대상 (all 은 백엔드·프론트 둘 다, config 는 이미지 없이 설정 파일만)
         type: choice
         options: [all, backend, frontend, config]
         default: all
@@ -212,13 +212,13 @@ jobs:
           account="$(aws sts get-caller-identity --query Account --output text)"
           registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
 
-          # 서버로 보낼 설정과 스크립트. 주석 줄을 빼고 묶어서(약 4KB) 1.5KB 씩 잘라 보낸다 (명령 하나가 길어지지 않게)
+          # 서버로 보낼 설정과 스크립트. 주석 줄(#, //)을 빼고 묶어서(약 6KB) 1.5KB 씩 잘라 보낸다 (명령 하나가 길어지지 않게)
           stage="$RUNNER_TEMP/bundle"
           mkdir -p "$stage"
-          for f in compose.yaml Caddyfile remote-deploy.sh; do
-            sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "deploy/$f" > "$stage/$f"
+          for f in compose.yaml Caddyfile config.alloy remote-deploy.sh; do
+            sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*\/\//d' -e '/^[[:space:]]*$/d' "deploy/$f" > "$stage/$f"
           done
-          bundle="$(tar cf - -C "$stage" compose.yaml Caddyfile remote-deploy.sh | gzip -9 | base64 | tr -d '\n')"
+          bundle="$(tar cf - -C "$stage" compose.yaml Caddyfile config.alloy remote-deploy.sh | gzip -9 | base64 | tr -d '\n')"
 
           backend_image="" frontend_image=""
           if [ "$TARGET" = all ] || [ "$TARGET" = backend ]; then backend_image="$registry/every-study-backend:$SHA"; fi

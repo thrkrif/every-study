@@ -2,7 +2,7 @@
 status: draft
 based_on:
   - docs/PRD.md@0.34
-  - docs/ARCHITECTURE.md@0.28
+  - docs/ARCHITECTURE.md@0.32
 ---
 
 # ADR-0003: 모듈러 모놀리스와 패키지 규칙

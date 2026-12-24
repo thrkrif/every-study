@@ -58,6 +58,21 @@ spring:
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
 
+# 운영 지표 (ARCHITECTURE 9.1, PLAN T-121). 업무 API 와 다른 포트로만 열고, 로컬에서는 내 컴퓨터에서만 접속된다.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8091}
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: prometheus   # 이것 말고는 열지 않는다 (env, heapdump 등은 시크릿이 샐 수 있다)
+  metrics:
+    distribution:
+      # 응답 시간 구간. 기본 히스토그램은 구간이 많아 Grafana Cloud 무료 한도를 빨리 채우므로 몇 개만 둔다
+      slo:
+        http.server.requests: 100ms, 300ms, 500ms, 1s, 3s
+
 everystudy:
   admin:
     emails: ${ADMIN_EMAILS:}      # 쉼표로 구분. 이 이메일로 소셜 로그인한 회원이 운영자(ADMIN)가 된다 (PLAN D-10)
@@ -72,6 +87,9 @@ everystudy:
       cookie-secure: ${AUTH_COOKIE_SECURE:true}
       # 쿠키의 Domain. 로컬은 비운다. 배포에서 app.·api. 를 나누면 등록 도메인(예: example.com)을 넣어 프론트 JS 가 CSRF 쿠키를 읽게 한다 (ADR-0002)
       cookie-domain: ${AUTH_COOKIE_DOMAIN:}
+  user:
+    activity:
+      retention-days: 400   # 하루 활동 기록(DAU·MAU) 보관 일수 (PLAN D-32)
   # 정책 설정값 (ARCHITECTURE 4.9). 값의 원본은 PRD 다. 클라이언트는 GET /api/v1/meta/options 로 받는다.
   study:
     capacity-min: 2      # PRD 4.2 정원(주최자 포함)

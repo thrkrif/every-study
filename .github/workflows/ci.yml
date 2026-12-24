@@ -231,6 +231,9 @@ jobs:
       - name: 서버 배포 스크립트 자체 테스트 (docker·aws·curl 은 가짜)
         run: bash tools/tests/remote-deploy.sh
 
+      - name: 수집기 설정 테스트 (로그 개인정보 가리기, 러너의 Docker 사용)
+        run: bash tools/tests/alloy.sh
+
 
   # ── 프로젝트 2. pre-commit 포맷 검사 스크립트 (tools/spotless-staged-check.sh) ─
   precommit-scripts:
