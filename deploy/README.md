@@ -6,11 +6,12 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 |---|---|
 | `compose.yaml` | 서버에서 도는 서비스. MySQL과 백엔드는 밖으로 포트를 열지 않고, Caddy만 80·443을 연다 |
 | `Caddyfile` | 루트 도메인 → 프론트, `api.` → 백엔드, `app.` → 루트로 이동(예전 주소 호환). 인증서는 Caddy가 Let's Encrypt에서 자동으로 받고 갱신한다 |
+| `config.alloy` | 수집기(Grafana Alloy) 설정. 무엇을 보내고 로그에서 무엇을 가리는지. 아래 "모니터링" |
 | `deploy.sh` | 수동 배포: 내 컴퓨터에서 이미지를 빌드해 서버로 보내고 다시 띄운다. 레지스트리를 쓰지 않는다 |
 | `remote-deploy.sh`, `CD.md` | **자동 배포(CD)**: `main` 병합이나 수동 실행 때 GitHub Actions가 이미지를 ECR에 올리고 AWS SSM으로 서버에 시킨다. 준비와 동작은 [CD.md](CD.md) |
 | `../backend/Dockerfile`, `../frontend/Dockerfile` | 운영 이미지 |
 
-백업·복구·모니터링 같은 운영 마감은 T-065에서 한다.
+백업·복구 같은 운영 마감은 T-065에서 한다.
 
 ## 사람이 준비할 것 (PLAN H-6, H-7)
 
@@ -22,7 +23,7 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 
 ## EC2로 서버 만들기 (예: 서울 리전 t4g.small)
 
-처음 사용자가 적을 때의 기준이다. 메모리 예산은 대략 OS·Docker 200MB, MySQL 400~500MB, 백엔드 700MB 안팎(힙 512MB + JVM 나머지), 프론트 150MB, Caddy 30MB로 2GB 안에 들어가고, 순간적으로 몰리는 몫은 스왑 2GB가 받는다. 관측 도구를 붙일 때는 서버에 수집기만 둔다(PLAN T-065 메모).
+처음 사용자가 적을 때의 기준이다. 메모리 예산은 대략 OS·Docker 200MB, MySQL 400~500MB, 백엔드 700MB 안팎(힙 512MB + JVM 나머지), 프론트 150MB, Caddy 30MB로 2GB 안에 들어가고, 순간적으로 몰리는 몫은 스왑 2GB가 받는다. 모니터링을 켜면 수집기가 최대 256MB를 더 쓴다(아래 "모니터링").
 
 1. **요금 알림부터**: AWS Budgets에서 월 예산 알림(예: $30)을 만든다. 2026-11 기준 t4g.small + 디스크 20GB + 공인 IPv4로 대략 월 $21에 부가세가 붙는다. 정확한 단가는 AWS 요금 계산기로 확인한다.
 2. **인스턴스**: 리전 아시아 태평양(서울), AMI는 Ubuntu Server LTS **64비트(Arm)**, 유형 `t4g.small`(2 vCPU, 2GB), 스토리지 gp3 20GB. 키 페어를 새로 만들어 내려받는다(`chmod 400`). Arm이라 Apple Silicon Mac에서 이미지를 바로 빌드한다(`deploy.sh`가 서버 CPU를 보고 맞춘다).
@@ -59,7 +60,7 @@ nano .env      # 아래 키를 채운다
 chmod 600 .env
 ```
 
-필요한 키: `APP_DOMAIN`, `ACME_EMAIL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 선택 키는 `BACKEND_HEAP`. 빠진 키가 있으면 `docker compose`가 키 이름을 알려 주고 멈춘다. 로컬과 다른 값(특히 `JWT_SECRET`, `MYSQL_PASSWORD`)을 새로 만들어 쓴다.
+필요한 키: `APP_DOMAIN`, `ACME_EMAIL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 선택 키는 `BACKEND_HEAP`과 모니터링 키(아래 "모니터링"). 빠진 키가 있으면 `docker compose`가 키 이름을 알려 주고 멈춘다. 로컬과 다른 값(특히 `JWT_SECRET`, `MYSQL_PASSWORD`)을 새로 만들어 쓴다.
 
 ## 배포 (내 컴퓨터에서, 저장소 루트)
 
@@ -75,6 +76,41 @@ DEPLOY_HOST=every-study-vm APP_DOMAIN=example.com NEXT_PUBLIC_SAMPLE_PLACES=true
 - 서버 CPU(amd64·arm64)를 확인해 그에 맞는 이미지를 만든다. Apple Silicon Mac에서 amd64 이미지를 만들면 시간이 더 걸린다.
 - 백엔드는 시작할 때 Flyway가 DB 스키마를 맞춘다.
 - 처음 배포하면 Caddy가 인증서를 받느라 1~2분 걸릴 수 있다. DNS가 아직 퍼지지 않았으면 실패하고 다시 시도한다.
+
+## 모니터링 (PLAN T-122, 선택)
+
+서버에는 수집기(Grafana Alloy) 하나만 두고, 화면·저장·알림은 Grafana Cloud 무료 플랜이 맡는다([ARCHITECTURE 9.1](../docs/ARCHITECTURE.md)). 서버 환경 파일에 `COMPOSE_PROFILES=monitoring`이 없으면 수집기 없이 배포된다.
+
+**켜기**
+
+1. Grafana Cloud에서 값 다섯 개를 준비한다.
+
+   | 키 | 값 |
+   |---|---|
+   | `GRAFANA_CLOUD_METRICS_URL` | 스택 Details > Prometheus의 remote write 주소. `/api/prom/push`로 끝난다 |
+   | `GRAFANA_CLOUD_METRICS_USER` | 같은 화면의 사용자 번호(숫자) |
+   | `GRAFANA_CLOUD_LOGS_URL` | 스택 Details > Loki의 주소 뒤에 `/loki/api/v1/push`를 붙인 것 |
+   | `GRAFANA_CLOUD_LOGS_USER` | 같은 화면의 사용자 번호(숫자). 지표 번호와 다르다 |
+   | `GRAFANA_CLOUD_TOKEN` | Access Policies에서 범위를 `metrics:write`, `logs:write` 두 개만 고른 정책의 토큰 |
+
+2. 서버의 `.env`에 위 다섯 줄과 `COMPOSE_PROFILES=monitoring`을 적는다. 토큰은 여기에만 둔다.
+3. 이 설정이 든 커밋이 이미 배포돼 있으면 서버에서 `docker compose up -d --no-deps alloy`, 아니면 다음 배포 때 함께 뜬다.
+4. `docker compose logs alloy`에 `401`이나 `error`가 없는지, 2분쯤 뒤 Grafana의 Explore에서 지표 `up`(`job`이 `vm`, `backend`)과 로그 `{instance="every-study"}`가 보이는지 확인한다.
+5. 서비스를 쓰는 시간대에 `free -h`와 `docker stats --no-stream`으로 메모리 여유를 적어 둔다.
+
+**끄기**: `.env`에서 `COMPOSE_PROFILES` 줄을 지우고 `docker compose rm -sf alloy`.
+
+**보내는 것**
+
+- VM: CPU, 메모리, 디스크, 부하. 네트워크 사용량은 없다(컨테이너 안에서는 호스트 것이 보이지 않는다).
+- 백엔드: 요청 수·응답 시간·상태 코드, DB 커넥션, JVM. 1분마다 읽는다.
+- 로그: MySQL, 백엔드, 프론트, Caddy. 보내기 전에 이메일, 토큰, 주소의 쿼리(OAuth code 포함), 좌표, DB 중복 오류의 입력값, Caddy 로그의 접속자 IP를 가린다. **정해 둔 모양만 가리므로** 로그를 남기는 코드에서 개인정보를 넣지 않는 규칙(ARCHITECTURE 7장)이 먼저다. 가리는 규칙은 `bash tools/tests/alloy.sh`가 검사한다(CI에서도 돈다).
+
+**안전장치**
+
+- 수집기에는 `docker.sock`과 호스트의 `/`를 연결하지 않고 특권도 모두 뺐다. 다만 로그를 읽으려고 연결한 Docker 컨테이너 폴더에는 컨테이너 환경변수(시크릿)가 든 설정 파일도 있다. 읽기 전용이고 설정에서는 `*-json.log`만 읽는다. 그래서 수집기 이미지는 버전을 고정하고, 올릴 때 변경 내용을 확인한다.
+- 메모리는 256MB, CPU는 0.5개로 묶었다. 수집기가 멈추거나 뜨지 못해도 서비스와 자동 배포에는 영향이 없다(배포 기록에 경고만 남는다).
+- 컨테이너 로그는 서비스마다 10MB 3개까지만 서버에 남는다.
 
 ## 확인과 문제 해결 (서버에서, 배포 디렉토리)
 

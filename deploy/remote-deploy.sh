@@ -4,8 +4,9 @@
 #   TARGET=<all|backend|frontend|config> BACKEND_IMAGE=<ECR 주소:태그> FRONTEND_IMAGE=<ECR 주소:태그> \
 #   REGISTRY=<ECR 레지스트리> AWS_REGION=<리전> bash remote-deploy.sh <설정 파일이 있는 디렉토리>
 #
-# - 첫 인자: compose.yaml·Caddyfile 을 풀어 둔 임시 디렉토리. 서버의 배포 디렉토리(기본 ~/every-study)로 복사한다.
-# - TARGET: 새 이미지로 바꿀 서비스. config 는 이미지 없이 compose·Caddyfile 만 반영한다.
+# - 첫 인자: compose.yaml·Caddyfile·config.alloy 를 풀어 둔 임시 디렉토리. 서버의 배포 디렉토리(기본 ~/every-study)로 복사한다.
+# - TARGET: 새 이미지로 바꿀 서비스. config 는 이미지 없이 설정 파일만 반영한다.
+# - 수집기(alloy)는 환경 파일에 COMPOSE_PROFILES=monitoring 이 있을 때만 띄운다. 실패해도 서비스 배포는 성공으로 본다.
 # - 서버 환경 파일(.env)은 읽기만 하고 이미지 키(BACKEND_IMAGE, FRONTEND_IMAGE)만 고친다. 값을 출력하지 않는다.
 # - 새 이미지로 띄운 뒤 상태 확인에 실패하면 이전 이미지로 되돌린다. DB 스키마(Flyway)는 되돌리지 않으니
 #   스키마를 바꾼 배포가 실패하면 사람이 확인한다.
@@ -49,11 +50,15 @@ restore_env() {
   if [ -n "$2" ]; then set_env "$1" "$2"; else rewrite_env "/^$1=/d"; fi
 }
 
-# 설정 파일 반영. Caddyfile 은 컨테이너가 파일 하나를 그대로 마운트하므로 새 파일로 바꾸지 않고 같은 파일에 덮어쓴다
+# 설정 파일 반영. Caddyfile·config.alloy 는 컨테이너가 파일 하나를 그대로 마운트하므로 새 파일로 바꾸지 않고 같은 파일에 덮어쓴다
 caddy_changed=false
 if [ -f Caddyfile ] && ! cmp -s "$SRC/Caddyfile" Caddyfile; then caddy_changed=true; fi
+alloy_changed=false
+if [ -f config.alloy ] && ! cmp -s "$SRC/config.alloy" config.alloy; then alloy_changed=true; fi
 cp "$SRC/compose.yaml" compose.yaml
-if [ -f Caddyfile ]; then cat "$SRC/Caddyfile" > Caddyfile; else cp "$SRC/Caddyfile" Caddyfile; fi
+for f in Caddyfile config.alloy; do
+  if [ -f "$f" ]; then cat "$SRC/$f" > "$f"; else cp "$SRC/$f" "$f"; fi
+done
 
 prev_backend="$(get_env BACKEND_IMAGE)"
 prev_frontend="$(get_env FRONTEND_IMAGE)"
@@ -77,13 +82,29 @@ if [ "$TARGET" != config ]; then
   done
 fi
 
-# 띄우기. 백엔드·프론트 중 하나만 바꾸면 그것만 다시 만든다
+# 띄우기. 백엔드·프론트 중 하나만 바꾸면 그것만 다시 만든다.
+# 수집기 문제로 서비스 배포가 멈추지 않게, 서비스 이름을 적어 수집기를 뺀다
 up() {
   if [ "$TARGET" = backend ] || [ "$TARGET" = frontend ]; then
     docker compose up -d --no-deps "$TARGET"
   else
-    docker compose up -d
+    docker compose up -d mysql backend frontend caddy
   fi
+}
+
+# 수집기는 서비스가 정상인 것을 확인한 뒤 따로 띄운다. 설정이 바뀌었으면 새로 만들어야 다시 읽는다
+start_collector() {
+  local key args=(up -d --no-deps)
+  case ",$(get_env COMPOSE_PROFILES)," in *,monitoring,*) ;; *) return 0 ;; esac
+  for key in GRAFANA_CLOUD_METRICS_URL GRAFANA_CLOUD_METRICS_USER GRAFANA_CLOUD_LOGS_URL GRAFANA_CLOUD_LOGS_USER GRAFANA_CLOUD_TOKEN; do
+    if [ -z "$(get_env "$key")" ]; then
+      say "경고: $key 가 비어 있어 수집기를 띄우지 않습니다 (deploy/README.md 모니터링)"
+      return 0
+    fi
+  done
+  if [ "$alloy_changed" = true ]; then args+=(--force-recreate); fi
+  say "수집기를 띄웁니다"
+  docker compose "${args[@]}" alloy || say "경고: 수집기를 띄우지 못했습니다. 서비스는 정상입니다"
 }
 say "서비스를 띄웁니다"
 up
@@ -107,6 +128,7 @@ for _ in $(seq 1 40); do
 done
 
 if [ "$healthy" = true ]; then
+  start_collector
   docker image prune -f >/dev/null
   say "배포 완료: https://$domain"
   exit 0

@@ -1,13 +1,22 @@
 # 운영(임시 HTTPS 포함) 배포 (PLAN T-013, ARCHITECTURE 9장: VM 1대 + Docker Compose).
-# 서버의 배포 디렉토리(기본 ~/every-study)에 이 파일·Caddyfile·환경 파일을 두고 실행한다. 방법은 deploy/README.md.
+# 서버의 배포 디렉토리(기본 ~/every-study)에 이 파일·Caddyfile·config.alloy·환경 파일을 두고 실행한다. 방법은 deploy/README.md.
 # 이미지는 서버에서 빌드하지 않는다(작은 VM 메모리 보호). 두 가지로 들어온다:
 #  - 자동 배포(CD): GitHub Actions 가 ECR 에 올린 이미지를 deploy/remote-deploy.sh 가 받아 환경 파일의 BACKEND_IMAGE·FRONTEND_IMAGE 에 적는다 (deploy/CD.md)
 #  - 수동: deploy.sh 가 내 컴퓨터에서 빌드해 SSH 로 보낸다 (두 키가 환경 파일에 없을 때 쓰는 every-study-*:latest)
 name: every-study
 
+# 컨테이너 로그: 크기를 묶어 디스크가 차지 않게 하고, 수집기가 어느 서비스의 로그인지 알도록 서비스 이름을 남긴다
+x-logging:
+  mysql: &log-mysql { driver: json-file, options: { max-size: 10m, max-file: "3", tag: mysql } }
+  backend: &log-backend { driver: json-file, options: { max-size: 10m, max-file: "3", tag: backend } }
+  frontend: &log-frontend { driver: json-file, options: { max-size: 10m, max-file: "3", tag: frontend } }
+  caddy: &log-caddy { driver: json-file, options: { max-size: 10m, max-file: "3", tag: caddy } }
+  alloy: &log-alloy { driver: json-file, options: { max-size: 10m, max-file: "3", tag: alloy } }
+
 services:
   mysql:
     image: mysql:8.4
+    logging: *log-mysql
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
@@ -29,6 +38,7 @@ services:
 
   backend:
     image: ${BACKEND_IMAGE:-every-study-backend:latest}   # 자동 배포(CD)가 환경 파일에 ECR 이미지 주소를 적는다. 없으면 deploy.sh 로 보낸 로컬 이미지
+    logging: *log-backend
     depends_on:
       mysql:
         condition: service_healthy
@@ -54,11 +64,13 @@ services:
 
   frontend:
     image: ${FRONTEND_IMAGE:-every-study-frontend:latest}
+    logging: *log-frontend
     restart: unless-stopped
 
   # HTTPS 를 끝내고 <도메인> → 프론트(app.<도메인> 은 루트로 이동), api.<도메인> → 백엔드로 보낸다. 인증서는 Caddy 가 자동으로 받고 갱신한다
   caddy:
     image: caddy:2
+    logging: *log-caddy
     depends_on:
       - backend
       - frontend
@@ -75,7 +87,40 @@ services:
       - caddy-config:/config
     restart: unless-stopped
 
+  # 수집기: VM 자원·백엔드 지표·컨테이너 로그를 Grafana Cloud 로 보낸다 (PLAN T-122, ARCHITECTURE 9.1).
+  # 환경 파일에 COMPOSE_PROFILES=monitoring 이 있을 때만 뜬다. 값은 deploy/README.md "모니터링"
+  alloy:
+    image: grafana/alloy:v1.23.0
+    logging: *log-alloy
+    profiles: [monitoring]
+    command:
+      - run
+      - --storage.path=/data
+      - --disable-reporting   # 사용 통계를 제작사로 보내지 않는다
+      - /etc/alloy/config.alloy
+    environment:
+      GRAFANA_CLOUD_METRICS_URL: ${GRAFANA_CLOUD_METRICS_URL:-}
+      GRAFANA_CLOUD_METRICS_USER: ${GRAFANA_CLOUD_METRICS_USER:-}
+      GRAFANA_CLOUD_LOGS_URL: ${GRAFANA_CLOUD_LOGS_URL:-}
+      GRAFANA_CLOUD_LOGS_USER: ${GRAFANA_CLOUD_LOGS_USER:-}
+      GRAFANA_CLOUD_TOKEN: ${GRAFANA_CLOUD_TOKEN:-}
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/lib/docker/containers:/host/containers:ro
+      - alloy-data:/data      # 어디까지 보냈는지와 아직 못 보낸 지표
+    # 로그 폴더가 root 것이라 root 로 돌되 특권은 모두 뺀다
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # 서비스 메모리를 빼앗지 않게 묶는다. 넘으면 수집기만 다시 시작한다
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+
 volumes:
   mysql-data:
   caddy-data:
   caddy-config:
+  alloy-data:
