@@ -1,7 +1,7 @@
 ---
 status: draft
 based_on:
-  - docs/PRD.md@0.34
+  - docs/PRD.md@0.35
   - docs/ARCHITECTURE.md@0.32
 ---
 

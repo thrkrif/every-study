@@ -2,7 +2,7 @@
 status: draft
 version: "0.48"
 based_on:
-  - docs/PRD.md@0.34
+  - docs/PRD.md@0.35
   - docs/ARCHITECTURE.md@0.32
 covers:
   - backend/src/main/java/com/everystudy/user/**
