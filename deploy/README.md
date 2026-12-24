@@ -26,6 +26,8 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
 
 처음 사용자가 적을 때의 기준이다. 메모리 예산은 대략 OS·Docker 200MB, MySQL 400~500MB, 백엔드 700MB 안팎(힙 512MB + JVM 나머지), 프론트 150MB, Caddy 30MB로 2GB 안에 들어가고, 순간적으로 몰리는 몫은 스왑 2GB가 받는다. 모니터링을 켜면 수집기가 최대 256MB를 더 쓴다(아래 "모니터링").
 
+컨테이너마다 메모리 한도(`compose.yaml`의 `mem_limit`)를 둔다: MySQL 640MB, 백엔드 900MB(서버 환경 파일의 `BACKEND_MEM_LIMIT`), 프론트 256MB, Caddy 128MB, 수집기 256MB. 2026-12-24에 잰 평소 사용량(MySQL 330MB, 백엔드 476MB, 프론트 79MB, Caddy 27MB, 수집기 82MB)의 약 2배다. 한도를 넘으면 그 컨테이너만 강제로 종료되고 `restart: unless-stopped`로 다시 뜬다. 한도는 상한일 뿐 미리 잡아 두는 몫이 아니어서 합이 서버 메모리보다 커도 된다. 한도 없이 두면 한 컨테이너가 메모리를 다 쓸 때 커널이 아무 프로세스나(대개 가장 큰 MySQL이나 백엔드) 골라 죽인다.
+
 1. **요금 알림부터**: AWS Budgets에서 월 예산 알림(예: $30)을 만든다. 2026-11 기준 t4g.small + 디스크 20GB + 공인 IPv4로 대략 월 $21에 부가세가 붙는다. 정확한 단가는 AWS 요금 계산기로 확인한다.
 2. **인스턴스**: 리전 아시아 태평양(서울), AMI는 Ubuntu Server LTS **64비트(Arm)**, 유형 `t4g.small`(2 vCPU, 2GB), 스토리지 gp3 20GB. 키 페어를 새로 만들어 내려받는다(`chmod 400`). Arm이라 Apple Silicon Mac에서 이미지를 바로 빌드한다(`deploy.sh`가 서버 CPU를 보고 맞춘다).
 3. **보안 그룹**: 인바운드 22(TCP, **내 IP만**), 80(TCP), 443(TCP), 443(UDP, HTTP/3). 나머지는 열지 않는다(MySQL은 밖으로 열 필요가 없다).
@@ -46,7 +48,7 @@ VM 1대에 Docker Compose로 MySQL·백엔드·프론트·Caddy(HTTPS)를 띄운
    ```
 7. **Docker**: Docker 공식 문서의 Ubuntu 설치 방법(apt 저장소)으로 Docker Engine과 Compose 플러그인을 설치한 뒤, `sudo usermod -aG docker ubuntu` 하고 다시 접속한다. `docker compose version`이 나오면 된다. Docker는 부팅 때 자동으로 켜지고, 컨테이너는 `restart: unless-stopped`로 함께 올라온다.
 
-백엔드 힙은 서버 환경 파일의 `BACKEND_HEAP`(기본 `512m`)으로 바꾼다. 인스턴스를 키우면 함께 올린다.
+백엔드 힙은 서버 환경 파일의 `BACKEND_HEAP`(기본 `512m`)으로 바꾼다. 인스턴스를 키우면 함께 올리고, 컨테이너 한도 `BACKEND_MEM_LIMIT`(기본 `900m`)도 같은 만큼 올린다.
 
 새벽 시간대에 인스턴스를 멈춰 비용을 줄이는 방법은 지금 쓰지 않는다. 멈춰도 디스크·탄력적 IP 요금은 계속 나가 절약이 작고(하루 6시간이면 월 $4 정도), 예약 알림(ADR-0005)이 그 시간에 빠질 수 있다. 알림 기능이 생긴 뒤 다시 판단한다(PLAN T-065 메모).
 
@@ -61,7 +63,7 @@ nano .env      # 아래 키를 채운다
 chmod 600 .env
 ```
 
-필요한 키: `APP_DOMAIN`, `ACME_EMAIL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 선택 키는 `BACKEND_HEAP`과 모니터링 키(아래 "모니터링"). 빠진 키가 있으면 `docker compose`가 키 이름을 알려 주고 멈춘다. 로컬과 다른 값(특히 `JWT_SECRET`, `MYSQL_PASSWORD`)을 새로 만들어 쓴다.
+필요한 키: `APP_DOMAIN`, `ACME_EMAIL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 선택 키는 `BACKEND_HEAP`, `BACKEND_MEM_LIMIT`과 모니터링 키(아래 "모니터링"). 빠진 키가 있으면 `docker compose`가 키 이름을 알려 주고 멈춘다. 로컬과 다른 값(특히 `JWT_SECRET`, `MYSQL_PASSWORD`)을 새로 만들어 쓴다.
 
 ## 배포 (내 컴퓨터에서, 저장소 루트)
 
