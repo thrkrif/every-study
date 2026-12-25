@@ -304,14 +304,10 @@ export function StudyDetailView({
             )}
             {kicked && (
               <p role="status" className={styles.guide}>
-                내보냈어요. 회의방 초대 링크를 새로 만들어{" "}
-                <Link
-                  href={`/studies/${data.id}/manage`}
-                  className={styles.profileLink}
-                >
-                  회의 링크
-                </Link>
-                를 바꿔 주세요.
+                내보냈어요. 회의방에서도 차단해 주세요.
+                <br />
+                디스코드는 &apos;차단&apos;, 줌은 &apos;참가자 제거&apos;를 쓰면
+                같은 링크로 다시 들어오지 못해요.
               </p>
             )}
             {reportedMember && (

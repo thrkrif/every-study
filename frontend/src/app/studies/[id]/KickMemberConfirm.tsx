@@ -8,7 +8,7 @@ import styles from "./StudyDetailView.module.css";
 
 /**
  * 비대면 주최자의 내보내기 확인 창 (PRD 4.13 v0.35, FR-1304, DESIGN 6장 상세). 내보내면 그 사람은 회의 링크·채팅방이
- * 막히고 이 스터디에 다시 참여할 수 없다. 이미 받은 링크로는 들어올 수 있으므로 링크를 바꾸라고 함께 안내한다.
+ * 막히고 이 스터디에 다시 참여할 수 없다. 이미 받은 링크로는 회의방에 들어갈 수 있으므로 회의방에서도 차단하라고 함께 안내한다.
  */
 export function KickMemberConfirm({
   studyId,
@@ -41,8 +41,7 @@ export function KickMemberConfirm({
         없어요.
       </p>
       <p className={styles.sub}>
-        이미 받은 링크로는 들어올 수 있어요. 내보낸 뒤 회의방 초대 링크를 새로
-        만들어 바꿔 주세요.
+        이미 받은 링크로 회의방에 다시 오지 못하게 회의방에서도 차단해 주세요.
       </p>
       {kick.isError && (
         <p role="alert" className={styles.guide}>

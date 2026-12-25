@@ -491,8 +491,8 @@ function CreateStudyForm({
                 />
                 <p className={styles.band}>
                   누구나 들어오고 나가는 열린 공부방이에요. 회의방에서 주최자
-                  권한(내보내기·음소거)을 켜 두세요.{"\n"}방해하는 분은 스터디
-                  화면에서도 내보낼 수 있어요.
+                  권한(내보내기·차단·음소거)을 켜 두세요.{"\n"}방해하는 분은
+                  스터디 화면에서도 내보낼 수 있어요.
                 </p>
                 {meetingService && (
                   <p className={styles.help}>

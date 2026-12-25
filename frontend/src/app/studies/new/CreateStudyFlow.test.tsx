@@ -255,9 +255,9 @@ describe("CreateStudyFlow", () => {
       "https://discord.gg/abc",
     );
     expect(screen.getByText("회의: 디스코드")).toBeInTheDocument();
-    // 누구나 들어오는 방이라 회의방의 주최자 권한을 켜 두라고 안내한다 (PRD 4.2 v0.35)
+    // 누구나 들어오는 방이라 회의방의 주최자 권한(차단 포함)을 켜 두라고 안내한다 (PRD 4.2 v0.35)
     expect(
-      screen.getByText(/주최자\s*권한\(내보내기·음소거\)/),
+      screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),
     ).toBeInTheDocument();
     await next(user);
     // 비대면은 입장 기준이 없고 정원은 10명까지다 (PRD 4.2·4.14 v0.35)
