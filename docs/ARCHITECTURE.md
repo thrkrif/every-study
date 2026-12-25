@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.33"
+version: "0.34"
 based_on:
   - docs/PRD.md@0.35
 covers:
@@ -172,6 +172,8 @@ covers:
   - `403 CSRF_INVALID`이면 응답에 실려 온 새 CSRF 쿠키로 한 번 다시 보낸다(API 1장).
   - 로그인 상태는 `frontend/src/lib/session.ts`의 `useSession`(`GET /me`)으로 읽는다. 비회원은 오류가 아니라 `anonymous` 상태다.
 - 채팅 실시간 연결은 `frontend/src/lib/chatSocket.ts` 한 곳에서 STOMP(`@stomp/stompjs`)로 연다. 주소는 `NEXT_PUBLIC_API_BASE_URL`의 `http`를 `ws`로 바꾼 `/ws`이고 인증은 쿠키다. 연결이 다시 붙을 때마다 최근 대화를 REST로 다시 받아 빠진 구간을 채우고, 같은 메시지는 id로 합쳐 중복이 없다 (T-051).
+- **로그인 뒤 돌아오기** (T-127): 소셜 로그인은 서버가 늘 `/`·`/onboarding`으로 돌려보내므로(API 2장) 서버 흐름은 그대로 두고, 로그인 화면이 `?next=`의 경로를 그 탭의 `sessionStorage`에 적어 두었다가 목록(`/`)이 꺼내 이동한다(`frontend/src/lib/returnTo.ts`). 다른 사이트로 보내지 않도록 서비스 안의 경로만 받는다(`//`·`/\` 거부).
+- **링크 미리보기** (T-127): 스터디 상세의 `generateMetadata`가 서버에서 공개 상세 API를 불러 제목·일시·진행 방식을 Open Graph로 싣는다(`frontend/src/lib/api/studyPreview.ts`, 60초 재사용). 브라우저용 `apiFetch`가 아니라 쿠키 없는 서버 조회라 비회원 응답만 쓰고, 실패하면 기본 제목으로 페이지를 연다. 자바스크립트를 실행하지 않는 수집기에는 메타데이터를 `<head>`에 넣어 보내도록 Next.js 기본 수집기 목록에 카카오톡(`kakaotalk-scrap`)을 더한다(`next.config.ts`의 `htmlLimitedBots`).
 - 카카오맵은 클라이언트에서만 로드한다 (스터디 만들기: 장소 선택, 상세: 지도 표시). 앱 키는 공개용 JavaScript 키이며 도메인 제한을 건다.
 - 패키지 매니저는 **npm**이다 (ADR-0001 후속 결정. CI가 `npm ci` 기준, 도구를 늘리지 않는다).
 

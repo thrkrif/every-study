@@ -26,6 +26,7 @@ import {
   trustText,
 } from "@/lib/studyFormat";
 import { formatDuration } from "../new/rules";
+import { ShareStudyButton } from "./ShareStudyButton";
 import { StudyActions } from "./StudyActions";
 import styles from "./StudyDetailView.module.css";
 import venueStyles from "@/components/VenueTag.module.css";
@@ -132,6 +133,7 @@ export function StudyDetailView({
                 {data.kind === "OFFLINE" &&
                   ` · ${districtLabel(data.districtCode ?? "")}`}
               </span>
+              <ShareStudyButton studyId={data.id} title={data.title} />
             </div>
             <h1 className={styles.title}>{data.title}</h1>
             <p className={`${styles.when} num`}>
