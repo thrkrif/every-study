@@ -17,7 +17,9 @@ public final class StudyViews {
         NONE,
         MEMBER,
         WAITING,
-        HOST
+        HOST,
+        /** 비대면 주최자가 나를 내보냈다. 그 스터디에는 다시 참여할 수 없다 (PRD 4.13 v0.35). */
+        KICKED
     }
 
     /**
@@ -66,6 +68,7 @@ public final class StudyViews {
             int capacity,
             int memberCount,
             boolean recruiting,
+            Instant joinClosesAt,
             List<String> targetJobCodes,
             Study.EntryCriteria entryCriteria,
             Host host) {}
@@ -79,7 +82,9 @@ public final class StudyViews {
      * @param meetingService 비대면의 회의 서비스 코드. 누구나 본다. 대면이면 {@code null}
      * @param meetingUrl     비대면 회의 링크. 내가 {@code ACTIVE} 참여자(주최자 포함)일 때만 값이 있다 (PRD 4.2)
      * @param place          대면의 장소. 비대면이면 {@code null}
-     * @param waitingCount 주최자에게만 값이 있다. 체크인 오픈 이후의 대기 행은 세지 않는다 (PLAN X-16)
+     * @param waitingCount 주최자에게만 값이 있다. 신청 마감 이후의 대기 행은 세지 않는다 (PLAN X-16)
+     * @param joinClosesAt   신청·대기 마감. 대면은 체크인 오픈, 비대면은 끝나는 시각 (PRD 4.4 v0.35)
+     * @param checkinOpensAt 체크인 시간창. 비대면은 출석 체크가 없어 {@code null} 이다 (PRD 4.6 v0.35)
      */
     public record Detail(
             long id,
@@ -96,6 +101,7 @@ public final class StudyViews {
             LocalDate sessionDate,
             String status,
             boolean recruiting,
+            Instant joinClosesAt,
             int capacity,
             int memberCount,
             List<String> targetJobCodes,

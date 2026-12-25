@@ -24,7 +24,8 @@ public class ScheduledNotificationCanceller {
     static final Set<String> SCHEDULE_TYPES = Set.of(
             NotificationType.CHECKIN_REMINDER_DAY.name(),
             NotificationType.CHECKIN_REMINDER_HOUR.name(),
-            NotificationType.CHECKIN_OPEN.name());
+            NotificationType.CHECKIN_OPEN.name(),
+            NotificationType.STUDY_OPENED.name());
 
     private final NotificationRepository notifications;
     private final NotificationOutboxRepository outbox;

@@ -3,6 +3,7 @@ package com.everystudy.study.repository;
 import com.everystudy.study.domain.StudyKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -38,10 +39,15 @@ public class StudySearchRepository {
                 """).append(ACTIVE_MEMBERS).append("""
                  AS member_count
                 FROM study s
-                WHERE s.status = 'ACTIVE' AND s.start_at > :now
+                WHERE s.status = 'ACTIVE' AND s.start_at > :openSince
+                  AND (s.start_at > :now
+                       OR (s.kind = 'ONLINE' AND DATE_ADD(s.start_at, INTERVAL s.duration_min MINUTE) > :now))
                 """);
+        // 비대면은 끝나는 시각 전까지 열려 있어 시작 뒤에도 나온다 (PRD 4.14 v0.35). 진행 시간은 시작한 날 안에 끝나므로
+        // 하루 전 이후에 시작한 것만 보면 되고, 이 하한이 있어 시작 시각 인덱스 범위를 그대로 쓴다.
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("now", utc(condition.now()))
+                .addValue("openSince", utc(condition.now().minus(Duration.ofDays(1))))
                 .addValue("limit", condition.size() + 1);
 
         // 비대면은 지역이 없어 지역 조건과 관계없이 들어간다. 진행 방식을 대면으로 고르면 빠진다 (PRD 4.3)
@@ -80,7 +86,8 @@ public class StudySearchRepository {
                     .addValue("startBefore", utc(condition.startRange().before()));
         }
         if (!condition.includeClosed()) {
-            sql.append(" AND s.start_at > :recruitingDeadline AND ")
+            // 비대면의 신청 마감은 끝나는 시각이라 위 조건으로 이미 걸렀다
+            sql.append(" AND (s.kind = 'ONLINE' OR s.start_at > :recruitingDeadline) AND ")
                     .append(ACTIVE_MEMBERS)
                     .append(" < s.capacity");
             params.addValue("recruitingDeadline", utc(condition.recruitingDeadline()));

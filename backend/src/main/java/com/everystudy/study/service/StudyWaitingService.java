@@ -5,6 +5,7 @@ import com.everystudy.common.error.CommonErrorCode;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.domain.MemberStatus;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.domain.StudyWaiting;
 import com.everystudy.study.repository.StudyMemberRepository;
@@ -56,7 +57,7 @@ public class StudyWaitingService {
      * 검사를 거친다 (PLAN X-20).
      *
      * @throws BusinessException 온보딩 전이면 {@code ONBOARDING_REQUIRED}, 스터디가 없으면 {@code NOT_FOUND}, 그 밖에
-     *                           {@code STUDY_NOT_RECRUITING}, {@code ALREADY_JOINED}, {@code STUDY_NOT_FULL},
+     *                           {@code KICKED_FROM_STUDY}(v0.35), {@code STUDY_NOT_RECRUITING}, {@code ALREADY_JOINED}, {@code STUDY_NOT_FULL},
      *                           {@code USER_RESTRICTED}, {@code ENTRY_CRITERIA_NOT_MET}, {@code JOB_NOT_ALLOWED},
      *                           {@code ALREADY_WAITING}
      * @throws org.springframework.dao.PessimisticLockingFailureException 락 대기 시간 초과 ({@code LOCK_TIMEOUT})
@@ -67,14 +68,13 @@ public class StudyWaitingService {
         Study study = studies.findByIdForUpdate(studyId, lock.timeout())
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         Instant now = time.now();
+        var existing = members.findByStudyIdAndUserId(studyId, userId);
 
-        if (study.getStatus() != StudyStatus.ACTIVE
-                || !now.isBefore(StudyTimeline.checkinOpensAt(study.getStartAt(), properties))) {
+        StudyJoinRules.requireNotKicked(existing.filter(StudyMember::isKicked).isPresent());
+        if (study.getStatus() != StudyStatus.ACTIVE || !now.isBefore(StudyTimeline.joinClosesAt(study, properties))) {
             throw new BusinessException(StudyErrorCode.STUDY_NOT_RECRUITING);
         }
-        if (members.findByStudyIdAndUserId(studyId, userId)
-                .filter(member -> member.isActive())
-                .isPresent()) {
+        if (existing.filter(StudyMember::isActive).isPresent()) {
             throw new BusinessException(StudyErrorCode.ALREADY_JOINED);
         }
         if (members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE) < study.getCapacity()) {

@@ -81,8 +81,9 @@ public class StudyJoinService {
 
         StudyJoinRules.check(
                 new StudyJoinRules.JoinFacts(
+                        existing.filter(StudyMember::isKicked).isPresent(),
                         study.getStatus(),
-                        study.getStartAt(),
+                        StudyTimeline.joinClosesAt(study, properties),
                         study.getCapacity(),
                         Math.toIntExact(members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE)),
                         sanctions.joinRestrictedUntil(userId, now).orElse(null),
@@ -91,8 +92,7 @@ public class StudyJoinService {
                         study.getTargetJobCodes(),
                         eligibility.jobCategoryOf(userId),
                         existing.filter(StudyMember::isActive).isPresent()),
-                now,
-                properties);
+                now);
 
         existing.ifPresentOrElse(
                 member -> member.rejoin(now), () -> members.save(StudyMember.join(studyId, userId, now)));

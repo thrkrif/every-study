@@ -34,13 +34,13 @@ class WaitingNotifier {
 
     /**
      * 알림 시점에 신청 자격을 다시 검사해 지금도 신청할 수 있는 사람에게만 보낸다 (PLAN X-20). 체크인이 열린 뒤에는 신청이
-     * 닫혀 있어 보내지 않는다 (X-16). 자격을 잃은 대기자의 행은 지우지 않는다.
+     * 닫혀 있어 보내지 않는다 (X-16. 비대면은 끝나는 시각 뒤, v0.35). 자격을 잃은 대기자의 행은 지우지 않는다.
      *
      * @param cause 자리가 난 원인. 중복 방지 키에 들어간다(나간 사람 ID, 정원 증액이면 {@code CAPACITY}). 같은 원인이 시각을
      *              달리해 되풀이돼도 새 자리이므로 시각(ms)도 키에 넣는다
      */
     void notifySeatOpened(Study study, String cause, Instant now) {
-        Instant applicationsCloseAt = StudyTimeline.checkinOpensAt(study.getStartAt(), properties);
+        Instant applicationsCloseAt = StudyTimeline.joinClosesAt(study, properties);
         if (!now.isBefore(applicationsCloseAt)) {
             return;
         }

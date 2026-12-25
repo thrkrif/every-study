@@ -6,6 +6,7 @@ import com.everystudy.common.code.KnownTopicCode;
 import com.everystudy.common.security.LoginUser;
 import com.everystudy.study.service.StudyCreationService;
 import com.everystudy.study.service.StudyJoinService;
+import com.everystudy.study.service.StudyKickService;
 import com.everystudy.study.service.StudyLeaveService;
 import com.everystudy.study.service.StudyQueryService;
 import com.everystudy.study.service.StudyUpdateService;
@@ -46,6 +47,7 @@ class StudyController {
     private final StudyWaitingService waiting;
     private final StudyLeaveService leaving;
     private final StudyUpdateService updating;
+    private final StudyKickService kicking;
 
     StudyController(
             StudyCreationService creation,
@@ -53,7 +55,9 @@ class StudyController {
             StudyJoinService joining,
             StudyWaitingService waiting,
             StudyLeaveService leaving,
-            StudyUpdateService updating) {
+            StudyUpdateService updating,
+            StudyKickService kicking) {
+        this.kicking = kicking;
         this.updating = updating;
         this.leaving = leaving;
         this.waiting = waiting;
@@ -156,6 +160,14 @@ class StudyController {
     }
 
     /** 나가기 확인용 사전 조회. 아무것도 바꾸지 않는다. */
+    /** 비대면 주최자가 참여자를 내보낸다 (PRD 4.13 v0.35, FR-1304). {@code /members/me}(나가기)가 먼저 맞는다. */
+    @DeleteMapping("/{id}/members/{userId}")
+    ResponseEntity<Void> kick(
+            @AuthenticationPrincipal LoginUser user, @PathVariable long id, @PathVariable long userId) {
+        kicking.kick(id, user.userId(), userId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{id}/leave-preview")
     StudyLeaveService.Preview leavePreview(@AuthenticationPrincipal LoginUser user, @PathVariable long id) {
         return leaving.preview(id, user.userId());

@@ -143,7 +143,8 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         String online = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
                 .replace(
                         "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
-                        "\"kind\": \"ONLINE\", \"meetingUrl\": \" https://us02web.zoom.us/j/123 \",");
+                        "\"kind\": \"ONLINE\", \"meetingUrl\": \" https://us02web.zoom.us/j/123 \",")
+                .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
 
         assertThat(create(online)).hasStatus(201);
 
@@ -161,9 +162,11 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     @DisplayName("비대면에 받지 않는 링크·장소를 넣거나, 대면에 회의 링크를 넣으면 400 이고 아무것도 만들지 않는다")
     void rejectsMismatchedVenue() {
         String base = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]");
-        String onlineWithPlace = base.replace(
+        String onlineBase = base.replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
+        String onlineWithPlace = onlineBase.replace(
                 "\"title\":", "\"kind\": \"ONLINE\", \"meetingUrl\": \"https://discord.gg/x\", \"title\":");
-        String onlineBadLink = base.replace(
+        String onlineBadLink = onlineBase
+                .replace(
                         "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
                         "")
                 .replace("\"title\":", "\"kind\": \"ONLINE\", \"meetingUrl\": \"http://discord.gg/x\", \"title\":");
@@ -188,6 +191,43 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .asArray()
                 .containsExactly("meetingUrl");
         assertThat(count("study")).isZero();
+    }
+
+    @Test
+    @DisplayName("비대면은 정원 10명까지 받고 입장 기준을 정할 수 없다. 대면은 6명까지다 (PRD 4.2·4.14 v0.35)")
+    void onlineCapacityAndNoEntryCriteria() {
+        String online = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
+                .replace(
+                        "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
+                        "\"kind\": \"ONLINE\", \"meetingUrl\": \"https://discord.gg/x\",");
+        String onlineTen = online.replace("\"capacity\": 4", "\"capacity\": 10")
+                .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
+        String onlineEleven = onlineTen.replace("\"capacity\": 10", "\"capacity\": 11");
+        String offlineSeven =
+                body(kstAt(2, LocalTime.of(20, 0)), 60, "[]").replace("\"capacity\": 4", "\"capacity\": 7");
+
+        assertThat(create(online))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("minAttendanceRate");
+        assertThat(create(onlineEleven))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("capacity");
+        assertThat(create(offlineSeven))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("capacity");
+        assertThat(create(onlineTen)).hasStatus(201);
+        assertThat(jdbc.queryForMap("SELECT capacity, min_attendance_rate FROM study"))
+                .containsEntry("capacity", 10)
+                .containsEntry("min_attendance_rate", null);
     }
 
     @Test

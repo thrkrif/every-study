@@ -139,21 +139,17 @@ class AttendanceJudgementIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("비대면도 같다: 주최자가 코드를 발급(체크인)하지 않았으면 무효, 했으면 미체크인 참여자가 노쇼 후보")
-    void onlineSessionsJudgedTheSameWay() {
-        long absent = onlineStudy();
-        member(absent, hostId, "ACTIVE");
-        member(absent, memberA, "ACTIVE");
-        long present = onlineStudy();
-        member(present, hostId, "ACTIVE");
-        member(present, memberB, "ACTIVE");
-        checkin(present, hostId);
+    @DisplayName("비대면은 출석 체크가 없어 판정하지 않는다: 무효·노쇼 후보가 없고 판정 표시도 남기지 않는다 (PRD 4.6 v0.35)")
+    void onlineSessionsAreNotJudged() {
+        long id = onlineStudy();
+        member(id, hostId, "ACTIVE");
+        member(id, memberA, "ACTIVE");
 
-        assertThat(judgement.judgeDueSessions()).isEqualTo(2);
+        assertThat(judgement.judgeDueSessions()).isZero();
 
-        assertThat(events(absent, "VOIDED")).containsExactly(memberA);
-        assertThat(voidedAt(absent)).isNotNull();
-        assertThat(events(present, "NO_SHOW_CANDIDATE")).containsExactly(memberB);
+        assertThat(events(id, "VOIDED")).isEmpty();
+        assertThat(events(id, "NO_SHOW_CANDIDATE")).isEmpty();
+        assertThat(voidedAt(id)).isNull();
     }
 
     @Test

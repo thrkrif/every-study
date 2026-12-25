@@ -2,6 +2,7 @@ package com.everystudy.study.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyStatus;
 import java.time.Instant;
 import java.util.List;
@@ -15,6 +16,15 @@ class StudyTimelineTest {
     private static final StudyProperties PROPERTIES =
             new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
     private static final Instant START = Instant.parse("2026-11-20T10:00:00Z");
+
+    @Test
+    @DisplayName("신청 마감은 대면이 체크인 오픈, 비대면이 끝나는 시각이다 (PRD 4.4 v0.35)")
+    void joinClosesAt() {
+        assertThat(StudyTimeline.joinClosesAt(StudyKind.OFFLINE, START, 120, PROPERTIES))
+                .isEqualTo(Instant.parse("2026-11-20T09:50:00Z"));
+        assertThat(StudyTimeline.joinClosesAt(StudyKind.ONLINE, START, 120, PROPERTIES))
+                .isEqualTo(Instant.parse("2026-11-20T12:00:00Z"));
+    }
 
     @Test
     @DisplayName("체크인은 시작 10분 전에 열리고 30분 뒤에 닫힌다")
@@ -33,7 +43,8 @@ class StudyTimelineTest {
     })
     @DisplayName("모집 중은 진행 중 + 체크인 오픈 전 + 정원 여유. 체크인 오픈 순간부터 마감이다")
     void recruiting(StudyStatus status, int memberCount, String now, boolean expected) {
-        assertThat(StudyTimeline.isRecruiting(status, START, memberCount, 4, Instant.parse(now), PROPERTIES))
+        assertThat(StudyTimeline.isRecruiting(
+                        status, StudyTimeline.checkinOpensAt(START, PROPERTIES), memberCount, 4, Instant.parse(now)))
                 .isEqualTo(expected);
     }
 

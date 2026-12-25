@@ -1,6 +1,7 @@
 package com.everystudy.study.service;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import java.net.URI;
@@ -9,16 +10,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
  * 비대면 회의 링크로 받는 서비스 (PRD 4.2, ARCHITECTURE 4.9). 링크의 호스트가 이 목록의 호스트이거나 그 하위 도메인이어야 한다.
  *
  * @param meetingServices 화면 순서. 코드는 {@code study.meeting_service} 에 저장된다
+ * @param capacityMax     비대면 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 하한은 {@link StudyProperties#capacityMin()}
  */
 @Validated
 @ConfigurationProperties("everystudy.study.online")
-public record OnlineMeetingProperties(@NotEmpty @Valid List<MeetingService> meetingServices) {
+public record OnlineMeetingProperties(
+        @NotEmpty @Valid List<MeetingService> meetingServices,
+        @Min(2) @DefaultValue("10") int capacityMax) {
 
     /**
      * 회의 서비스 하나.
