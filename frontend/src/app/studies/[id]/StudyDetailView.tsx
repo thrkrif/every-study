@@ -20,12 +20,14 @@ import {
   entryCriteriaTexts,
   formatClockOf,
   formatLongWhen,
+  hasFinished,
   hostFact,
   nicknameOf,
   phaseOf,
   trustText,
 } from "@/lib/studyFormat";
 import { formatDuration } from "../new/rules";
+import { KickMemberConfirm } from "./KickMemberConfirm";
 import { ShareStudyButton } from "./ShareStudyButton";
 import { StudyActions } from "./StudyActions";
 import styles from "./StudyDetailView.module.css";
@@ -54,6 +56,9 @@ export function StudyDetailView({
   const [reportTarget, setReportTarget] = useState<"study" | number | null>(
     null,
   );
+  /** 내보내기 확인 창을 연 참여자 id, 내보낸 뒤 안내 (비대면 주최자, T-126) */
+  const [kickTarget, setKickTarget] = useState<number | null>(null);
+  const [kicked, setKicked] = useState(false);
   const study = useQuery({
     queryKey: ["study", studyId],
     queryFn: ({ signal }) => fetchStudy(studyId!, signal),
@@ -118,6 +123,17 @@ export function StudyDetailView({
       ? data.members.find((member) => member.userId === reportTarget)
       : undefined;
   const phase = phaseOf(data, current);
+  const online = data.kind === "ONLINE";
+  // 비대면 주최자는 열린 동안 참여자를 내보낼 수 있다 (PRD 4.13 v0.35)
+  const canKick =
+    online &&
+    data.myState === "HOST" &&
+    data.status === "ACTIVE" &&
+    !hasFinished(data, current);
+  const kickedMember =
+    kickTarget === null
+      ? undefined
+      : data.members.find((member) => member.userId === kickTarget);
   const jobs = data.targetJobCodes.map((code) => names.get(code) ?? code);
 
   return (
@@ -140,8 +156,10 @@ export function StudyDetailView({
               {formatLongWhen(data.startAt)}
             </p>
             <p className={styles.sub}>
-              {formatDuration(data.durationMin)} 진행 · 신청 마감{" "}
-              {formatClockOf(data.checkinOpensAt)}
+              {formatDuration(data.durationMin)} 진행 ·{" "}
+              {online
+                ? `${formatClockOf(data.joinClosesAt)}까지 언제든 들어올 수 있어요`
+                : `신청 마감 ${formatClockOf(data.joinClosesAt)}`}
             </p>
             <div className={styles.seats}>
               <SeatRow
@@ -254,11 +272,48 @@ export function StudyDetailView({
                           신고
                         </Button>
                       )}
+                    {canKick && member.userId !== data.host.userId && (
+                      <Button
+                        variant="text"
+                        aria-label={`${nicknameOf(member.nickname)} 내보내기`}
+                        onClick={() => {
+                          setKicked(false);
+                          setKickTarget(member.userId);
+                        }}
+                      >
+                        내보내기
+                      </Button>
+                    )}
                   </span>
                 </li>
               ))}
             </ul>
             <p className={styles.fact}>{hostFact(data.host.stats)}</p>
+            {kickedMember && (
+              <KickMemberConfirm
+                key={kickedMember.userId}
+                studyId={data.id}
+                userId={kickedMember.userId}
+                nickname={nicknameOf(kickedMember.nickname)}
+                onCancel={() => setKickTarget(null)}
+                onDone={() => {
+                  setKickTarget(null);
+                  setKicked(true);
+                }}
+              />
+            )}
+            {kicked && (
+              <p role="status" className={styles.guide}>
+                내보냈어요. 회의방 초대 링크를 새로 만들어{" "}
+                <Link
+                  href={`/studies/${data.id}/manage`}
+                  className={styles.profileLink}
+                >
+                  회의 링크
+                </Link>
+                를 바꿔 주세요.
+              </p>
+            )}
             {reportedMember && (
               <ReportForm
                 key={reportedMember.userId}

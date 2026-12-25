@@ -34,7 +34,8 @@ export type MetaOptions = {
   };
   checkin: { radiusMeters: number };
   /** 비대면 회의 링크로 받는 서비스 (PRD 4.2) */
-  online: { meetingServices: MeetingService[] };
+  /** 비대면 정원 상한(주최자 포함, PRD 4.14 v0.35)과 받는 회의 서비스 */
+  online: { capacityMax: number; meetingServices: MeetingService[] };
 };
 
 /** 회의 서비스 하나. 링크 호스트가 `hosts` 중 하나이거나 그 하위 도메인이면 이 서비스다 */

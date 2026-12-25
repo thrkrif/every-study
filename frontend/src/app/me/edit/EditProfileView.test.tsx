@@ -25,6 +25,7 @@ const META = {
   topics: [],
   jobs: JOBS,
   online: {
+    capacityMax: 10,
     meetingServices: [
       {
         code: "DISCORD",

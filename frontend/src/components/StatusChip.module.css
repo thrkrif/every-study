@@ -20,7 +20,8 @@
   color: var(--color-primary);
 }
 
-.chip[data-phase="IN_PROGRESS"] {
+.chip[data-phase="IN_PROGRESS"],
+.chip[data-phase="OPEN_NOW"] {
   background: var(--color-ok-bg);
   color: var(--color-ok);
 }

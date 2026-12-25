@@ -17,6 +17,7 @@ const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
+    capacityMax: 10,
     meetingServices: [
       {
         code: "DISCORD",
@@ -95,6 +96,7 @@ const DETAIL = {
   myState: "HOST",
   scheduleEditable: false,
   checkinOpensAt: "2026-11-20T04:50:00Z",
+  joinClosesAt: "2026-11-20T04:50:00Z",
   checkinClosesAt: "2026-11-20T05:20:00Z",
   waitingCount: 2,
 };

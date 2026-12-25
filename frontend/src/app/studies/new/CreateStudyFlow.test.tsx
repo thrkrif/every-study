@@ -30,6 +30,7 @@ const META = {
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
   online: {
+    capacityMax: 10,
     meetingServices: [
       {
         code: "DISCORD",
@@ -254,7 +255,24 @@ describe("CreateStudyFlow", () => {
       "https://discord.gg/abc",
     );
     expect(screen.getByText("회의: 디스코드")).toBeInTheDocument();
+    // 누구나 들어오는 방이라 회의방의 주최자 권한을 켜 두라고 안내한다 (PRD 4.2 v0.35)
+    expect(
+      screen.getByText(/주최자\s*권한\(내보내기·음소거\)/),
+    ).toBeInTheDocument();
     await next(user);
+    // 비대면은 입장 기준이 없고 정원은 10명까지다 (PRD 4.2·4.14 v0.35)
+    expect(
+      screen.queryByRole("radio", { name: "70% 이상" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("비대면은 출석 체크가 없어 입장 기준을 두지 않아요."),
+    ).toBeInTheDocument();
+    for (let i = 0; i < 8; i += 1) {
+      await user.click(
+        screen.getByRole("button", { name: "정원 (나를 포함) 늘리기" }),
+      );
+    }
+    expect(screen.getByText("10명")).toBeInTheDocument();
     await next(user);
     expect(screen.getByText("비대면 · 디스코드")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "만들기" }));
@@ -263,6 +281,8 @@ describe("CreateStudyFlow", () => {
     expect(sentBody).toMatchObject({
       kind: "ONLINE",
       meetingUrl: "https://discord.gg/abc",
+      capacity: 10,
+      minAttendanceRate: null,
     });
     expect(sentBody).not.toHaveProperty("place");
   });

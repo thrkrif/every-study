@@ -6,6 +6,8 @@ import {
   actionErrorText,
   actionOf,
   jobCategoryOf,
+  KICKED_TEXT,
+  kickErrorText,
   leaveConfirmText,
   leftNotice,
   manageErrorText,
@@ -21,6 +23,7 @@ const BASE = {
   startAt: "2026-11-20T05:00:00Z",
   durationMin: 120,
   checkinOpensAt: "2026-11-20T04:50:00Z",
+  joinClosesAt: "2026-11-20T04:50:00Z",
   capacity: 4,
   memberCount: 2,
   targetJobCodes: [],
@@ -312,5 +315,81 @@ describe("진행 시간이 끝난 스터디 (T-103)", () => {
         text: "끝난 스터디예요.",
       });
     }
+  });
+});
+
+describe("비대면 열린 공부방 (PRD 4.4 항목 6·4.13 v0.35)", () => {
+  // 2026-11-18 01:00 에 시작해 03:00 에 끝난다. 지금은 시작 30분 뒤
+  const OPEN_NOW = new Date("2026-11-18T01:30:00Z");
+  const ONLINE = {
+    kind: "ONLINE",
+    startAt: "2026-11-18T01:00:00Z",
+    durationMin: 120,
+    checkinOpensAt: null,
+    checkinClosesAt: null,
+    joinClosesAt: "2026-11-18T03:00:00Z",
+  } as Partial<StudyDetail>;
+
+  it("시작 뒤에도 끝나기 전이면 참여할 수 있다", () => {
+    expect(actionOf(context(ONLINE, { now: OPEN_NOW }))).toEqual({
+      kind: "join",
+    });
+  });
+
+  it("참여자는 시작 뒤에도 나갈 수 있고, 주최자는 나가면 승계된다고 알린다", () => {
+    expect(
+      actionOf(context({ ...ONLINE, myState: "MEMBER" }, { now: OPEN_NOW })),
+    ).toMatchObject({ kind: "leave", host: false });
+    expect(
+      actionOf(context({ ...ONLINE, myState: "HOST" }, { now: OPEN_NOW })),
+    ).toMatchObject({
+      kind: "leave",
+      host: true,
+      text: "지금 열려 있어요.\n나가면 남은 분이 주최를 이어받아요.",
+    });
+  });
+
+  it("내보내진 사람에게는 버튼 없이 다시 참여할 수 없다고 알린다", () => {
+    expect(
+      actionOf(context({ ...ONLINE, myState: "KICKED" }, { now: OPEN_NOW })),
+    ).toEqual({ kind: "none", text: KICKED_TEXT });
+    expect(
+      actionErrorText(new ApiError({ status: 403, code: "KICKED_FROM_STUDY" })),
+    ).toBe(KICKED_TEXT);
+    expect(
+      shouldRefetchAfter(
+        new ApiError({ status: 403, code: "KICKED_FROM_STUDY" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("끝나는 시각이 지나면 끝난 스터디다", () => {
+    expect(
+      actionOf(context(ONLINE, { now: new Date("2026-11-18T03:00:00Z") })),
+    ).toEqual({ kind: "none", text: "끝난 스터디예요." });
+  });
+
+  it("나가기 확인은 기록·감점이 없다고 알리고, 나간 뒤에는 다시 들어올 수 있다고 한다", () => {
+    expect(leaveConfirmText({ penaltyApplies: false }, true)).toEqual({
+      title: "나갈까요?",
+      lines: [
+        "기록이나 감점은 없어요.",
+        "열려 있는 동안 언제든 다시 들어올 수 있어요.",
+      ],
+      confirm: "나가기",
+    });
+    expect(leftNotice({})).toBe(
+      "나갔어요.\n열려 있는 동안 다시 들어올 수 있어요.",
+    );
+    expect(leftNotice({ cancelType: "EARLY" })).toBe("참여를 취소했어요.");
+  });
+
+  it("내보내기 실패를 코드로 안내한다", () => {
+    expect(
+      kickErrorText(new ApiError({ status: 404, code: "NOT_FOUND" })),
+    ).toBe("이미 나간 분이에요.");
+    expect(
+      kickErrorText(new ApiError({ status: 409, code: "STUDY_CLOSED" })),
+    ).toBe("끝났거나 열리지 않은 스터디예요.");
   });
 });

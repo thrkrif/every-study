@@ -56,6 +56,15 @@ describe("showsCheckinLink", () => {
     expect(showsCheckinLink({ ...study, myState: "NONE" }, open)).toBe(false);
     expect(showsCheckinLink({ ...study, status: "ENDED" }, open)).toBe(false);
   });
+
+  it("비대면은 체크인 시각이 없어 보이지 않는다 (PRD 4.6 v0.35)", () => {
+    expect(
+      showsCheckinLink(
+        { ...study, checkinOpensAt: null, checkinClosesAt: null },
+        open,
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("locationFailureOf", () => {

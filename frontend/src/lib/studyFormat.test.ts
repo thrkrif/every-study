@@ -7,6 +7,7 @@ import {
   hostFact,
   phaseOf,
   regionChoices,
+  timePhaseOf,
   trustSummaryText,
   trustText,
   verdictLabel,
@@ -177,5 +178,20 @@ describe("출석 지표 문구 (PRD 4.7)", () => {
     expect(verdictLabel("VOIDED")).toBe("진행되지 않음");
     // UTC 11-24 16:00 은 KST 11-25 01:00
     expect(formatDay("2026-11-24T16:00:00Z")).toBe("11월 25일 (수)");
+  });
+});
+
+describe("비대면의 지금 열려 있음 (PRD 4.14 v0.35)", () => {
+  it("시작해 끝나기 전인 비대면은 OPEN_NOW, 대면은 진행 중이다", () => {
+    const study = { startAt: "2026-11-18T00:30:00Z", durationMin: 120 };
+    const now = new Date("2026-11-18T01:00:00Z");
+    expect(timePhaseOf({ ...study, kind: "ONLINE" }, now)).toBe("OPEN_NOW");
+    expect(timePhaseOf({ ...study, kind: "OFFLINE" }, now)).toBe("IN_PROGRESS");
+    expect(
+      timePhaseOf(
+        { ...study, kind: "ONLINE" },
+        new Date("2026-11-18T02:30:00Z"),
+      ),
+    ).toBe("ENDED");
   });
 });
