@@ -2,7 +2,7 @@
 status: draft
 version: "0.45"
 based_on:
-  - docs/PRD.md@0.34
+  - docs/PRD.md@0.35
 covers:
   - frontend/src/styles/**
   - frontend/src/components/**
