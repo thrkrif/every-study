@@ -18,6 +18,7 @@ const META = {
   topics: [{ code: "JOB_PREP", name: "취업준비", children: [] }],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
+    capacityMax: 10,
     meetingServices: [
       {
         code: "DISCORD",
@@ -105,6 +106,7 @@ const DETAIL = {
   myState: "NONE",
   scheduleEditable: false,
   checkinOpensAt: "2026-11-20T04:50:00Z",
+  joinClosesAt: "2026-11-20T04:50:00Z",
   checkinClosesAt: "2026-11-20T05:20:00Z",
 };
 
@@ -347,6 +349,7 @@ describe("StudyDetailView", () => {
         recruiting: false,
         startAt: "2026-11-18T01:05:00Z",
         checkinOpensAt: "2026-11-18T00:55:00Z",
+        joinClosesAt: "2026-11-18T00:55:00Z",
         checkinClosesAt: "2026-11-18T01:35:00Z",
       });
       renderDetail("1");
@@ -527,6 +530,7 @@ describe("StudyDetailView", () => {
       recruiting: false,
       startAt: "2026-11-18T00:30:00Z",
       checkinOpensAt: "2026-11-18T00:20:00Z",
+      joinClosesAt: "2026-11-18T00:20:00Z",
       checkinClosesAt: "2026-11-18T00:50:00Z",
       members: [
         ...DETAIL.members,
@@ -554,6 +558,105 @@ describe("StudyDetailView", () => {
       expect(
         screen.queryByRole("button", { name: "이 스터디 신고" }),
       ).not.toBeInTheDocument();
+    });
+
+    describe("비대면 열린 공부방 (PRD 4.13·4.14 v0.35)", () => {
+      // 00:30 에 시작해 02:30 에 끝난다. 지금(NOW)은 01:00
+      const OPEN_ONLINE = {
+        ...DETAIL,
+        kind: "ONLINE",
+        place: null,
+        districtCode: null,
+        meetingService: "DISCORD",
+        meetingUrl: "https://discord.gg/abc",
+        startAt: "2026-11-18T00:30:00Z",
+        sessionDate: "2026-11-18",
+        checkinOpensAt: null,
+        checkinClosesAt: null,
+        joinClosesAt: "2026-11-18T02:30:00Z",
+        myState: "HOST",
+        host: { ...DETAIL.host, userId: 9, nickname: "나" },
+        members: [
+          { userId: 9, nickname: "나", trust: newcomer },
+          { userId: 10, nickname: "방해꾼", trust: newcomer },
+        ],
+      };
+
+      it("열려 있으면 지금 열려 있음과 끝나는 시각까지 들어올 수 있다고 보인다", async () => {
+        mockMember({ ...OPEN_ONLINE, myState: "NONE" });
+        renderDetail("1");
+
+        expect(
+          (await screen.findAllByText("지금 열려 있음")).length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.getByText(/오전 11:30까지 언제든 들어올 수 있어요/),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: /내보내기$/ }),
+        ).not.toBeInTheDocument();
+      });
+
+      it("주최자는 확인 창을 거쳐 참여자를 내보내고, 회의 링크를 바꾸라는 안내를 받는다", async () => {
+        mockMember(OPEN_ONLINE, (path, method) =>
+          path === "/studies/1/members/10" && method === "DELETE"
+            ? new Response(null, { status: 204 })
+            : undefined,
+        );
+        renderDetail("1");
+
+        await userEvent.click(
+          await screen.findByRole("button", { name: "방해꾼 내보내기" }),
+        );
+        const dialog = screen.getByRole("alertdialog", {
+          name: "방해꾼 님을 내보낼까요?",
+        });
+        expect(dialog).toHaveTextContent("다시 참여할 수 없어요");
+        // 나 자신(주최자)은 내보낼 수 없다
+        expect(
+          screen.queryByRole("button", { name: "나 내보내기" }),
+        ).not.toBeInTheDocument();
+
+        await userEvent.click(
+          within(dialog).getByRole("button", { name: "내보내기" }),
+        );
+
+        expect(await screen.findByText(/내보냈어요/)).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "회의 링크" })).toHaveAttribute(
+          "href",
+          "/studies/1/manage",
+        );
+        expect(calls("DELETE", "/studies/1/members/10")).toHaveLength(1);
+      });
+
+      it("대면 스터디의 주최자에게는 내보내기가 없다", async () => {
+        mockMember({
+          ...DETAIL,
+          myState: "HOST",
+          host: { ...DETAIL.host, userId: 9, nickname: "나" },
+          members: OPEN_ONLINE.members,
+        });
+        renderDetail("1");
+
+        expect(
+          await screen.findByRole("heading", { name: "참여자 2명" }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: /내보내기$/ }),
+        ).not.toBeInTheDocument();
+      });
+
+      it("내보내진 사람은 버튼 없이 다시 참여할 수 없다는 안내를 본다", async () => {
+        mockMember({ ...OPEN_ONLINE, myState: "KICKED", meetingUrl: null });
+        renderDetail("1");
+
+        expect(
+          (await screen.findAllByText(/다시 참여할 수 없어요/)).length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.queryByRole("button", { name: "참여하기" }),
+        ).not.toBeInTheDocument();
+      });
     });
 
     it("시작 전에는 참여자도 다른 참여자를 신고할 수 없다", async () => {

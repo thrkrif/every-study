@@ -20,7 +20,7 @@ const ME = {
 const META = {
   topics: [],
   jobs: [],
-  online: { meetingServices: [] },
+  online: { capacityMax: 10, meetingServices: [] },
   regions: [
     {
       code: "GYEONGGI",

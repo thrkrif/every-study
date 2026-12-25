@@ -89,6 +89,7 @@ export function CreateStudyFlow(props: Props) {
       jobs={meta.data.jobs}
       regions={meta.data.regions}
       meetingServices={meta.data.online.meetingServices}
+      onlineCapacityMax={meta.data.online.capacityMax}
     />
   );
 }
@@ -99,6 +100,8 @@ type FormProps = Props & {
   jobs: { code: string; name: string }[];
   regions: Parameters<typeof districtsOf>[0];
   meetingServices: MeetingService[];
+  /** 비대면 정원 상한 (PRD 4.14 v0.35). 대면은 `rules.capacityMax` */
+  onlineCapacityMax: number;
 };
 
 type Errors = Partial<Record<string, string>>;
@@ -109,6 +112,7 @@ function CreateStudyForm({
   jobs,
   regions,
   meetingServices,
+  onlineCapacityMax,
   searchPlaces,
   now = () => new Date(),
 }: FormProps) {
@@ -142,6 +146,12 @@ function CreateStudyForm({
     Math.min(Math.max(4, rules.capacityMin), rules.capacityMax),
   );
   const [minRate, setMinRate] = useState<number | null>(null);
+  const online = kind === "ONLINE";
+  const capacityMax = online ? onlineCapacityMax : rules.capacityMax;
+  // 비대면에서 대면으로 바꾸면 정원이 상한을 넘을 수 있어 보낼 때 맞춘다
+  const effectiveCapacity = Math.min(capacity, capacityMax);
+  // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
+  const effectiveMinRate = online ? null : minRate;
 
   const minuteOfDay =
     hour12 === undefined
@@ -225,8 +235,8 @@ function CreateStudyForm({
             }),
         startAt: toStartAt(date!, minuteOfDay!),
         durationMin: effectiveDuration,
-        capacity,
-        minAttendanceRate: minRate,
+        capacity: effectiveCapacity,
+        minAttendanceRate: effectiveMinRate,
       }),
     onSuccess: ({ id }) => router.push(`/studies/${id}`),
     onError: (error) => {
@@ -476,9 +486,14 @@ function CreateStudyForm({
                     setMeetingUrl(value);
                     clear("meetingUrl");
                   }}
-                  hint={`${meetingServiceNames(meetingServices)} 링크를 넣어 주세요. 어떤 서비스인지는 누구나 보고, 링크는 참여가 확정된 사람에게만 보여요.`}
+                  hint={`${meetingServiceNames(meetingServices)} 링크를 넣어 주세요. 어떤 서비스인지는 누구나 보고, 링크는 참여한 사람에게만 보여요.`}
                   error={errorOf("meetingUrl")}
                 />
+                <p className={styles.band}>
+                  누구나 들어오고 나가는 열린 공부방이에요. 회의방에서 주최자
+                  권한(내보내기·음소거)을 켜 두세요.{"\n"}방해하는 분은 스터디
+                  화면에서도 내보낼 수 있어요.
+                </p>
                 {meetingService && (
                   <p className={styles.help}>
                     회의: {meetingServiceName(meetingService, meetingServices)}
@@ -496,9 +511,9 @@ function CreateStudyForm({
             </h1>
             <Stepper
               label="정원 (나를 포함)"
-              value={capacity}
+              value={effectiveCapacity}
               min={rules.capacityMin}
-              max={rules.capacityMax}
+              max={capacityMax}
               format={(value) => `${value}명`}
               onChange={(value) => {
                 setCapacity(value);
@@ -510,30 +525,38 @@ function CreateStudyForm({
                 {errorOf("capacity")}
               </p>
             )}
-            <ChoiceChips
-              legend="최소 출석률"
-              choices={[
-                { value: "", label: "기준 없음" },
-                ...rules.minAttendanceRates.map((rate) => ({
-                  value: String(rate),
-                  label: `${rate}% 이상`,
-                })),
-              ]}
-              value={minRate === null ? "" : String(minRate)}
-              onChange={(value) => {
-                setMinRate(value === "" ? null : Number(value));
-                clear("minAttendanceRate");
-              }}
-            />
-            {errorOf("minAttendanceRate") && (
-              <p className={styles.fieldError} role="alert">
-                {errorOf("minAttendanceRate")}
+            {online ? (
+              <p className={styles.help}>
+                비대면은 출석 체크가 없어 입장 기준을 두지 않아요.
               </p>
+            ) : (
+              <>
+                <ChoiceChips
+                  legend="최소 출석률"
+                  choices={[
+                    { value: "", label: "기준 없음" },
+                    ...rules.minAttendanceRates.map((rate) => ({
+                      value: String(rate),
+                      label: `${rate}% 이상`,
+                    })),
+                  ]}
+                  value={minRate === null ? "" : String(minRate)}
+                  onChange={(value) => {
+                    setMinRate(value === "" ? null : Number(value));
+                    clear("minAttendanceRate");
+                  }}
+                />
+                {errorOf("minAttendanceRate") && (
+                  <p className={styles.fieldError} role="alert">
+                    {errorOf("minAttendanceRate")}
+                  </p>
+                )}
+                <p className={styles.help}>
+                  출석 기록이 3회 미만인 신규 회원은 기준과 관계없이 참여할 수
+                  있어요.
+                </p>
+              </>
             )}
-            <p className={styles.help}>
-              출석 기록이 3회 미만인 신규 회원은 기준과 관계없이 참여할 수
-              있어요.
-            </p>
           </section>
         )}
 
@@ -571,13 +594,13 @@ function CreateStudyForm({
                   value={`${place!.name} (${districtLabel})`}
                 />
               )}
-              <SummaryRow term="정원" value={`${capacity}명`} />
+              <SummaryRow term="정원" value={`${effectiveCapacity}명`} />
               <SummaryRow
                 term="입장 기준"
                 value={
-                  minRate === null
+                  effectiveMinRate === null
                     ? "출석률 기준 없음"
-                    : `출석률 ${minRate}% 이상`
+                    : `출석률 ${effectiveMinRate}% 이상`
                 }
               />
             </dl>
