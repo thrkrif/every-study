@@ -597,7 +597,7 @@ describe("StudyDetailView", () => {
         ).not.toBeInTheDocument();
       });
 
-      it("주최자는 확인 창을 거쳐 참여자를 내보내고, 회의 링크를 바꾸라는 안내를 받는다", async () => {
+      it("주최자는 확인 창을 거쳐 참여자를 내보내고, 회의방에서도 차단하라는 안내를 받는다", async () => {
         mockMember(OPEN_ONLINE, (path, method) =>
           path === "/studies/1/members/10" && method === "DELETE"
             ? new Response(null, { status: 204 })
@@ -622,10 +622,10 @@ describe("StudyDetailView", () => {
         );
 
         expect(await screen.findByText(/내보냈어요/)).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "회의 링크" })).toHaveAttribute(
-          "href",
-          "/studies/1/manage",
-        );
+        expect(
+          screen.getByText(/회의방에서도 차단해 주세요/),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/초대 링크를 새로/)).not.toBeInTheDocument();
         expect(calls("DELETE", "/studies/1/members/10")).toHaveLength(1);
       });
 
