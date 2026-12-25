@@ -185,7 +185,10 @@ describe("StudyDetailView", () => {
     // 로그인 상태를 확인한 뒤에 버튼이 정해진다
     expect(
       await screen.findByRole("link", { name: "로그인하고 참여하기" }),
-    ).toHaveAttribute("href", "/login");
+    ).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/login\?next=%2Fstudies%2F\d+$/),
+    );
   });
 
   it("비대면은 회의 서비스를 보여 주고, 링크가 없으면(참여 전) 참여 뒤에 보인다고 안내한다", async () => {
