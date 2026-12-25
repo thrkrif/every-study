@@ -96,15 +96,20 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
 
             MvcTestResult result = mvc.get().uri(STUDIES).exchange();
 
-            assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo(String.format("""
+            assertThat(result)
+                    .hasStatusOk()
+                    .bodyJson()
+                    .isStrictlyEqualTo(
+                            String.format("""
                     {"nextCursor": null, "items": [{"id": %d, "kind": "OFFLINE", "title": "모각코", "topicCode": "DEVELOPMENT",
                      "districtCode": "BUSAN", "meetingService": null,
                      "startAt": "%s", "durationMin": 120, "capacity": 4, "memberCount": 2, "recruiting": true,
+                     "joinClosesAt": "%s",
                      "targetJobCodes": ["IT", "PUBLIC"],
                      "entryCriteria": {"minAttendanceRate": 70},
                      "host": {"userId": %d, "nickname": "주최자",
                               "stats": {"hostedCount": 0, "leftWithinWindowCount": 0, "showCountOnly": true}}}]}
-                    """, id, inHours(30), hostId));
+                    """, id, inHours(30), inHours(30).minus(Duration.ofMinutes(10)), hostId));
         }
 
         @Test

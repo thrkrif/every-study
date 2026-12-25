@@ -155,7 +155,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
   - `(status, session_date)` 종료 처리 작업 (`ACTIVE`이고 `session_date`가 오늘(KST) 이전)
   - `(status, judged_at, start_at)` 출석 판정 작업
 - `CHECK` (진행 방식, PLAN T-084): `kind = 'OFFLINE'`이면 `district_code`·장소 열이 모두 있고 `meeting_url`·`meeting_service`가 없다. `kind = 'ONLINE'`이면 그 반대다.
-- `CHECK` (v0.35, T-125): `kind = 'ONLINE'`이면 `min_attendance_rate IS NULL`.
+- `CHECK` (v0.35, V29 `ck_study_online_no_entry_criteria`): `kind = 'ONLINE'`이면 `min_attendance_rate IS NULL`. V29가 이전 비대면의 값을 비웠다.
 - `CHECK`: `capacity BETWEEN 2 AND 6`은 쓰지 않는다. 상한이 설정값이라 DB 제약이 아니라 애플리케이션에서 검사한다 (PRD 4.14). 하한 2만 `CHECK (capacity >= 2)`로 둔다.
 
 ### `study_target_job`
@@ -179,7 +179,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 
 - `UNIQUE (study_id, user_id)` (ADR-0004 이중 방어선). **주최자도 `study_member`에 `ACTIVE`로 들어간다.** 정원 계산과 채팅 권한을 한 규칙으로 처리하기 위해서다. 주최자 여부는 `study.host_id`로 판단한다.
 - 나간 뒤 다시 신청하면 같은 행을 `ACTIVE`로 되돌린다 (재신청 허용, 확정). 나간 이력은 `attendance_event`에 남아 있다(대면만. 비대면은 남기지 않는다).
-- `KICKED`는 되돌리지 않는다. 그 스터디의 참여 신청·대기를 막는 표시다(PRD 4.4). `left_at`에 내보낸 시각을 넣는다. 마이그레이션은 상태 `CHECK`를 고친다(T-125).
+- `KICKED`는 되돌리지 않는다. 그 스터디의 참여 신청·대기를 막는 표시다(PRD 4.4). `left_at`에 내보낸 시각을 넣는다. 마이그레이션 V29가 상태 `CHECK`를 고쳤다.
 - 인덱스 `(user_id, status)` 내 참여 스터디.
 
 ### `study_waiting`
@@ -251,10 +251,10 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 | `EXCLUDED` | 출석을 세지 않는 스터디의 판정을 덮는 정정 (v0.35 전 비대면, ARCHITECTURE 4.5) | 분모 제외, 창도 차지하지 않음 |
 
 - **현재 판정은 (study_id, user_id)의 가장 최근 이벤트**다. 이의 인정 시 정정 이벤트를 **추가**한다 (ARCHITECTURE 4.5).
-- 판정 작업을 재실행해도 중복이 생기지 않게 **`UNIQUE (study_id, user_id, verdict_key)`**를 둔다 (PLAN X-9, 마이그레이션 V7). `verdict_key`는 `type`이 `ATTENDED`·`LATE`·`NO_SHOW_CANDIDATE`·`NO_SHOW`·`VOIDED`·`EXCLUDED`(T-125에서 생성식에 더함)일 때만 그 값을 갖고, 그 밖(`NO_SHOW_CLEARED`, `EARLY_CANCEL`, `LATE_CANCEL`)은 `NULL`인 **생성 컬럼**이다. MySQL은 부분 유일 인덱스가 없어, `NULL`은 중복을 허용하는 유일 키의 성질을 쓴다. 그래서 나가기→재신청→재나가기의 취소 이벤트는 여러 번 쌓이고, 정정(`NO_SHOW_CLEARED`)은 `appeal` 쪽에서 1회를 보장한다 (이의는 판정당 1회). 취소 이벤트의 중복 방지는 `study` 락으로 충분하다.
+- 판정 작업을 재실행해도 중복이 생기지 않게 **`UNIQUE (study_id, user_id, verdict_key)`**를 둔다 (PLAN X-9, 마이그레이션 V7). `verdict_key`는 `type`이 `ATTENDED`·`LATE`·`NO_SHOW_CANDIDATE`·`NO_SHOW`·`VOIDED`·`EXCLUDED`(V29에서 생성식에 더함)일 때만 그 값을 갖고, 그 밖(`NO_SHOW_CLEARED`, `EARLY_CANCEL`, `LATE_CANCEL`)은 `NULL`인 **생성 컬럼**이다. MySQL은 부분 유일 인덱스가 없어, `NULL`은 중복을 허용하는 유일 키의 성질을 쓴다. 그래서 나가기→재신청→재나가기의 취소 이벤트는 여러 번 쌓이고, 정정(`NO_SHOW_CLEARED`)은 `appeal` 쪽에서 1회를 보장한다 (이의는 판정당 1회). 취소 이벤트의 중복 방지는 `study` 락으로 충분하다.
 - `EARLY_CANCEL`·`LATE_CANCEL`은 나가기(T-018)가 `study_member.cancel_type`과 같은 트랜잭션에서 기록한다. 테이블은 `trust` 모듈 소속이고 `study`는 `trust.service`로만 기록한다.
 - 인덱스 `(user_id, occurred_at)` 최근 N회 집계.
-- **v0.35 정리 (T-125)**: 마이그레이션이 `kind = 'ONLINE'`인 스터디에 이벤트가 있는 `(study_id, user_id)`마다 `EXCLUDED`를 한 건 추가한다(`occurred_at`은 마이그레이션 시각, 이미 있으면 건너뜀). 집계는 시작할 때 다시 맞춘다(ARCHITECTURE 4.5).
+- **v0.35 정리 (V29)**: 마이그레이션이 `kind = 'ONLINE'`인 스터디에 이벤트가 있는 `(study_id, user_id)`마다 `EXCLUDED`를 한 건 추가한다(`occurred_at`은 마이그레이션 시각, 이미 있으면 건너뜀). 집계는 시작할 때 다시 맞춘다(ARCHITECTURE 4.5).
 
 ### `appeal`
 | 컬럼 | 타입 | 설명 |
@@ -330,7 +330,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 |---|---|---|
 | id | BIGINT PK | |
 | user_id | BIGINT FK | |
-| type | VARCHAR(30) | `STUDY_CANCELLED`, `HOST_ASSIGNED`, `WAITING_OPENED`, `CHECKIN_OPEN`, `NO_SHOW_NOTICE`, `SANCTION_WARNING`, `SANCTION_APPLIED`, `HOST_WARNING`, `CHECKIN_REMINDER_DAY`, `CHECKIN_REMINDER_HOUR`, `CHAT_MESSAGE`, `APPEAL_RESULT`, `STUDY_OPENED`(비대면 시작), `KICKED`(내보내짐) (뒤의 둘은 v0.35, T-125). 종류를 더하면 `CHECK`도 고친다 |
+| type | VARCHAR(30) | `STUDY_CANCELLED`, `HOST_ASSIGNED`, `WAITING_OPENED`, `CHECKIN_OPEN`, `NO_SHOW_NOTICE`, `SANCTION_WARNING`, `SANCTION_APPLIED`, `HOST_WARNING`, `CHECKIN_REMINDER_DAY`, `CHECKIN_REMINDER_HOUR`, `CHAT_MESSAGE`, `APPEAL_RESULT`, `STUDY_OPENED`(비대면 시작), `KICKED`(내보내짐) (뒤의 둘은 v0.35, V29). 종류를 더하면 `CHECK`도 고친다 |
 | study_id | BIGINT NULL FK | 연결 대상 |
 | title | VARCHAR(100) | 중복을 견디는 문장 (ADR-0005) |
 | body | VARCHAR(300) | 같음 |

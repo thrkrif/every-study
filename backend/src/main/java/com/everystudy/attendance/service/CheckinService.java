@@ -105,10 +105,7 @@ public class CheckinService {
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
-        if (session.online()) {
-            // 비대면은 장소가 없어 위치 체크인이 없다. 코드로만 체크인한다 (PRD 4.6)
-            throw new BusinessException(AttendanceErrorCode.CHECKIN_METHOD_NOT_ALLOWED);
-        }
+        requireOffline(session);
         var existing = checkins.findByStudyIdAndUserId(studyId, userId);
         if (existing.isPresent()) {
             return resultOf(existing.get());
@@ -128,8 +125,7 @@ public class CheckinService {
      * 주최자가 일회용 코드를 발급(재발급)한다. 이전 코드는 무효가 된다. 코드는 체크인 마감 시각까지 유효하다. 검사 순서:
      * 스터디 없음 {@code NOT_FOUND} → 주최자 아님 {@code FORBIDDEN} → 종료·파투 {@code STUDY_CLOSED} → 시간창
      * {@code CHECKIN_WINDOW_CLOSED} → 주최자 미체크인 {@code HOST_NOT_CHECKED_IN} (PLAN X-28).
-     * 비대면은 주최자가 아직 체크인하지 않았으면 이 발급이 주최자 체크인({@code ONLINE_HOST})을 같은 트랜잭션에서 남긴다
-     * (PRD 4.6 "비대면 체크인"). 재발급은 처음 체크인을 그대로 둔다.
+     * 비대면은 출석 체크가 없어 주최자 확인 뒤 {@code CHECKIN_METHOD_NOT_ALLOWED} 다 (PRD 4.6 v0.35).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public IssuedCode issueCode(long studyId, long userId) {
@@ -138,18 +134,13 @@ public class CheckinService {
         if (session.hostId() != userId || !session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
+        requireOffline(session);
         if (!session.active()) {
             throw new BusinessException(StudyErrorCode.STUDY_CLOSED);
         }
         Instant now = time.now();
         CheckinRules.requireWindowOpen(now, session.checkinOpensAt(), session.checkinClosesAt());
-        if (session.online()) {
-            if (checkins.findByStudyIdAndUserId(studyId, userId).isEmpty()) {
-                record(session, userId, now, CheckinMethod.ONLINE_HOST, null, null);
-            }
-        } else {
-            requireHostCheckedIn(studyId, session.hostId());
-        }
+        requireHostCheckedIn(studyId, session.hostId());
 
         String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
         CheckinCode entity = codes.findById(studyId).orElse(null);
@@ -176,6 +167,7 @@ public class CheckinService {
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
+        requireOffline(session);
         var existing = checkins.findByStudyIdAndUserId(studyId, userId);
         if (existing.isPresent()) {
             return resultOf(existing.get());
@@ -196,6 +188,13 @@ public class CheckinService {
             throw new BusinessException(AttendanceErrorCode.CHECKIN_CODE_INVALID);
         }
         return record(session, userId, now, CheckinMethod.CODE, null, null);
+    }
+
+    /** 비대면은 출석 체크가 없다. 체크인·코드·현황 모두 거부한다 (PRD 4.6 v0.35, API 5장). */
+    private static void requireOffline(Session session) {
+        if (session.online()) {
+            throw new BusinessException(AttendanceErrorCode.CHECKIN_METHOD_NOT_ALLOWED);
+        }
     }
 
     private void requireHostCheckedIn(long studyId, long hostId) {
@@ -220,7 +219,7 @@ public class CheckinService {
     }
 
     /**
-     * 체크인 현황. 참여자(주최자 포함)만 볼 수 있다. 주최자에게는 전원의 체크인 여부가 더해진다.
+     * 체크인 현황(대면만). 참여자(주최자 포함)만 볼 수 있다. 주최자에게는 전원의 체크인 여부가 더해진다.
      *
      * @throws BusinessException 없으면 {@code NOT_FOUND}, 참여자가 아니면 {@code FORBIDDEN}
      */
@@ -231,6 +230,7 @@ public class CheckinService {
         if (!session.activeMember()) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
+        requireOffline(session);
         Map<Long, Checkin> byUser = checkins.findByStudyId(studyId).stream()
                 .collect(Collectors.toMap(Checkin::getUserId, Function.identity()));
         Checkin mine = byUser.get(userId);

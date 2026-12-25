@@ -83,6 +83,28 @@ public class StudyMember {
         cancelType = null;
     }
 
+    public boolean isKicked() {
+        return status == MemberStatus.KICKED;
+    }
+
+    /**
+     * 비대면 주최자가 내보낸다 (PRD 4.13 v0.35). 행은 남기고 {@code KICKED} 로 바꿔 그 스터디의 재참여를 막는다. 참여 취소가
+     * 아니므로 {@code cancel_type} 은 비우고 출석 이벤트도 만들지 않는다.
+     */
+    public void kick(Instant now) {
+        if (!isActive()) {
+            throw new IllegalStateException("참여 중이 아닌 행은 내보낼 수 없습니다");
+        }
+        status = MemberStatus.KICKED;
+        leftAt = now;
+        cancelType = null;
+    }
+
+    /** 비대면 참여자가 나간다. 출석이 없어 사전/직전 구분이 없다 (PRD 4.4 항목 6, v0.35). */
+    public void leaveWithoutRecord(Instant now) {
+        leaveAsHost(now);
+    }
+
     public static StudyMember join(long studyId, long userId, Instant now) {
         StudyMember member = new StudyMember();
         member.studyId = studyId;

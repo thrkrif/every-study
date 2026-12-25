@@ -18,8 +18,12 @@ public interface StudyRepository extends JpaRepository<Study, Long>, StudyLockRe
     List<Long> findIdsByStatusAndSessionDateBefore(
             @Param("status") StudyStatus status, @Param("date") LocalDate date, Pageable pageable);
 
-    /** 판정 대상: 판정하지 않았고 시작이 {@code startedBefore} 보다 앞선 스터디 id (상태는 가리지 않는다). 오래된 것부터. */
-    @Query("select s.id from Study s where s.judgedAt is null and s.startAt < :startedBefore order by s.startAt, s.id")
+    /**
+     * 판정 대상: 대면이고, 판정하지 않았고, 시작이 {@code startedBefore} 보다 앞선 스터디 id (상태는 가리지 않는다). 오래된
+     * 것부터. 비대면은 출석 체크가 없어 판정하지 않는다 (PRD 4.6 v0.35).
+     */
+    @Query("select s.id from Study s where s.kind = com.everystudy.study.domain.StudyKind.OFFLINE"
+            + " and s.judgedAt is null and s.startAt < :startedBefore order by s.startAt, s.id")
     List<Long> findUnjudgedIdsStartedBefore(@Param("startedBefore") Instant startedBefore, Pageable pageable);
 
     /** 지금 주최자가 {@code hostIds} 에 드는 스터디 중 {@code status} 인 것을 주최자별로 센다. 없는 주최자는 결과에 없다. */

@@ -16,7 +16,9 @@ public enum StudyErrorCode implements ErrorCode {
     SESSION_STARTED(HttpStatus.CONFLICT, "이미 시작했거나 종료·파투된 스터디라 나갈 수 없습니다"),
     STUDY_CLOSED(HttpStatus.CONFLICT, "종료·파투된 스터디는 수정할 수 없습니다"),
     SCHEDULE_LOCKED(HttpStatus.CONFLICT, "참여자가 있거나 이미 시작해 일정·장소를 수정할 수 없습니다. 새 스터디를 만들어 주세요"),
-    CAPACITY_BELOW_MEMBERS(HttpStatus.CONFLICT, "정원을 현재 참여자 수보다 적게 줄일 수 없습니다");
+    CAPACITY_BELOW_MEMBERS(HttpStatus.CONFLICT, "정원을 현재 참여자 수보다 적게 줄일 수 없습니다"),
+    KICKED_FROM_STUDY(HttpStatus.FORBIDDEN, "주최자가 내보내 이 스터디에는 다시 참여할 수 없습니다"),
+    KICK_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_CONTENT, "대면 스터디에서는 참여자를 내보낼 수 없습니다");
 
     private final HttpStatus status;
     private final String title;

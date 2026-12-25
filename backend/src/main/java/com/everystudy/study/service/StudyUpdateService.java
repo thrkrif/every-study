@@ -146,7 +146,7 @@ public class StudyUpdateService {
     }
 
     /**
-     * 정원을 바꾼다. 범위는 설정값({@code capacityMin}~{@code capacityMax}), 현재 {@code ACTIVE} 참여자 수(주최자 포함)
+     * 정원을 바꾼다. 범위는 설정값({@code capacityMin}~진행 방식의 상한, PRD 4.14), 현재 {@code ACTIVE} 참여자 수(주최자 포함)
      * 미만으로는 줄일 수 없다. 정원이 찼던 스터디에서 자리가 생기게 늘리면 자격이 남은 대기자에게 알린다
      * ({@link WaitingNotifier}, PLAN X-20).
      *
@@ -158,10 +158,10 @@ public class StudyUpdateService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void changeCapacity(long studyId, long userId, int capacity) {
         Study study = lockedHostStudy(studyId, userId);
-        if (!StudyCreationRules.capacityInRange(capacity, properties)) {
-            throw new InvalidInputException(List.of(new FieldViolation(
-                    "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다")));
-        }
+        StudyCreationRules.capacityViolation(study.getKind(), capacity, properties, online)
+                .ifPresent(violation -> {
+                    throw new InvalidInputException(List.of(violation));
+                });
         long active = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE);
         if (capacity < active) {
             throw new BusinessException(StudyErrorCode.CAPACITY_BELOW_MEMBERS);

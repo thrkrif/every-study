@@ -2,6 +2,7 @@ package com.everystudy.study.service;
 
 import com.everystudy.study.domain.MemberStatus;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.repository.StudyMemberRepository;
@@ -101,8 +102,8 @@ public class StudySessions {
     }
 
     /**
-     * 두 회원이 이미 시작한 스터디에 함께 참여(참여·주최)했는가. 시작 전에 나간 사람은 빠진다. 사용자 신고를 함께 참여한 사람으로
-     * 한정할 때 쓴다 (PRD 4.11 v0.31, PLAN T-099).
+     * 두 회원이 이미 시작한 스터디에 함께 참여(참여·주최)했는가. 대면은 시작 전에 나간 사람이 빠지고, 비대면은 나갔거나 내보내진
+     * 사람도 든다. 사용자 신고를 함께 참여한 사람으로 한정할 때 쓴다 (PRD 4.11 v0.31·v0.35, PLAN T-099).
      */
     @Transactional(readOnly = true)
     public boolean metInStartedStudy(long first, long second, Instant now) {
@@ -170,6 +171,7 @@ public class StudySessions {
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<JudgementTarget> lockForJudgement(long studyId, Instant now) {
         return studies.findByIdForUpdate(studyId, lock.timeout())
+                .filter(study -> study.getKind() == StudyKind.OFFLINE)
                 .filter(study -> study.getJudgedAt() == null)
                 .filter(study -> now.isAfter(StudyTimeline.checkinClosesAt(study.getStartAt(), properties)))
                 .map(study -> new JudgementTarget(

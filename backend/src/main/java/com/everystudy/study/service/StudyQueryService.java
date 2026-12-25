@@ -152,9 +152,10 @@ public class StudyQueryService {
         Map<Long, StudyViews.HostStats> hostStats = metrics.hostStatsOf(List.of(study.getHostId()));
         Instant now = time.now();
 
-        // 체크인이 열린 뒤에 남은 대기 행은 무효다. 삭제는 종료 처리에서 한다 (PLAN X-16).
-        boolean waitingValid = study.getStatus() == StudyStatus.ACTIVE
-                && now.isBefore(StudyTimeline.checkinOpensAt(study.getStartAt(), properties));
+        // 신청이 닫힌 뒤에 남은 대기 행은 무효다. 삭제는 종료 처리에서 한다 (PLAN X-16).
+        Instant joinClosesAt = StudyTimeline.joinClosesAt(study, properties);
+        boolean online = study.getKind() == StudyKind.ONLINE;
+        boolean waitingValid = study.getStatus() == StudyStatus.ACTIVE && now.isBefore(joinClosesAt);
         StudyViews.MyState myState = myState(study, active, viewerId, waitingValid);
         boolean isHost = myState == StudyViews.MyState.HOST;
         int others = (int) active.stream()
@@ -178,8 +179,8 @@ public class StudyQueryService {
                 study.getDurationMin(),
                 study.getSessionDate(),
                 study.getStatus().name(),
-                StudyTimeline.isRecruiting(
-                        study.getStatus(), study.getStartAt(), active.size(), study.getCapacity(), now, properties),
+                StudyTimeline.isRecruiting(study.getStatus(), joinClosesAt, active.size(), study.getCapacity(), now),
+                joinClosesAt,
                 study.getCapacity(),
                 active.size(),
                 study.getTargetJobCodes().stream().sorted().toList(),
@@ -188,8 +189,8 @@ public class StudyQueryService {
                 memberViews(active, people, trusts),
                 myState,
                 StudyTimeline.isScheduleEditable(study.getStatus(), study.getStartAt(), others, now),
-                StudyTimeline.checkinOpensAt(study.getStartAt(), properties),
-                StudyTimeline.checkinClosesAt(study.getStartAt(), properties),
+                online ? null : StudyTimeline.checkinOpensAt(study.getStartAt(), properties),
+                online ? null : StudyTimeline.checkinClosesAt(study.getStartAt(), properties),
                 isHost ? (waitingValid ? (int) waiting.countByStudyId(studyId) : 0) : null);
     }
 
@@ -224,6 +225,8 @@ public class StudyQueryService {
 
     private StudyViews.Summary summary(
             StudySummaryRow row, Map<Long, PublicUser> hosts, Map<Long, StudyViews.HostStats> hostStats, Instant now) {
+        Instant joinClosesAt =
+                StudyTimeline.joinClosesAt(StudyKind.valueOf(row.kind()), row.startAt(), row.durationMin(), properties);
         return new StudyViews.Summary(
                 row.id(),
                 row.kind(),
@@ -235,8 +238,8 @@ public class StudyQueryService {
                 row.durationMin(),
                 row.capacity(),
                 row.memberCount(),
-                StudyTimeline.isRecruiting(
-                        StudyStatus.ACTIVE, row.startAt(), row.memberCount(), row.capacity(), now, properties),
+                StudyTimeline.isRecruiting(StudyStatus.ACTIVE, joinClosesAt, row.memberCount(), row.capacity(), now),
+                joinClosesAt,
                 row.targetJobCodes(),
                 new Study.EntryCriteria(row.minAttendanceRate()),
                 host(row.hostId(), hosts, hostStats));
@@ -275,6 +278,11 @@ public class StudyQueryService {
         }
         if (active.stream().anyMatch(member -> member.getUserId().equals(viewerId))) {
             return StudyViews.MyState.MEMBER;
+        }
+        if (members.findByStudyIdAndUserId(study.getId(), viewerId)
+                .filter(StudyMember::isKicked)
+                .isPresent()) {
+            return StudyViews.MyState.KICKED;
         }
         return waitingValid && waiting.existsByStudyIdAndUserId(study.getId(), viewerId)
                 ? StudyViews.MyState.WAITING
