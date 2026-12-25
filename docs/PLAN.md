@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.106"
+version: "0.107"
 based_on:
   - docs/PRD.md@0.35
-  - docs/ARCHITECTURE.md@0.32
-  - docs/DATA-MODEL.md@0.48
-  - docs/API.md@0.56
+  - docs/ARCHITECTURE.md@0.33
+  - docs/DATA-MODEL.md@0.49
+  - docs/API.md@0.57
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -392,10 +392,7 @@ based_on:
   - 문서: `deploy/README.md`(대시보드 위치, 알림 기준과 대응)
   - 메모: 서비스 숫자 지표(활동 회원·리텐션·개설·참여·출석률), 대시보드 파일, 알림 기준표는 만들었다. 남은 것은 대시보드 가져오기, 알림 받을 곳 지정과 알림 규칙 등록, 실제로 한 번 울려 보기다
 
-- [ ] T-124 [공통] 비대면 열린 공부방 하위 문서
-  - 참조: PRD 4.2·4.4·4.6·4.11·4.13·4.14 (v0.35), 결정 기록 D-33
-  - 완료: ARCHITECTURE·DATA-MODEL·API에 비대면 규칙 반영(정원 상한 설정값 분리, 신청·나가기·다시 참여 시각, 비대면 체크인 API 제거, 출석률 집계에서 비대면 제외, 일정 알림 세 번째 시각, 비대면 주최자 내보내기와 다시 참여 막기, 비대면 신고 대상) · 오류 코드 변경은 API 1장 표와 함께
-  - 문서: ARCHITECTURE, DATA-MODEL, API
+- [x] T-124 [공통] 비대면 열린 공부방 하위 문서
 
 - [ ] T-125 [BE] 비대면 열린 공부방
   - 선행: T-124
