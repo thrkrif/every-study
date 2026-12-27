@@ -20,8 +20,9 @@ import { districtsOf, type MeetingService } from "@/lib/api/meta";
 import { createStudy, type StudyKind } from "@/lib/api/studies";
 import type { PlaceResult } from "@/lib/kakaoMap";
 import {
+  acceptingServices,
+  meetingGuide,
   meetingServiceName,
-  meetingServiceNames,
   meetingServiceOf,
 } from "@/lib/meeting";
 import { useMetaOptions, useSession } from "@/lib/session";
@@ -142,6 +143,8 @@ function CreateStudyForm({
   const [kind, setKind] = useState<StudyKind>("OFFLINE");
   const [place, setPlace] = useState<PlaceResult>();
   const [meetingUrl, setMeetingUrl] = useState("");
+  // 고른 회의 서비스. 고르면 그 서비스의 예시와 링크 받는 방법을 보인다 (DESIGN 6장 개설)
+  const [pickedService, setPickedService] = useState<string>();
   const [capacity, setCapacity] = useState(
     Math.min(Math.max(4, rules.capacityMin), rules.capacityMax),
   );
@@ -163,6 +166,10 @@ function CreateStudyForm({
     ? districtOfAddress(place.address, districts)
     : undefined;
   const meetingService = meetingServiceOf(meetingUrl, meetingServices);
+  const choosableServices = acceptingServices(meetingServices);
+  const pickedServiceInfo = choosableServices.find(
+    (service) => service.code === pickedService,
+  );
 
   const clear = (key: string) =>
     setServerErrors((errors) => ({ ...errors, [key]: undefined }));
@@ -190,11 +197,13 @@ function CreateStudyForm({
         return {};
       case "place":
         if (kind === "ONLINE") {
+          if (!pickedServiceInfo)
+            return { meetingService: "회의 서비스를 골라 주세요." };
           if (!meetingUrl.trim())
             return { meetingUrl: "회의 링크를 넣어 주세요." };
           if (!meetingService)
             return {
-              meetingUrl: `${meetingServiceNames(meetingServices)}의 https 링크만 넣을 수 있어요.`,
+              meetingUrl: `${pickedServiceInfo.name} 링크가 아니에요. ${meetingGuide(pickedServiceInfo).placeholder} 처럼 https 링크를 넣어 주세요.`,
             };
           return {};
         }
@@ -475,29 +484,52 @@ function CreateStudyForm({
               </>
             ) : (
               <>
-                <TextField
-                  label="회의 링크"
-                  type="url"
-                  inputMode="url"
-                  placeholder="https://discord.gg/..."
-                  value={meetingUrl}
+                <ChoiceChips
+                  legend="회의 서비스"
+                  choices={choosableServices.map((service) => ({
+                    value: service.code,
+                    label: service.name,
+                  }))}
+                  value={pickedService}
                   onChange={(value) => {
-                    setMeetingUrl(value);
+                    setPickedService(value);
                     clear("meetingUrl");
                   }}
-                  hint={`${meetingServiceNames(meetingServices)} 링크를 넣어 주세요. 어떤 서비스인지는 누구나 보고, 링크는 참여한 사람에게만 보여요.`}
-                  error={errorOf("meetingUrl")}
                 />
+                {errorOf("meetingService") && (
+                  <p className={styles.fieldError} role="alert">
+                    {errorOf("meetingService")}
+                  </p>
+                )}
+                {pickedServiceInfo && (
+                  <TextField
+                    label="회의 링크"
+                    type="url"
+                    inputMode="url"
+                    placeholder={meetingGuide(pickedServiceInfo).placeholder}
+                    value={meetingUrl}
+                    onChange={(value) => {
+                      setMeetingUrl(value);
+                      clear("meetingUrl");
+                      // 다른 서비스의 링크를 붙여 넣으면 그 서비스로 바꿔 준다
+                      const pasted = meetingServiceOf(value, meetingServices);
+                      if (pasted && pasted !== pickedService)
+                        setPickedService(pasted);
+                    }}
+                    hint="링크는 참여한 사람에게만 보여요."
+                    error={errorOf("meetingUrl")}
+                  />
+                )}
+                {pickedServiceInfo && (
+                  <p className={styles.help}>
+                    {meetingGuide(pickedServiceInfo).howTo}
+                  </p>
+                )}
                 <p className={styles.band}>
                   누구나 들어오고 나가는 열린 공부방이에요. 회의방에서 주최자
                   권한(내보내기·차단·음소거)을 켜 두세요.{"\n"}방해하는 분은
                   스터디 화면에서도 내보낼 수 있어요.
                 </p>
-                {meetingService && (
-                  <p className={styles.help}>
-                    회의: {meetingServiceName(meetingService, meetingServices)}
-                  </p>
-                )}
               </>
             )}
           </section>

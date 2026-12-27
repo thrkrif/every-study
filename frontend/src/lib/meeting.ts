@@ -18,12 +18,48 @@ export function meetingServiceOf(
   if (parsed.protocol !== "https:" || parsed.username || parsed.password)
     return undefined;
   const host = parsed.hostname.toLowerCase();
-  return services.find((service) =>
+  return acceptingServices(services).find((service) =>
     service.hosts.some((allowed) => {
       const value = allowed.toLowerCase();
       return host === value || host.endsWith(`.${value}`);
     }),
   )?.code;
+}
+
+/** 새 링크로 받는 서비스 (화면 순서). 더 받지 않는 서비스는 뺀다 */
+export function acceptingServices(
+  services: readonly MeetingService[],
+): MeetingService[] {
+  return services.filter((service) => !service.retired);
+}
+
+/** 서비스를 고르면 회의 링크 칸에 보이는 예시와 링크 받는 방법 (DESIGN 6장 개설) */
+export type MeetingGuide = { placeholder: string; howTo: string };
+
+const GUIDES: Record<string, MeetingGuide> = {
+  DISCORD: {
+    placeholder: "https://discord.gg/초대코드",
+    howTo:
+      "디스코드 서버에서 '초대하기'를 눌러 링크를 복사해 주세요. 만료 기간은 '만료되지 않음'으로 두면 좋아요.",
+  },
+  ZOOM: {
+    placeholder: "https://zoom.us/j/회의번호",
+    howTo: "줌에서 회의를 예약하고 '초대 링크 복사'로 받은 링크를 넣어 주세요.",
+  },
+  ZEP: {
+    placeholder: "https://zep.us/play/스페이스코드",
+    howTo: "ZEP 스페이스에서 '초대 링크 복사'로 받은 링크를 넣어 주세요.",
+  },
+};
+
+/** 서비스별 안내. 모르는 서비스면 첫 호스트로 예시만 만든다 */
+export function meetingGuide(service: MeetingService): MeetingGuide {
+  return (
+    GUIDES[service.code] ?? {
+      placeholder: `https://${service.hosts[0]}/...`,
+      howTo: `${service.name}의 https 링크를 넣어 주세요.`,
+    }
+  );
 }
 
 /** 서비스 코드 → 화면 이름 (예: DISCORD → 디스코드). 모르면 코드 그대로 */
@@ -39,7 +75,9 @@ export function meetingServiceName(
 export function meetingServiceNames(
   services: readonly MeetingService[],
 ): string {
-  return services.map((service) => service.name).join("·");
+  return acceptingServices(services)
+    .map((service) => service.name)
+    .join("·");
 }
 
 /** 비대면 카드·상세의 지역 자리 글자 (예: "비대면 · 디스코드") */

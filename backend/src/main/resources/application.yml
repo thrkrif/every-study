@@ -122,9 +122,11 @@ everystudy:
         - code: ZEP
           name: ZEP
           hosts: [zep.us]
+        # 더 받지 않는다 (PRD 4.2 v0.37). 이미 만든 스터디의 이름 표시에만 남긴다
         - code: GOOGLE_MEET
           name: 구글 미트
           hosts: [meet.google.com]
+          retired: true
   attendance:
     checkin-radius-meters: 150   # PRD 4.6
     attended-within-minutes: 10  # PRD 4.6: 시작 후 10분까지는 출석, 그 뒤 체크인 마감까지는 지각

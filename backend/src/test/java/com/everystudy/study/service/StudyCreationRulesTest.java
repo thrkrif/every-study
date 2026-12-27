@@ -25,8 +25,9 @@ class StudyCreationRulesTest {
 
     static final OnlineMeetingProperties ONLINE = new OnlineMeetingProperties(
             List.of(
-                    new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
-                    new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"))),
+                    new OnlineMeetingProperties.MeetingService(
+                            "DISCORD", "디스코드", List.of("discord.gg", "discord.com"), false),
+                    new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"), false)),
             10);
 
     private static CreateStudyCommand online(Study.Place place, String meetingUrl) {

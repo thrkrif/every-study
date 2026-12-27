@@ -81,7 +81,7 @@ final class StudyCreationRules {
         if (online.serviceOf(meetingUrl).isEmpty()) {
             String names = String.join(
                     "·",
-                    online.meetingServices().stream()
+                    online.accepting().stream()
                             .map(OnlineMeetingProperties.MeetingService::name)
                             .toList());
             return Optional.of(new FieldViolation("meetingUrl", names + "의 https 링크만 넣을 수 있습니다"));

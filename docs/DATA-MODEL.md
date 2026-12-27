@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.50"
+version: "0.51"
 based_on:
-  - docs/PRD.md@0.36
+  - docs/PRD.md@0.37
   - docs/ARCHITECTURE.md@0.35
 covers:
   - backend/src/main/java/com/everystudy/user/**
@@ -135,7 +135,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 | place_address | VARCHAR(200) NULL | 비대면은 `NULL` |
 | latitude, longitude | DECIMAL(9,6) NULL | 체크인 거리 계산 기준. 비대면은 `NULL` |
 | meeting_url | VARCHAR(500) NULL | 비대면 회의 링크. 대면은 `NULL`. 참여자에게만 내준다 (API 4장) |
-| meeting_service | VARCHAR(20) NULL | 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`/`GOOGLE_MEET`). 개설·링크 수정 때 링크의 호스트로 정해 저장한다(나중에 허용 호스트 설정이 바뀌어도 표시가 흔들리지 않게). 누구나 본다. 대면은 `NULL` |
+| meeting_service | VARCHAR(20) NULL | 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`. `GOOGLE_MEET`은 PRD v0.37 전에 만든 스터디에만 있다). 개설·링크 수정 때 링크의 호스트로 정해 저장한다(나중에 허용 호스트 설정이 바뀌어도 표시가 흔들리지 않게). 누구나 본다. 대면은 `NULL` |
 | start_at | DATETIME(6) | 시작 시각 (UTC) |
 | duration_min | SMALLINT | 진행 시간(분). 최대 720(12시간)이고 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
 | session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다 |

@@ -68,14 +68,27 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
             long id = onlineStudy(inHours(48));
             addMember(id, memberId);
 
-            MvcTestResult result = patch(id, host, "{\"meetingUrl\": \"https://meet.google.com/abc-defg-hij\"}");
+            MvcTestResult result = patch(id, host, "{\"meetingUrl\": \"https://zep.us/play/abc\"}");
 
             assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                            {"kind": "ONLINE", "meetingService": "GOOGLE_MEET",
-                             "meetingUrl": "https://meet.google.com/abc-defg-hij"}
+                            {"kind": "ONLINE", "meetingService": "ZEP",
+                             "meetingUrl": "https://zep.us/play/abc"}
                             """);
             assertThat(jdbc.queryForObject("SELECT meeting_service FROM study WHERE id = ?", String.class, id))
-                    .isEqualTo("GOOGLE_MEET");
+                    .isEqualTo("ZEP");
+        }
+
+        @Test
+        @DisplayName("더 받지 않는 구글 미트 링크로는 바꿀 수 없다 (PRD 4.2 v0.37)")
+        void retiredServiceIsRejected() {
+            long id = onlineStudy(inHours(48));
+
+            assertThat(patch(id, host, "{\"meetingUrl\": \"https://meet.google.com/abc-defg-hij\"}"))
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("meetingUrl");
         }
 
         @Test

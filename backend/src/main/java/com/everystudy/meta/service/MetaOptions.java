@@ -47,5 +47,6 @@ public record MetaOptions(
      */
     public record Online(int capacityMax, List<MeetingService> meetingServices) {}
 
-    public record MeetingService(String code, String name, List<String> hosts) {}
+    /** @param retired 더 받지 않는 서비스. 지난 스터디의 이름 표시에만 쓰고 개설 화면의 선택지에서 뺀다 (PRD 4.2 v0.37) */
+    public record MeetingService(String code, String name, List<String> hosts, boolean retired) {}
 }

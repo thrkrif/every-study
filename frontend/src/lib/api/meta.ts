@@ -40,8 +40,16 @@ export type MetaOptions = {
   online: { capacityMax: number; meetingServices: MeetingService[] };
 };
 
-/** 회의 서비스 하나. 링크 호스트가 `hosts` 중 하나이거나 그 하위 도메인이면 이 서비스다 */
-export type MeetingService = { code: string; name: string; hosts: string[] };
+/**
+ * 회의 서비스 하나. 링크 호스트가 `hosts` 중 하나이거나 그 하위 도메인이면 이 서비스다.
+ * `retired` 면 더 받지 않는 서비스로, 지난 스터디의 이름 표시에만 쓴다 (PRD 4.2 v0.37: 구글 미트)
+ */
+export type MeetingService = {
+  code: string;
+  name: string;
+  hosts: string[];
+  retired: boolean;
+};
 
 export function fetchMetaOptions(signal?: AbortSignal): Promise<MetaOptions> {
   return apiFetch<MetaOptions>("/meta/options", { signal });

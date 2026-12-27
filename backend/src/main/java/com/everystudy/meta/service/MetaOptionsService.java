@@ -51,7 +51,10 @@ public class MetaOptionsService {
                         online.capacityMax(),
                         online.meetingServices().stream()
                                 .map(service -> new MetaOptions.MeetingService(
-                                        service.code(), service.name(), List.copyOf(service.hosts())))
+                                        service.code(),
+                                        service.name(),
+                                        List.copyOf(service.hosts()),
+                                        service.retired()))
                                 .toList()));
     }
 
