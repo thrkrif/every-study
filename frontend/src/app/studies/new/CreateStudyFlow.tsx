@@ -36,7 +36,6 @@ import {
   formatClock,
   formatDuration,
   isPastStart,
-  maxDuration,
   titleProblem,
   toStartAt,
   type CreateStep,
@@ -158,8 +157,7 @@ function CreateStudyForm({
     hour12 === undefined
       ? undefined
       : ((hour12 % 12) + (period === "PM" ? 12 : 0)) * 60 + minute;
-  const durationMax =
-    minuteOfDay === undefined ? 24 * 60 : maxDuration(minuteOfDay);
+  const durationMax = rules.durationMaxMinutes;
   const effectiveDuration = Math.min(duration, durationMax);
   const district = place
     ? districtOfAddress(place.address, districts)
@@ -187,7 +185,7 @@ function CreateStudyForm({
           return { startAt: "지금보다 뒤의 시각을 골라 주세요." };
         if (effectiveDuration < rules.durationMinMinutes)
           return {
-            durationMin: `진행 시간은 ${formatDuration(rules.durationMinMinutes)} 이상이어야 하고, 자정 전에 끝나야 해요.`,
+            durationMin: `진행 시간은 ${formatDuration(rules.durationMinMinutes)} 이상이어야 해요.`,
           };
         return {};
       case "place":
@@ -425,7 +423,7 @@ function CreateStudyForm({
               label="진행 시간"
               value={effectiveDuration}
               min={rules.durationMinMinutes}
-              max={Math.max(rules.durationMinMinutes, durationMax)}
+              max={durationMax}
               step={rules.durationMinuteUnit}
               format={formatDuration}
               onChange={(value) => {
@@ -582,7 +580,7 @@ function CreateStudyForm({
               />
               <SummaryRow
                 term="일시"
-                value={`${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}`}
+                value={`${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}${endsNextDay(minuteOfDay!, effectiveDuration)}`}
               />
               {kind === "ONLINE" ? (
                 <SummaryRow
@@ -664,4 +662,10 @@ function pickedDateLabel(
   const option = dates.find((item) => item.date === date);
   const [, month, day] = date.split("-").map(Number);
   return `${month}월 ${day}일 (${option?.weekday ?? ""})`;
+}
+
+/** 자정을 넘겨 끝나면 끝나는 시각을 덧붙인다: " (다음날 오전 2:00까지)" (PRD 4.2 v0.36) */
+function endsNextDay(minuteOfDay: number, durationMin: number): string {
+  const end = minuteOfDay + durationMin;
+  return end > 24 * 60 ? ` (다음날 ${formatClock(end - 24 * 60)}까지)` : "";
 }

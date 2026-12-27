@@ -30,6 +30,8 @@ export type MetaOptions = {
     startMinuteUnit: number;
     durationMinuteUnit: number;
     durationMinMinutes: number;
+    /** 진행 시간 최대값(분). 자정을 넘겨도 된다 (PRD 4.2 v0.36) */
+    durationMaxMinutes: number;
     minAttendanceRates: number[];
   };
   checkin: { radiusMeters: number };

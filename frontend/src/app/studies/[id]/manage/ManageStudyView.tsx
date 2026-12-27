@@ -32,7 +32,6 @@ import {
   formatClock,
   formatDuration,
   isPastStart,
-  maxDuration,
   titleProblem,
   toStartAt,
   type StudyRules,
@@ -439,7 +438,7 @@ function ScheduleSection({
 
   const minuteOfDay =
     ((hour12 % 12) + (period === "PM" ? 12 : 0)) * 60 + minute;
-  const durationMax = maxDuration(minuteOfDay);
+  const durationMax = rules.durationMaxMinutes;
   const effectiveDuration = Math.min(duration, durationMax);
 
   const save = () => {
@@ -498,7 +497,7 @@ function ScheduleSection({
         label="진행 시간"
         value={effectiveDuration}
         min={rules.durationMinMinutes}
-        max={Math.max(rules.durationMinMinutes, durationMax)}
+        max={durationMax}
         step={rules.durationMinuteUnit}
         format={formatDuration}
         onChange={edit(setDuration)}

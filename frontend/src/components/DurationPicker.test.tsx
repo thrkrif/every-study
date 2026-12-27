@@ -82,7 +82,7 @@ describe("DurationPicker", () => {
     ).toHaveAttribute("aria-selected", "true");
   });
 
-  it("시간 칸은 자정 전에 끝나는 길이까지만 있다", async () => {
+  it("시간 칸은 최대 길이까지만 있다", async () => {
     render(<Harness max={150} />);
     await userEvent.click(screen.getByRole("button", { name: "진행 시간" }));
     const hours = screen.getByRole("listbox", { name: "시간" });

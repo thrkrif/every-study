@@ -15,7 +15,7 @@ type Props = {
 
 /**
  * 진행 시간 고르기 (DESIGN 5장 "휠 선택"). 시간·분 두 칸을 굴려 고른다. −/+ 로 10분씩만 움직이면 2시간에서 4시간으로
- * 바꾸는 데 12번 눌러야 해서 바꿨다(2026-12-27 사용자 요청). 고른 값은 범위(최소 길이 ~ 자정 전)로 맞춘다.
+ * 바꾸는 데 12번 눌러야 해서 바꿨다(2026-12-27 사용자 요청). 고른 값은 범위(최소 ~ 최대 길이, PRD 4.2)로 맞춘다. 자정을 넘겨도 된다 (v0.36).
  */
 export function DurationPicker({
   label,
@@ -93,7 +93,7 @@ function DurationSheet({
     <WheelSheet
       title={label}
       preview={format(picked)}
-      help={`${format(min)} 이상, 자정 전에 끝나는 길이까지 고를 수 있어요.`}
+      help={`${format(min)}부터 ${format(max)}까지 고를 수 있어요. 자정을 넘겨도 돼요.`}
       onClose={onClose}
       onConfirm={() => onConfirm(picked)}
     >

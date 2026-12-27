@@ -18,6 +18,7 @@ export type StudyRules = {
   startMinuteUnit: number;
   durationMinuteUnit: number;
   durationMinMinutes: number;
+  durationMaxMinutes: number;
   minAttendanceRates: number[];
 };
 
@@ -62,11 +63,6 @@ export function isPastStart(
   now: Date,
 ): boolean {
   return new Date(toStartAt(date, minuteOfDay)).getTime() <= now.getTime();
-}
-
-/** 시작한 날 안에 끝나야 하므로(자정까지 허용) 고를 수 있는 최대 진행 시간. */
-export function maxDuration(minuteOfDay: number): number {
-  return 24 * 60 - minuteOfDay;
 }
 
 export function formatClock(minuteOfDay: number): string {

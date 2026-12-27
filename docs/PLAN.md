@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.111"
+version: "0.112"
 based_on:
   - docs/PRD.md@0.36
   - docs/ARCHITECTURE.md@0.35
@@ -406,12 +406,8 @@ based_on:
 - [x] T-128 [BE] 자정을 넘기는 진행 시간 (최대 12시간)
   - FR: FR-0201, FR-0202, FR-1403
 
-- [ ] T-129 [FE] 자정을 넘기는 진행 시간 화면
+- [x] T-129 [FE] 자정을 넘기는 진행 시간 화면
   - FR: FR-0201, FR-0202
-  - 선행: T-128
-  - 참조: PRD 4.2 v0.36, D-34, DESIGN 5장 휠 선택
-  - 완료: 진행 시간 상한을 `/meta/options`의 `study.durationMaxMinutes`(12시간)로 · 휠 안내 문구에서 "자정 전에" 제거 · 끝나는 시각이 다음날이면 "내일 오전 1시"처럼 표시(비대면 열린 시간 안내, 채팅방 닫힘 안내, 상태 칩 계산 확인)
-  - 문서: DESIGN 5장 휠 선택, 6장 개설
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰
