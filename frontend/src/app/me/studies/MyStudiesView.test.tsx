@@ -13,6 +13,7 @@ const META = {
   jobs: [],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",

@@ -112,6 +112,7 @@ everystudy:
     # 비대면 회의 링크로 받는 서비스 (PRD 4.2). 호스트 자신 또는 그 하위 도메인을 받는다. 서비스를 더하려면 여기만 바꾼다
     online:
       capacity-max: 10   # 비대면 정원 상한(주최자 포함, PRD 4.14 v0.35). 대면은 위 capacity-max
+      openable-days: 6   # 비대면 개설 범위: 오늘부터 6일 뒤까지(오늘 포함 7일, PRD 4.2 v0.38). 초대 링크 만료(디스코드 기본 7일) 전에 열린다
       meeting-services:
         - code: DISCORD
           name: 디스코드

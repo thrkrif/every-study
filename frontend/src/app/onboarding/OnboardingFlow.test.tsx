@@ -23,6 +23,7 @@ const META = {
   ],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",

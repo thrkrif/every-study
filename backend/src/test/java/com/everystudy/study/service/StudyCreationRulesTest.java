@@ -28,7 +28,8 @@ class StudyCreationRulesTest {
                     new OnlineMeetingProperties.MeetingService(
                             "DISCORD", "디스코드", List.of("discord.gg", "discord.com"), false),
                     new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"), false)),
-            10);
+            10,
+            6);
 
     private static CreateStudyCommand online(Study.Place place, String meetingUrl) {
         return new CreateStudyCommand(
@@ -40,6 +41,21 @@ class StudyCreationRulesTest {
                 place,
                 meetingUrl,
                 Instant.parse("2026-11-12T01:00:00Z"),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+    }
+
+    private static CreateStudyCommand onlineAt(String startAt) {
+        return new CreateStudyCommand(
+                StudyKind.ONLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                null,
+                "https://discord.gg/abc",
+                Instant.parse(startAt),
                 60,
                 4,
                 new Study.EntryCriteria(null));
@@ -93,6 +109,13 @@ class StudyCreationRulesTest {
         @DisplayName("오늘부터 14일 뒤(KST)까지 받는다")
         void acceptsWithinOpenableRange(String startAt, String description) {
             assertThat(violatedFields(command(startAt, 10 * 3, 4, null))).doesNotContain("startAt");
+        }
+
+        @Test
+        @DisplayName("비대면은 오늘부터 6일 뒤(17일 KST)까지만 받는다. 초대 링크가 만료되기 전에 열리게 한다")
+        void onlineHasShorterOpenableRange() {
+            assertThat(violatedFields(onlineAt("2026-11-17T14:50:00Z"))).doesNotContain("startAt");
+            assertThat(violatedFields(onlineAt("2026-11-17T15:00:00Z"))).containsExactly("startAt");
         }
 
         @Test

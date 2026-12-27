@@ -3,6 +3,7 @@
 import { meetingServiceNames, meetingServiceOf } from "@/lib/meeting";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
@@ -17,12 +18,13 @@ import { isApiError } from "@/lib/api/errors";
 import {
   changeStudyCapacity,
   fetchStudy,
+  leaveStudy,
   updateStudy,
   type StudyDetail,
 } from "@/lib/api/studies";
 import type { PlaceResult } from "@/lib/kakaoMap";
 import { useMetaOptions, useSession } from "@/lib/session";
-import { manageErrorText } from "@/lib/studyActions";
+import { canCancelStudy, manageErrorText } from "@/lib/studyActions";
 import { formatLongWhen, nicknameOf } from "@/lib/studyFormat";
 import {
   DESCRIPTION_MAX,
@@ -106,9 +108,13 @@ export function ManageStudyView({ id, searchPlaces, now }: Props) {
     <ManageForm
       study={data}
       rules={
-        // 비대면은 정원 상한이 따로 있다 (PRD 4.14 v0.35)
+        // 비대면은 정원 상한(PRD 4.14 v0.35)과 개설 범위(PRD 4.2 v0.38)가 따로 있다
         data.kind === "ONLINE"
-          ? { ...meta.data.study, capacityMax: meta.data.online.capacityMax }
+          ? {
+              ...meta.data.study,
+              capacityMax: meta.data.online.capacityMax,
+              openableDays: meta.data.online.openableDays,
+            }
           : meta.data.study
       }
       searchPlaces={searchPlaces}
@@ -165,6 +171,8 @@ function ManageForm({
             : "대기 중인 분이 없어요."}
         </p>
       </Section>
+
+      {canCancelStudy(study, now()) && <CancelSection study={study} />}
 
       <Section title={`참여자 ${study.memberCount}명`}>
         <ul className={styles.members}>
@@ -319,6 +327,19 @@ function MeetingSection({
     : meetingServiceOf(url, services)
       ? undefined
       : `${meetingServiceNames(services)}의 https 링크만 넣을 수 있어요.`;
+  // 참여자가 있으면 링크를 못 바꾼다. 참여자를 서로 다른 방으로 나누지 못하게 하기 위해서다 (PRD 4.2 v0.38)
+  if (!study.scheduleEditable) {
+    return (
+      <Section title="회의 링크">
+        <p className={styles.locked}>{study.meetingUrl}</p>
+        <p className={styles.band} role="note">
+          {
+            "참여자가 있거나 이미 시작해서 회의 링크를 바꿀 수 없어요.\n링크에 문제가 있으면 채팅방에 알리고 나간 뒤 새 스터디를 만들어 주세요."
+          }
+        </p>
+      </Section>
+    );
+  }
   return (
     <Section title="회의 링크">
       <TextField
@@ -330,7 +351,7 @@ function MeetingSection({
           setUrl(value);
           setSaved(null);
         }}
-        hint="참여가 확정된 사람에게만 보여요. 바꾸면 바로 반영돼요."
+        hint="참여가 확정된 사람에게만 보여요. 참여자가 생기면 바꿀 수 없어요."
         error={touched ? problem : undefined}
       />
       <ResultLine saved={saved} />
@@ -571,6 +592,61 @@ function CapacitySection({
       >
         정원 바꾸기
       </Button>
+    </Section>
+  );
+}
+
+/**
+ * 주최자 혼자일 때 스터디 취소 (PRD 4.13A). 서버는 주최자 나가기와 같고(남은 참여자가 없으면 파투) 기록·감점이 없다.
+ * 링크나 설정을 잘못 넣었을 때 아무도 없으면 고치거나 취소하고, 참여자가 있으면 나가서 새로 만든다 (PRD 4.2 v0.38).
+ */
+function CancelSection({ study }: { study: StudyDetail }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const cancel = useMutation({
+    mutationFn: () => leaveStudy(study.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["study", study.id] });
+      router.push(`/studies/${study.id}`);
+    },
+  });
+  return (
+    <Section title="스터디 취소">
+      <p className={styles.sub}>
+        {
+          "아직 참여자가 없어 지금 취소하면 스터디가 바로 없어져요.\n기록이나 감점은 없어요."
+        }
+      </p>
+      {confirming ? (
+        <div role="alertdialog" aria-label="스터디를 취소할까요?">
+          <p className={styles.sub}>스터디를 취소할까요?</p>
+          {cancel.isError && (
+            <p role="alert" className={styles.sub}>
+              {manageErrorText(cancel.error, study.memberCount)}
+            </p>
+          )}
+          <Button
+            variant="secondary"
+            disabled={cancel.isPending}
+            onClick={() => setConfirming(false)}
+          >
+            돌아가기
+          </Button>
+          <Button
+            variant="primary"
+            pending={cancel.isPending}
+            pendingLabel="취소하는 중…"
+            onClick={() => cancel.mutate()}
+          >
+            스터디 취소
+          </Button>
+        </div>
+      ) : (
+        <Button variant="secondary" onClick={() => setConfirming(true)}>
+          스터디 취소하기
+        </Button>
+      )}
     </Section>
   );
 }

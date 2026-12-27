@@ -32,6 +32,7 @@ const META = {
   ],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",
@@ -408,5 +409,28 @@ describe("CreateStudyFlow", () => {
     renderFlow();
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboarding"));
+  });
+
+  it("일시가 비대면 개설 범위(오늘부터 6일 뒤)를 넘으면 비대면을 고를 때 날짜를 바꾸라고 막는다 (PRD 4.2 v0.38)", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.type(await screen.findByLabelText("제목"), "화상 면접 스터디");
+    await next(user);
+    await user.click(screen.getByRole("radio", { name: "취업준비" }));
+    await next(user);
+    const dateBox = screen.getByRole("combobox", { name: "날짜" });
+    const options = within(dateBox).getAllByRole("option");
+    await user.selectOptions(
+      dateBox,
+      (options[options.length - 1] as HTMLOptionElement).value,
+    );
+    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "2시" });
+    await next(user);
+
+    await user.click(screen.getByRole("radio", { name: "비대면" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /비대면은 .*까지만 만들 수 있어요/,
+    );
   });
 });

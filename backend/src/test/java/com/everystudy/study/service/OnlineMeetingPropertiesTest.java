@@ -19,7 +19,8 @@ class OnlineMeetingPropertiesTest {
                     new OnlineMeetingProperties.MeetingService("ZEP", "ZEP", List.of("zep.us"), false),
                     new OnlineMeetingProperties.MeetingService(
                             "GOOGLE_MEET", "구글 미트", List.of("meet.google.com"), true)),
-            10);
+            10,
+            6);
 
     @ParameterizedTest(name = "{0} → {1}")
     @CsvSource({

@@ -28,7 +28,9 @@ final class StudyCreationRules {
 
     static List<FieldViolation> check(
             CreateStudyCommand command, Instant now, StudyProperties properties, OnlineMeetingProperties online) {
-        List<FieldViolation> violations = checkSchedule(command.startAt(), command.durationMin(), now, properties);
+        int openableDays = command.kind() == StudyKind.ONLINE ? online.openableDays() : properties.openableDays();
+        List<FieldViolation> violations =
+                checkSchedule(command.startAt(), command.durationMin(), now, properties, openableDays);
         checkVenue(command, online, violations);
 
         capacityViolation(command.kind(), command.capacity(), properties, online)
@@ -44,11 +46,15 @@ final class StudyCreationRules {
         return violations;
     }
 
-    /** 일정(시작 시각·진행 시간) 규칙만 검사한다. 개설과 일정 수정이 같은 규칙을 쓴다. */
+    /**
+     * 일정(시작 시각·진행 시간) 규칙만 검사한다. 개설과 일정 수정이 같은 규칙을 쓴다.
+     *
+     * @param openableDays 진행 방식의 개설 가능 범위(대면 {@code study.openableDays}, 비대면 {@code online.openableDays})
+     */
     static List<FieldViolation> checkSchedule(
-            Instant startAt, int durationMin, Instant now, StudyProperties properties) {
+            Instant startAt, int durationMin, Instant now, StudyProperties properties, int openableDays) {
         List<FieldViolation> violations = new ArrayList<>();
-        checkStart(startAt, now, properties, violations);
+        checkStart(startAt, now, properties, openableDays, violations);
         checkDuration(startAt, durationMin, properties, violations);
         return violations;
     }
@@ -120,7 +126,11 @@ final class StudyCreationRules {
     }
 
     private static void checkStart(
-            Instant startAt, Instant now, StudyProperties properties, List<FieldViolation> violations) {
+            Instant startAt,
+            Instant now,
+            StudyProperties properties,
+            int openableDays,
+            List<FieldViolation> violations) {
         ZonedDateTime start = startAt.atZone(TimeProvider.KOREA);
         if (start.getSecond() != 0 || start.getNano() != 0 || start.getMinute() % properties.startMinuteUnit() != 0) {
             violations.add(new FieldViolation("startAt", "시작 시각은 " + properties.startMinuteUnit() + "분 단위여야 합니다"));
@@ -129,9 +139,9 @@ final class StudyCreationRules {
             violations.add(new FieldViolation("startAt", "시작 시각은 현재 이후여야 합니다"));
             return;
         }
-        LocalDate lastOpenableDay = LocalDate.ofInstant(now, TimeProvider.KOREA).plusDays(properties.openableDays());
+        LocalDate lastOpenableDay = LocalDate.ofInstant(now, TimeProvider.KOREA).plusDays(openableDays);
         if (sessionDate(startAt).isAfter(lastOpenableDay)) {
-            violations.add(new FieldViolation("startAt", "오늘부터 " + properties.openableDays() + "일 뒤까지만 만들 수 있습니다"));
+            violations.add(new FieldViolation("startAt", "오늘부터 " + openableDays + "일 뒤까지만 만들 수 있습니다"));
         }
     }
 

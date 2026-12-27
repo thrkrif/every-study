@@ -23,6 +23,7 @@ import {
   leftNotice,
   ratedAttendance,
   shouldRefetchAfter,
+  canCancelStudy,
 } from "@/lib/studyActions";
 import { showsCheckinLink } from "@/lib/checkin";
 import { loginHref } from "@/lib/returnTo";
@@ -306,7 +307,11 @@ export function StudyActions({ study, now, names }: Props) {
             pendingLabel="확인하는 중…"
             onClick={() => askLeave.mutate()}
           >
-            {action.host ? "주최 그만두기" : "참여 취소"}
+            {action.host
+              ? canCancelStudy(study, now)
+                ? "스터디 취소하기"
+                : "주최 그만두기"
+              : "참여 취소"}
           </Button>
         </>
       );

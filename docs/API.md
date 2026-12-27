@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.59"
+version: "0.60"
 based_on:
-  - docs/PRD.md@0.37
+  - docs/PRD.md@0.38
   - docs/ARCHITECTURE.md@0.35
   - docs/DATA-MODEL.md@0.51
 covers:
@@ -77,7 +77,7 @@ covers:
 | 409 | `ENTRY_CRITERIA_NOT_MET` | 입장 기준(최소 출석률) 미충족. 신규는 해당하지 않는다 |
 | 409 | `JOB_NOT_ALLOWED` | 내 직군의 대분류가 스터디의 희망 직군에 없음 (PRD 4.4) |
 | 409 | `CAPACITY_BELOW_MEMBERS` | 정원을 현재 참여자 수 미만으로 줄이려 함 |
-| 409 | `SCHEDULE_LOCKED` | 참여자가 있거나 이미 시작해 일정·장소를 수정할 수 없음 (PRD 4.2). 새 스터디를 만들도록 안내 |
+| 409 | `SCHEDULE_LOCKED` | 참여자가 있거나 이미 시작해 일정·장소·회의 링크를 수정할 수 없음 (PRD 4.2, 회의 링크는 v0.38). 새 스터디를 만들도록 안내 |
 | 409 | `STUDY_CLOSED` | 종료·파투된 스터디는 수정·정원 변경할 수 없음 |
 | 409 | `LOCK_TIMEOUT` | 락 대기 초과. 재시도 가능 (ADR-0004) |
 | 422 | `CHECKIN_OUT_OF_RANGE` | 반경 밖 |
@@ -223,7 +223,7 @@ covers:
 | `GET /api/v1/studies` | 공개 | FR-0301, FR-0303, FR-1303 | 목록. 기본은 모집 중만. 아래 "목록 조회" |
 | `POST /api/v1/studies` | 회원 | FR-0201, FR-0203, FR-0702 | 개설. 채팅방을 함께 만든다. `201`과 `Location`, 본문 `{ "id": 1 }`. 온보딩 전이면 `403 ONBOARDING_REQUIRED`, 개설 제한·이용 정지 중이면 `403 USER_RESTRICTED`(`until` 포함, 온보딩 검사 다음·입력 검증 앞) |
 | `GET /api/v1/studies/{id}` | 공개 | FR-0203, FR-0302, FR-0701 | 상세. 참여자 닉네임·지표 포함(비회원도 열람). 로그인 시 내 상태(`myState`) 포함. 종료·파투된 스터디도 주소로 열면 보인다. 없으면 `404 NOT_FOUND` |
-| `PATCH /api/v1/studies/{id}` | 주최자 | FR-0202, FR-0203 | 본문 `{ title?, description?, meetingUrl?, startAt?, durationMin?, place? }`, 보낸 항목만 바꾸고 고친 **상세**를 `200`으로 돌려준다(`scheduleEditable`로 클라이언트가 입력란을 잠근다). 제목·소개와 비대면의 `meetingUrl`은 진행 중이면 언제든 수정 가능(대면에 `meetingUrl`, 비대면에 `place`를 보내면 `400`). **일정·장소(`startAt`, `durationMin`, `place`)는 주최자 외 `ACTIVE` 참여자가 없고 시작 전일 때만** 수정 가능하고, 아니면 `409 SCHEDULE_LOCKED`(같이 보낸 제목·소개도 바뀌지 않는다). 장소를 바꾸면 권역도 새 주소로 다시 정하고, 정할 수 없으면 `400`(`place.address`). 일정은 개설과 같은 규칙으로 검사해(바꾸지 않은 항목은 지금 값과 합쳐서) 어긋나면 `400 VALIDATION_FAILED`. 주최자(`host_id`이고 `ACTIVE`)가 아니면 `403`, 종료·파투면 `409 STUDY_CLOSED` |
+| `PATCH /api/v1/studies/{id}` | 주최자 | FR-0202, FR-0203 | 본문 `{ title?, description?, meetingUrl?, startAt?, durationMin?, place? }`, 보낸 항목만 바꾸고 고친 **상세**를 `200`으로 돌려준다(`scheduleEditable`로 클라이언트가 입력란을 잠근다). 제목·소개는 진행 중이면 언제든 수정 가능(대면에 `meetingUrl`, 비대면에 `place`를 보내면 `400`). **일정·장소·회의 링크(`startAt`, `durationMin`, `place`, `meetingUrl`)는 주최자 외 `ACTIVE` 참여자가 없고 시작 전일 때만** 수정 가능하고(회의 링크는 PRD 4.2 v0.38), 아니면 `409 SCHEDULE_LOCKED`(같이 보낸 제목·소개도 바뀌지 않는다). 장소를 바꾸면 권역도 새 주소로 다시 정하고, 정할 수 없으면 `400`(`place.address`). 일정은 개설과 같은 규칙으로 검사해(바꾸지 않은 항목은 지금 값과 합쳐서) 어긋나면 `400 VALIDATION_FAILED`. 주최자(`host_id`이고 `ACTIVE`)가 아니면 `403`, 종료·파투면 `409 STUDY_CLOSED` |
 | `PUT /api/v1/studies/{id}/capacity` | 주최자 | FR-1401 | `{ "capacity": 5 }`. 증액·감소하고 고친 **상세**를 `200`으로 돌려준다. 범위(`capacityMin`~`capacityMax`) 밖이면 `400 VALIDATION_FAILED`, 현재 `ACTIVE` 참여자 수(주최자 포함) 미만이면 `409 CAPACITY_BELOW_MEMBERS`. 정원이 찼던 스터디에서 자리가 생기게 늘리면 자격이 남은 대기자에게 알림(PLAN X-20). 권한·종료 처리는 PATCH와 같다 |
 
 **메타 옵션 응답** (`GET /meta/options`)
@@ -239,11 +239,12 @@ covers:
                "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30, "durationMaxMinutes": 720,
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },
   "checkin": { "radiusMeters": 150 },
-  "online":  { "capacityMax": 10,
+  "online":  { "capacityMax": 10, "openableDays": 6,
                "meetingServices": [{ "code": "DISCORD", "name": "디스코드", "hosts": ["discord.gg", "discord.com"], "retired": false },
                                    { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"], "retired": false }] } }
 ```
 - 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
+- `online.openableDays`는 비대면 개설 가능 범위(오늘부터 며칠 뒤까지, PRD 4.2 v0.38)이고 대면은 `study.openableDays`다. 개설과 일정 수정에서 진행 방식에 맞는 값으로 검사한다.
 - `study.capacityMax`는 대면, `online.capacityMax`는 비대면의 정원 상한이다(PRD 4.14, 설정 `everystudy.study.online.capacity-max`). 하한은 둘 다 `study.capacityMin`이다.
 - `online.meetingServices`는 회의 서비스(디스코드·줌·ZEP, 그리고 `retired: true`인 구글 미트)와 그 호스트다. **`retired: true`인 서비스는 새 링크로 받지 않는다**(개설·링크 수정 400). 이미 만든 스터디의 이름 표시에만 쓰고, 화면은 개설의 서비스 선택지에서 뺀다(PRD 4.2 v0.37). 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.

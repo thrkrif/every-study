@@ -30,7 +30,8 @@ public class StudyUpdateService {
 
     /**
      * 수정할 값. {@code null} 인 항목은 바꾸지 않는다. 일정·장소 항목({@code startAt}, {@code durationMin}, {@code place})은
-     * 하나라도 있으면 일정 수정으로 본다. 회의 링크({@code meetingUrl})는 비대면만이고 제목처럼 언제든 고친다 (PRD 4.2).
+     * 하나라도 있으면 일정 수정으로 본다. 회의 링크({@code meetingUrl})는 비대면만이고 일정처럼 주최자 혼자이고 시작 전일 때만
+     * 고친다. 참여자를 서로 다른 방으로 나누지 못하게 하기 위해서다 (PRD 4.2 v0.38).
      */
     public record Changes(
             String title,
@@ -42,6 +43,11 @@ public class StudyUpdateService {
 
         boolean touchesSchedule() {
             return startAt != null || durationMin != null || place != null;
+        }
+
+        /** 주최자 혼자이고 시작 전일 때만 고칠 수 있는 항목(일정·장소·회의 링크)이 있는가 */
+        boolean touchesLocked() {
+            return touchesSchedule() || meetingUrl != null;
         }
     }
 
@@ -74,12 +80,13 @@ public class StudyUpdateService {
     }
 
     /**
-     * 제목·소개는 진행 중이면 언제든 고치고, 일정·장소는 주최자 말고 {@code ACTIVE} 참여자가 없고 시작 전일 때만 고친다.
+     * 제목·소개는 진행 중이면 언제든 고치고, 일정·장소·회의 링크는 주최자 말고 {@code ACTIVE} 참여자가 없고 시작 전일 때만
+     * 고친다.
      * 일정을 바꾸면 시작 시각의 KST 날짜({@code session_date})도 함께 바꾼다. 바꾸지 않는 일정 항목은 지금 값을 쓰고, 합친
      * 일정이 개설 규칙을 지키는지 다시 검사한다.
      *
      * @throws BusinessException 스터디가 없으면 {@code NOT_FOUND}, 주최자가 아니면 {@code FORBIDDEN}, 종료·파투면
-     *                           {@code STUDY_CLOSED}, 일정을 못 고치면 {@code SCHEDULE_LOCKED}
+     *                           {@code STUDY_CLOSED}, 일정·장소·회의 링크를 못 고치면 {@code SCHEDULE_LOCKED}
      * @throws InvalidInputException 일정 값이 개설 규칙에 어긋남
      * @throws org.springframework.dao.PessimisticLockingFailureException 락 대기 시간 초과 ({@code LOCK_TIMEOUT})
      */
@@ -89,15 +96,19 @@ public class StudyUpdateService {
         Instant now = time.now();
         Study.Meeting meeting = checkVenueChanges(study, changes);
 
-        if (changes.touchesSchedule()) {
+        if (changes.touchesLocked()) {
             long others = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE) - 1;
             if (!StudyTimeline.isScheduleEditable(
                     study.getStatus(), study.getStartAt(), Math.toIntExact(others), now)) {
                 throw new BusinessException(StudyErrorCode.SCHEDULE_LOCKED);
             }
+        }
+        if (changes.touchesSchedule()) {
             Instant startAt = changes.startAt() != null ? changes.startAt() : study.getStartAt();
             int durationMin = changes.durationMin() != null ? changes.durationMin() : study.getDurationMin();
-            List<FieldViolation> violations = StudyCreationRules.checkSchedule(startAt, durationMin, now, properties);
+            int openableDays = study.getKind() == StudyKind.ONLINE ? online.openableDays() : properties.openableDays();
+            List<FieldViolation> violations =
+                    StudyCreationRules.checkSchedule(startAt, durationMin, now, properties, openableDays);
             if (!violations.isEmpty()) {
                 throw new InvalidInputException(violations);
             }
