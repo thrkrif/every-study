@@ -7,6 +7,7 @@ import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.event.StudyEnded;
 import com.everystudy.study.repository.StudyRepository;
 import com.everystudy.study.repository.StudyWaitingRepository;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.slf4j.Logger;
@@ -17,7 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 스터디 종료 처리 (PRD 4.14, ARCHITECTURE 4.7, PLAN T-030). 세션 날짜(KST) 다음날 00:00 이 지난 {@code ACTIVE} 스터디를
+ * 스터디 종료 처리 (PRD 4.14, ARCHITECTURE 4.7, PLAN T-030). 세션 날짜(KST) 다음날 00:00 이 지나고 끝나는 시각(시작 +
+ * 진행 시간)도 지난 {@code ACTIVE} 스터디를
  * {@code ENDED} 로 바꾸고, 남은 대기 행을 지우고(PLAN X-16), {@link StudyEnded} 를 발행한다.
  *
  * <p>스터디마다 별도 트랜잭션에서 {@code study} 행 락을 잡고 조건을 다시 확인한다(ADR-0004 결정 1). 그래서 재실행·동시 실행에
@@ -56,12 +58,12 @@ public class StudyEndService {
     /** @return 이번에 종료한 스터디 수. 한 번에 {@code batchLimit} 건까지만 처리한다 */
     public int endDueStudies() {
         LocalDate today = time.todayInKorea();
-        List<Long> due = studies.findIdsByStatusAndSessionDateBefore(
-                StudyStatus.ACTIVE, today, PageRequest.of(0, scheduler.batchLimit()));
+        Instant now = time.now();
+        List<Long> due = studies.findIdsDueToEnd(today, now, PageRequest.of(0, scheduler.batchLimit()));
         int ended = 0;
         for (long id : due) {
             try {
-                if (Boolean.TRUE.equals(tx.execute(status -> endOne(id, today)))) {
+                if (Boolean.TRUE.equals(tx.execute(status -> endOne(id, today, now)))) {
                     ended++;
                 }
             } catch (RuntimeException e) {
@@ -71,12 +73,13 @@ public class StudyEndService {
         return ended;
     }
 
-    private boolean endOne(long id, LocalDate today) {
+    private boolean endOne(long id, LocalDate today, Instant now) {
         Study study = studies.findByIdForUpdate(id, lockProperties.timeout()).orElse(null);
         // 락을 기다리는 사이 다른 처리(파투 등)가 끝냈을 수 있어 조건을 다시 확인한다.
         if (study == null
                 || study.getStatus() != StudyStatus.ACTIVE
-                || !study.getSessionDate().isBefore(today)) {
+                || !study.getSessionDate().isBefore(today)
+                || now.isBefore(StudyTimeline.endsAt(study.getStartAt(), study.getDurationMin()))) {
             return false;
         }
         study.end(time.now());

@@ -18,7 +18,7 @@ import java.util.Optional;
  * <ul>
  *   <li>시작은 현재 이후이고, 시작 날짜(KST)는 오늘부터 개설 가능 일수 뒤까지다 (오늘이 11일이고 14일이면 25일까지).</li>
  *   <li>시작 시각은 분 단위(기본 10분)에 맞고 초가 없다.</li>
- *   <li>진행 시간은 최소값 이상, 분 단위에 맞고, 시작한 날(KST) 안에 끝난다. 끝나는 시각이 자정(24:00)이면 받는다.</li>
+ *   <li>진행 시간은 최소값 이상 최대값(12시간) 이하이고 분 단위에 맞는다. 자정을 넘겨도 된다 (PRD 4.2 v0.36).</li>
  *   <li>정원은 하한~상한, 최소 출석률은 고를 수 있는 값 중 하나 또는 없음.</li>
  * </ul>
  */
@@ -144,12 +144,9 @@ final class StudyCreationRules {
                             + "분 단위여야 합니다"));
             return;
         }
-        Instant nextMidnight = sessionDate(startAt)
-                .plusDays(1)
-                .atStartOfDay(TimeProvider.KOREA)
-                .toInstant();
-        if (startAt.plusSeconds(durationMin * 60L).isAfter(nextMidnight)) {
-            violations.add(new FieldViolation("durationMin", "시작한 날 안에 끝나야 합니다"));
+        if (durationMin > properties.durationMaxMinutes()) {
+            violations.add(
+                    new FieldViolation("durationMin", "진행 시간은 " + properties.durationMaxMinutes() / 60 + "시간까지입니다"));
         }
     }
 }

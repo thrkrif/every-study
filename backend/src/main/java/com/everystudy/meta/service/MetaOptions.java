@@ -36,6 +36,7 @@ public record MetaOptions(
             int startMinuteUnit,
             int durationMinuteUnit,
             int durationMinMinutes,
+            int durationMaxMinutes,
             List<Integer> minAttendanceRates) {}
 
     public record Checkin(int radiusMeters) {}

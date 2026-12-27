@@ -74,6 +74,24 @@ class StudyEndIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("자정을 넘겨 진행하는 스터디는 자정에 끝내지 않고, 끝나는 시각(시작 + 진행 시간)부터 종료한다")
+    void waitsForStudiesRunningPastMidnight() {
+        // 2026-11-23 23:00 KST 시작, 180분 → 2026-11-24 02:00 KST(17:00Z)에 끝난다
+        long id = study("2026-11-23", "ACTIVE", "2026-11-23 14:00:00", 180);
+
+        ((MutableClock) clock).set(MIDNIGHT);
+        assertThat(endService.endDueStudies()).isZero();
+        assertThat(status(id)).isEqualTo("ACTIVE");
+
+        ((MutableClock) clock).set("2026-11-23T16:59:59Z");
+        assertThat(endService.endDueStudies()).isZero();
+
+        ((MutableClock) clock).set("2026-11-23T17:00:00Z");
+        assertThat(endService.endDueStudies()).isEqualTo(1);
+        assertThat(status(id)).isEqualTo("ENDED");
+    }
+
+    @Test
     @DisplayName("두 번 실행해도 결과가 같고, 이미 끝났거나 파투된 스터디는 건드리지 않는다")
     void idempotent() {
         long active = study("2026-11-22", "ACTIVE");
@@ -104,14 +122,18 @@ class StudyEndIntegrationTest extends IntegrationTestSupport {
     }
 
     private long study(String sessionDate, String status) {
+        return study(sessionDate, status, "2026-11-20 03:00:00", 120);
+    }
+
+    private long study(String sessionDate, String status, String startAtUtc, int durationMin) {
         jdbc.update("""
                 INSERT INTO study (host_id, kind, title, description, topic_code, district_code, place_name,
                     place_address, latitude, longitude, start_at, duration_min, session_date, capacity,
                     min_attendance_rate, status, created_at, updated_at)
                 VALUES (?, 'OFFLINE', '모각코', '', 'DEVELOPMENT', 'SEOUL', '스터디 카페',
-                    '경기 수원시 장안구', 37.300000, 127.010000, '2026-11-20 03:00:00', 120, ?, 4,
+                    '경기 수원시 장안구', 37.300000, 127.010000, ?, ?, ?, 4,
                     NULL, ?, '2026-11-20 00:00:00', '2026-11-20 00:00:00')
-                """, hostId, sessionDate, status);
+                """, hostId, startAtUtc, durationMin, sessionDate, status);
         return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
     }
 

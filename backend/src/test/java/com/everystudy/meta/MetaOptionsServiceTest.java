@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class MetaOptionsServiceTest {
 
     private static final StudyProperties DEFAULT_STUDY =
-            new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
+            new StudyProperties(2, 6, 14, 10, 10, 30, 720, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
     private static MetaOptions options(StudyProperties study, AttendanceProperties attendance) {
         return new MetaOptionsService(
@@ -32,13 +32,13 @@ class MetaOptionsServiceTest {
     void numbersComeFromSettings() {
         MetaOptions defaults = options(DEFAULT_STUDY, new AttendanceProperties(150, 10, 5, 48, 7, 3, 90, 30));
         MetaOptions changed = options(
-                new StudyProperties(3, 8, 7, 30, 15, 60, List.of(80, 90), 10, 30, 180),
+                new StudyProperties(3, 8, 7, 30, 15, 60, 480, List.of(80, 90), 10, 30, 180),
                 new AttendanceProperties(200, 10, 5, 48, 7, 3, 90, 30));
 
         assertThat(defaults.study())
-                .isEqualTo(new MetaOptions.Study(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100)));
+                .isEqualTo(new MetaOptions.Study(2, 6, 14, 10, 10, 30, 720, List.of(50, 60, 70, 80, 90, 100)));
         assertThat(defaults.checkin()).isEqualTo(new MetaOptions.Checkin(150));
-        assertThat(changed.study()).isEqualTo(new MetaOptions.Study(3, 8, 7, 30, 15, 60, List.of(80, 90)));
+        assertThat(changed.study()).isEqualTo(new MetaOptions.Study(3, 8, 7, 30, 15, 60, 480, List.of(80, 90)));
         assertThat(changed.checkin()).isEqualTo(new MetaOptions.Checkin(200));
     }
 

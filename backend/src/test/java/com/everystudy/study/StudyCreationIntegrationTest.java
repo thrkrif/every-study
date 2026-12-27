@@ -306,7 +306,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     @DisplayName("시각·정원 규칙과 형식 오류(세부 직무 희망 직군, 권역을 정할 수 없는 주소 포함)는 400 VALIDATION_FAILED 이고 필드를 알려 준다")
     void invalidInput() {
         MvcTestResult tooFar = create(body(kstAt(15, LocalTime.of(10, 0)), 60, "[]"));
-        MvcTestResult crossesMidnight = create(body(kstAt(2, LocalTime.of(23, 0)), 70, "[]"));
+        MvcTestResult tooLong = create(body(kstAt(2, LocalTime.of(23, 0)), 730, "[]"));
         MvcTestResult badFormat = create(body(kstAt(2, LocalTime.of(10, 0)), 60, "[\"IT_BACKEND\", \"ANY\"]")
                 .replace("\"모각코\"", "\"가\""));
 
@@ -319,7 +319,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactly("startAt");
-        assertThat(crossesMidnight)
+        assertThat(tooLong)
                 .hasStatus(400)
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
