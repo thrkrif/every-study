@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.49"
+version: "0.50"
 based_on:
-  - docs/PRD.md@0.35
-  - docs/ARCHITECTURE.md@0.34
+  - docs/PRD.md@0.36
+  - docs/ARCHITECTURE.md@0.35
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -137,7 +137,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 | meeting_url | VARCHAR(500) NULL | 비대면 회의 링크. 대면은 `NULL`. 참여자에게만 내준다 (API 4장) |
 | meeting_service | VARCHAR(20) NULL | 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`/`GOOGLE_MEET`). 개설·링크 수정 때 링크의 호스트로 정해 저장한다(나중에 허용 호스트 설정이 바뀌어도 표시가 흔들리지 않게). 누구나 본다. 대면은 `NULL` |
 | start_at | DATETIME(6) | 시작 시각 (UTC) |
-| duration_min | SMALLINT | 진행 시간(분). 같은 날(KST) 안에 끝나야 한다. 자정(24:00)에 끝나는 것까지 받는다 |
+| duration_min | SMALLINT | 진행 시간(분). 최대 720(12시간)이고 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
 | session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다 |
 | capacity | TINYINT | 정원 (주최자 포함). 범위는 PRD 4.14(대면 2~6, 비대면 2~10, 상한은 설정값) |
 | min_attendance_rate | TINYINT NULL | 입장 기준: 최소 출석률(%). `NULL`이면 기준 없음. 비대면은 늘 `NULL`(PRD 4.2, v0.35) |
@@ -460,7 +460,7 @@ PK `(blocker_id, blocked_id)`, `created_at`. 채팅 메시지 숨김용 최소 �
 | 알림 워커 | `notification_outbox.status='PENDING' AND next_attempt_at <= now`. `expires_at < now`인 건은 발송하지 않고 취소 |
 | 출석 판정 (주최자 미도착 무효 + 노쇼 후보, PLAN X-30) | `study.kind = 'OFFLINE' AND study.judged_at IS NULL AND start_at + (체크인 마감) < now`(상태 무관, 비대면은 대상 아님 v0.35). 파투면 참여자 `VOIDED`, 주최자 `checkin`이 없으면 `voided_at` 기록과 참여자 `VOIDED`, 있으면 미체크인 참여자 `NO_SHOW_CANDIDATE`. 끝나면 `judged_at` 기록 |
 | 이의 기간 경과 확정 | `NO_SHOW_CANDIDATE`이고 이의 없는 채 기간 경과 |
-| 스터디 종료 처리 | `study.status='ACTIVE' AND session_date < 오늘(KST)` (세션 날짜 다음날 00:00) |
+| 스터디 종료 처리 | `study.status='ACTIVE' AND session_date < 오늘(KST) AND start_at + duration_min분 <= 지금` (세션 날짜 다음날 00:00, 자정을 넘겨 진행 중이면 끝나는 시각 뒤) |
 | 채팅 보관 만료 삭제 | `chat_room.purge_after <= now AND purged_at IS NULL` |
 | 토큰 정리 | `refresh_token.expires_at < now` |
 | 하루 활동 기록 정리 | `user_activity_day.activity_date < 오늘(KST) - 보관 일수` |
