@@ -289,7 +289,10 @@ export function StudyDetailView({
                 </li>
               ))}
             </ul>
-            <p className={styles.fact}>{hostFact(data.host.stats)}</p>
+            {/* 주최자 직전 이탈은 대면의 일이다. 비대면은 주최자가 나가도 회의방이 그대로라 보이지 않는다 (2026-12-27) */}
+            {!online && (
+              <p className={styles.fact}>{hostFact(data.host.stats)}</p>
+            )}
             {kickedMember && (
               <KickMemberConfirm
                 key={kickedMember.userId}

@@ -153,7 +153,7 @@ function ManageForm({
 
       <TextSection study={study} onSaved={refresh} />
       {study.kind === "ONLINE" && (
-        <MeetingSection study={study} onSaved={refresh} />
+        <MeetingSection study={study} now={now} onSaved={refresh} />
       )}
       <ScheduleSection
         study={study}
@@ -172,8 +172,6 @@ function ManageForm({
         </p>
       </Section>
 
-      {canCancelStudy(study, now()) && <CancelSection study={study} />}
-
       <Section title={`참여자 ${study.memberCount}명`}>
         <ul className={styles.members}>
           {study.members.map((member) => (
@@ -188,6 +186,8 @@ function ManageForm({
           ))}
         </ul>
       </Section>
+
+      {canCancelStudy(study, now()) && <CancelSection study={study} />}
     </main>
   );
 }
@@ -307,9 +307,11 @@ function TextSection({
 /** 비대면 회의 링크: 참여자가 있어도 언제든 바꿀 수 있다 (PRD 4.2) */
 function MeetingSection({
   study,
+  now,
   onSaved,
 }: {
   study: StudyDetail;
+  now: () => Date;
   onSaved: (data: StudyDetail) => void;
 }) {
   const meta = useMetaOptions();
@@ -331,11 +333,9 @@ function MeetingSection({
   if (!study.scheduleEditable) {
     return (
       <Section title="회의 링크">
-        <p className={styles.locked}>{study.meetingUrl}</p>
+        <p className={styles.lockedLink}>{study.meetingUrl}</p>
         <p className={styles.band} role="note">
-          {
-            "참여자가 있거나 이미 시작해서 회의 링크를 바꿀 수 없어요.\n링크에 문제가 있으면 채팅방에 알리고 나간 뒤 새 스터디를 만들어 주세요."
-          }
+          {lockedText(study, now(), "회의 링크는")}
         </p>
       </Section>
     );
@@ -370,6 +370,24 @@ function MeetingSection({
       </Button>
     </Section>
   );
+}
+
+/**
+ * 일정·장소·회의 링크를 못 바꾸는 이유와 할 일 (PRD 4.2). "참여자가 있거나 이미 시작해서"처럼 뭉뚱그리지 않고 지금 이유를
+ * 말한다. 혼자면 알릴 사람이 없으니 취소나 새로 만들기를, 참여자가 있으면 알리고 나가기를 안내한다.
+ */
+function lockedText(study: StudyDetail, now: Date, what: string): string {
+  const started = now.getTime() >= new Date(study.startAt).getTime();
+  const alone = study.memberCount <= 1;
+  const reason = started ? "이미 시작해서" : "참여자가 있어서";
+  const next = alone
+    ? canCancelStudy(study, now)
+      ? "바꾸려면 아래에서 스터디를 취소하고 새로 만들어 주세요."
+      : "바꾸려면 새 스터디를 만들어 주세요."
+    : study.kind === "ONLINE"
+      ? "바꾸려면 채팅방에 알리고 나간 뒤 새 스터디를 만들어 주세요."
+      : "바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.";
+  return `${reason} ${what} 바꿀 수 없어요.\n${next}`;
 }
 
 /** KST 날짜·시각을 화면 입력값(날짜, 오전/오후, 시, 분)으로 나눈다 */
@@ -444,7 +462,7 @@ function ScheduleSection({
         </p>
         {study.place && <p className={styles.sub}>{study.place.name}</p>}
         <p className={styles.band} role="note">
-          {`참여자가 있거나 이미 시작해서 ${online ? "일정은" : "일정·장소는"} 바꿀 수 없어요.\n일정을 바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.`}
+          {lockedText(study, now(), online ? "일정은" : "일정·장소는")}
         </p>
         <Link
           href="/studies/new"

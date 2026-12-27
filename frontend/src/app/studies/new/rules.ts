@@ -140,11 +140,12 @@ export function descriptionProblem(raw: string): string | undefined {
 
 export type CreateStep =
   "about" | "topic" | "schedule" | "place" | "people" | "review";
+// 진행 방식(장소 단계)을 일시보다 먼저 고른다. 비대면은 개설 범위가 짧아 날짜 목록이 달라진다 (PRD 4.2 v0.38)
 export const CREATE_STEPS: readonly CreateStep[] = [
   "about",
   "topic",
-  "schedule",
   "place",
+  "schedule",
   "people",
   "review",
 ];

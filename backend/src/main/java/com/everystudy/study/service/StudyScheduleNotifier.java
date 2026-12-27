@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 class StudyScheduleNotifier {
 
     private static final DateTimeFormatter WHEN =
-            DateTimeFormatter.ofPattern("M월 d일 HH:mm", Locale.KOREAN).withZone(TimeProvider.KOREA);
+            DateTimeFormatter.ofPattern("M월 d일 a h:mm", Locale.KOREAN).withZone(TimeProvider.KOREA);
 
     private final StudyRepository studies;
     private final NotificationRecorder notifications;
@@ -122,7 +122,7 @@ class StudyScheduleNotifier {
                     study,
                     NotificationType.STUDY_OPENED,
                     "스터디가 열렸어요",
-                    "'" + title + "' 이(가) " + when + "에 시작했어요. 회의 링크로 들어와 함께 공부해요.",
+                    "'" + title + "' 스터디가 " + when + "에 열렸어요. 회의 링크로 들어와 함께 공부해요.",
                     openAt,
                     closeAt,
                     now);

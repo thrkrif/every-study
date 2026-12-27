@@ -111,7 +111,7 @@ export function checkinErrorText(error: unknown, radiusM: number): string {
     case "HOST_NOT_CHECKED_IN":
       return "주최자가 아직 체크인하지 않았어요.\n주최자가 체크인한 뒤에 코드를 받을 수 있어요.";
     case "CHECKIN_METHOD_NOT_ALLOWED":
-      return "비대면 스터디는 위치가 아니라 코드로 체크인해요.\n화면을 새로고침해 주세요.";
+      return "비대면 스터디는 체크인이 없어요.\n화면을 새로고침해 주세요.";
     case "STUDY_CLOSED":
       return "끝났거나 열리지 않은 스터디예요.";
     case "FORBIDDEN":

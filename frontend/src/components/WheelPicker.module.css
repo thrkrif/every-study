@@ -34,6 +34,10 @@
   border-color: var(--color-primary);
 }
 
+.placeholder {
+  color: var(--color-ink-sub);
+}
+
 .caret {
   color: var(--color-ink-sub);
 }

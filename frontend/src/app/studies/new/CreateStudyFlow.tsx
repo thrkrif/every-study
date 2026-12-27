@@ -122,7 +122,7 @@ function CreateStudyForm({
 }: FormProps) {
   const router = useRouter();
   const districts = useMemo(() => districtsOf(regions), [regions]);
-  const dates = useMemo(
+  const allDates = useMemo(
     () => dateOptions(now(), rules.openableDays),
     // 화면을 연 날을 기준으로 한 번만 만든다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +138,7 @@ function CreateStudyForm({
   const [topic, setTopic] = useState<string>();
   const [targetJobs, setTargetJobs] = useState<string[]>([]);
   // 기본은 오늘 (T-111, 사용자 요청)
-  const [date, setDate] = useState<string | undefined>(() => dates[0]?.date);
+  const [date, setDate] = useState<string | undefined>(() => allDates[0]?.date);
   const [period, setPeriod] = useState<"AM" | "PM">("PM");
   const [hour12, setHour12] = useState<number>();
   const [minute, setMinute] = useState<number>(0);
@@ -154,11 +154,8 @@ function CreateStudyForm({
   const [minRate, setMinRate] = useState<number | null>(null);
   const online = kind === "ONLINE";
   const capacityMax = online ? onlineCapacityMax : rules.capacityMax;
-  // 비대면은 초대 링크가 만료되기 전에 열리게 개설 범위가 짧다 (PRD 4.2 v0.38). 일시를 먼저 고르므로 방식 단계에서 확인한다
-  const onlineLastDate =
-    dates[Math.min(onlineOpenableDays, dates.length - 1)]?.date;
-  const tooFarForOnline =
-    online && !!date && !!onlineLastDate && date > onlineLastDate;
+  // 비대면은 초대 링크가 만료되기 전에 열리게 개설 범위가 짧다 (PRD 4.2 v0.38)
+  const dates = online ? allDates.slice(0, onlineOpenableDays + 1) : allDates;
   // 비대면에서 대면으로 바꾸면 정원이 상한을 넘을 수 있어 보낼 때 맞춘다
   const effectiveCapacity = Math.min(capacity, capacityMax);
   // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
@@ -193,7 +190,8 @@ function CreateStudyForm({
       case "topic":
         return { topicCode: topic ? undefined : "주제를 골라 주세요." };
       case "schedule":
-        if (!date) return { startAt: "날짜를 골라 주세요." };
+        if (!date || !dates.some((option) => option.date === date))
+          return { startAt: "날짜를 골라 주세요." };
         if (minuteOfDay === undefined)
           return { startAt: "시작 시각을 골라 주세요." };
         if (isPastStart(date, minuteOfDay, now()))
@@ -205,10 +203,6 @@ function CreateStudyForm({
         return {};
       case "place":
         if (kind === "ONLINE") {
-          if (tooFarForOnline)
-            return {
-              kind: `비대면은 ${pickedDateLabel(dates, onlineLastDate!)}까지만 만들 수 있어요.\n이전 단계에서 날짜를 바꿔 주세요.`,
-            };
           if (!pickedServiceInfo)
             return { meetingService: "회의 서비스를 골라 주세요." };
           if (!meetingUrl.trim())
@@ -405,8 +399,9 @@ function CreateStudyForm({
               언제 만날까요?
             </h1>
             <p className={styles.band}>
-              참여자가 한 명이라도 생기면 일정은 바꿀 수 없어요.
-              {"\n"}대면 스터디는 장소도 바꿀 수 없어요.
+              {online
+                ? "참여자가 한 명이라도 생기면 일정과 회의 링크는 바꿀 수 없어요.\n비대면은 오늘부터 일주일 안의 날짜만 고를 수 있어요."
+                : "참여자가 한 명이라도 생기면 일정과 장소는 바꿀 수 없어요."}
             </p>
             {date && minuteOfDay !== undefined && (
               <p className={`${styles.picked} num`} aria-live="polite">
@@ -463,7 +458,7 @@ function CreateStudyForm({
         {step === "place" && (
           <section className={styles.step} aria-labelledby="step-title">
             <h1 id="step-title" className={styles.question}>
-              어디서 만날까요?
+              어떻게 만날까요?
             </h1>
             <ChoiceChips
               legend="진행 방식"
@@ -474,16 +469,21 @@ function CreateStudyForm({
               value={kind}
               onChange={(value) => {
                 setKind(value as StudyKind);
+                // 비대면 범위 밖의 날짜를 골라 두었으면 오늘로 돌린다
+                if (
+                  value === "ONLINE" &&
+                  date &&
+                  !allDates
+                    .slice(0, onlineOpenableDays + 1)
+                    .some((option) => option.date === date)
+                )
+                  setDate(allDates[0]?.date);
                 setTouched(false);
                 clear("place");
                 clear("meetingUrl");
               }}
             />
-            {tooFarForOnline && (
-              <p className={styles.fieldError} role="alert">
-                {problemOf("place").kind}
-              </p>
-            )}
+
             {kind === "OFFLINE" ? (
               <>
                 <PlacePicker
@@ -654,7 +654,7 @@ function CreateStudyForm({
             </dl>
             <p className={styles.band}>
               {kind === "ONLINE"
-                ? "참여자가 생기면 일정은 바꿀 수 없어요.\n제목·소개·회의 링크·정원은 언제든 바꿀 수 있어요."
+                ? "참여자가 생기면 일정과 회의 링크는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."
                 : "참여자가 생기면 일정과 장소는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."}
             </p>
           </section>

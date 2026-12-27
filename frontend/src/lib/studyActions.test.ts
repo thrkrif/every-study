@@ -281,16 +281,18 @@ describe("leftNotice", () => {
 });
 
 describe("진행 방식에 맞춘 문구 (T-090)", () => {
-  it("비대면 주최를 넘길 때는 장소 대신 회의 링크가 그대로라고 안내한다", () => {
+  it("비대면 주최자가 나갈 때는 승계를 설명하지 않고, 대면은 무작위 승계를 알린다", () => {
     const preview = {
       hostOutcome: "TRANSFERRED" as const,
       penaltyApplies: false,
     };
-    expect(leaveConfirmText(preview, true).lines[0]).toContain(
-      "일정과 회의 링크는 그대로예요.",
-    );
+    expect(leaveConfirmText(preview, true)).toEqual({
+      title: "나갈까요?",
+      lines: ["기록이나 감점은 없어요."],
+      confirm: "나가기",
+    });
     expect(leaveConfirmText(preview).lines[0]).toContain(
-      "일정과 장소는 그대로예요.",
+      "남은 사람 중 한 명이 무작위로 주최자가 돼요",
     );
   });
 
@@ -345,7 +347,7 @@ describe("비대면 열린 공부방 (PRD 4.4 항목 6·4.13 v0.35)", () => {
     ).toMatchObject({
       kind: "leave",
       host: true,
-      text: "지금 열려 있어요.\n나가면 남은 분이 주최를 이어받아요.",
+      text: "지금 열려 있어요.",
     });
   });
 

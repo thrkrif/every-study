@@ -62,9 +62,65 @@
 }
 
 .noticeLabel {
-  margin-right: var(--space-1);
+  flex: none;
   color: var(--color-primary);
   font-weight: 700;
+}
+
+/* 공지 머리: 누르면 펼치고 접는다. 접혀 있으면 첫 줄만 말줄임으로 보인다 */
+.noticeToggle[aria-expanded="true"] {
+  align-items: flex-start;
+}
+
+.noticeToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.noticeToggle > .noticeText {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.noticePreview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.noticeChevron {
+  flex: none;
+  color: var(--color-ink-sub);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* 공지 한 줄: 펼치기 버튼과 (주최자) 수정 글자 버튼을 한 줄에 둔다. 공지보다 버튼이 커 보이지 않게 */
+.noticeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.noticeEdit {
+  flex: none;
+  width: auto;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
 }
 
 .noticeForm,

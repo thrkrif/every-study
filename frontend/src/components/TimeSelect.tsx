@@ -58,6 +58,7 @@ export function TimeSelect({
           ? "시각을 골라 주세요"
           : formatTime(period, hour12, minute)
       }
+      placeholder={hour12 === undefined}
       open={open}
       onOpen={() => setOpen(true)}
     >

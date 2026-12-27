@@ -454,6 +454,35 @@ describe("ChatRoomView", () => {
     expect(screen.getByLabelText("메시지")).toBeDisabled();
   });
 
+  it("공지는 접혀 한 줄만 보이고, 누르면 펼치고 다시 누르면 접는다", async () => {
+    mock({
+      myState: "MEMBER",
+      room: {
+        status: "OPEN",
+        notice: {
+          content: "첫 줄\n둘째 줄\n셋째 줄",
+          updatedAt: "2026-11-23T03:00:00Z",
+        },
+        unreadCount: 0,
+      },
+    });
+    renderView();
+    const user = userEvent.setup();
+
+    const toggle = await screen.findByRole("button", { name: /공지 펼치기/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(screen.getByRole("button", { name: /공지 접기/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: /공지 접기/ }));
+    expect(screen.getByRole("button", { name: /공지 펼치기/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
   it("공지는 주최자에게만 수정 버튼이 있고 저장하면 바로 바뀐다", async () => {
     mock({
       myState: "HOST",
