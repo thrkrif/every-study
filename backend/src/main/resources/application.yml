@@ -99,6 +99,7 @@ everystudy:
     start-minute-unit: 10
     duration-minute-unit: 10
     duration-min-minutes: 30
+    duration-max-minutes: 720   # PRD 4.2 진행 시간 최대 12시간. 자정을 넘겨도 된다 (v0.36)
     min-attendance-rate-options: 50, 60, 70, 80, 90, 100
     # 체크인 시간창 (PRD 4.6). 신청·대기는 체크인 오픈에 닫힌다 (PRD 4.14)
     checkin-opens-before-minutes: 10

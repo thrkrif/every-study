@@ -21,7 +21,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class StudyCreationRulesTest {
 
     private static final StudyProperties PROPERTIES =
-            new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
+            new StudyProperties(2, 6, 14, 10, 10, 30, 720, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
     static final OnlineMeetingProperties ONLINE = new OnlineMeetingProperties(
             List.of(
@@ -128,17 +128,17 @@ class StudyCreationRulesTest {
     class Duration {
 
         @Test
-        @DisplayName("자정(24:00 KST)에 끝나는 것까지 받는다")
-        void acceptsEndingAtMidnight() {
-            // 22:00 KST 시작 + 120분 = 24:00
-            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 120, 4, null)))
+        @DisplayName("자정을 넘겨도 12시간까지는 받는다")
+        void acceptsCrossingMidnightUpToMax() {
+            // 22:00 KST 시작 + 720분 = 다음날 10:00
+            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 720, 4, null)))
                     .isEmpty();
         }
 
         @Test
-        @DisplayName("자정을 넘기면 거절한다")
-        void rejectsCrossingMidnight() {
-            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 130, 4, null)))
+        @DisplayName("12시간을 넘기면 거절한다")
+        void rejectsLongerThanMax() {
+            assertThat(violatedFields(command("2026-11-12T01:00:00Z", 730, 4, null)))
                     .containsExactly("durationMin");
         }
 

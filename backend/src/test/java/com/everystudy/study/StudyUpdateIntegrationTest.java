@@ -191,7 +191,7 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("일정 값은 개설과 같은 규칙으로 검사한다: 과거 시각·진행 시간 단위·합친 값이 자정을 넘는 경우 400")
+        @DisplayName("일정 값은 개설과 같은 규칙으로 검사한다: 과거 시각·진행 시간 단위·12시간을 넘는 진행 시간은 400")
         void scheduleRules() {
             long id = study(inHours(48), 4);
 
@@ -202,6 +202,12 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
                     .asArray()
                     .contains("startAt");
             assertThat(patch(id, host, "{\"durationMin\": 35}"))
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .contains("durationMin");
+            assertThat(patch(id, host, "{\"durationMin\": 730}"))
                     .hasStatus(400)
                     .bodyJson()
                     .extractingPath("$.errors[*].field")
@@ -409,8 +415,7 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
 
     /** 시작 시각 단위(10분)에 맞추어 분 이하를 0 으로 맞춘 시각 (KST 와 UTC 의 분 오프셋이 같다). */
     /**
-     * 그 시각이 속한 한국 날짜의 오전 10시. 진행 시간이 자정 전에 끝나야 한다는 개설 규칙이 실행 시각에 따라 달라지지 않게
-     * 낮 시간으로 고정한다.
+     * 그 시각이 속한 한국 날짜의 오전 10시. 실행 시각에 따라 결과가 달라지지 않게 낮 시간으로 고정한다.
      */
     private static Instant nextMinuteUnit(Instant instant) {
         return instant.atZone(TimeProvider.KOREA)

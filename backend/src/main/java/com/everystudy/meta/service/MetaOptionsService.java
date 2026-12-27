@@ -44,6 +44,7 @@ public class MetaOptionsService {
                         study.startMinuteUnit(),
                         study.durationMinuteUnit(),
                         study.durationMinMinutes(),
+                        study.durationMaxMinutes(),
                         List.copyOf(study.minAttendanceRateOptions())),
                 new MetaOptions.Checkin(attendance.checkinRadiusMeters()),
                 new MetaOptions.Online(

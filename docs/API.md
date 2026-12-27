@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.57"
+version: "0.58"
 based_on:
-  - docs/PRD.md@0.35
-  - docs/ARCHITECTURE.md@0.34
-  - docs/DATA-MODEL.md@0.49
+  - docs/PRD.md@0.36
+  - docs/ARCHITECTURE.md@0.35
+  - docs/DATA-MODEL.md@0.50
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -236,7 +236,7 @@ covers:
                 "children": [{ "code": "GYEONGGI_SOUTH", "name": "경기 남부", "selectable": true,
                                "description": "수원·용인·화성·오산·평택·안성", "children": [] }] }],
   "study":   { "capacityMin": 2, "capacityMax": 6, "openableDays": 14,
-               "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30,
+               "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30, "durationMaxMinutes": 720,
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },
   "checkin": { "radiusMeters": 150 },
   "online":  { "capacityMax": 10,
@@ -270,7 +270,7 @@ covers:
 | `targetJobCodes` | 직군 **대분류** 코드 목록(세부 직무는 거절). 생략하거나 비우면 직군 무관. 고르면 참여 조건이다 (PRD 4.2·4.4) |
 | `place` | 대면만 필수, 비대면이면 보내면 안 된다. `name` 100자, `address` 200자 이하. 좌표는 소수점 6자리로 저장한다 |
 | `startAt` | 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지). `startMinuteUnit`분 단위이고 초가 없다 |
-| `durationMin` | `durationMinMinutes`분 이상, `durationMinuteUnit`분 단위. 시작한 날(KST) 안에 끝난다. 자정(24:00)에 끝나는 것까지 받는다 |
+| `durationMin` | `durationMinMinutes`분 이상 `durationMaxMinutes`분(720, 12시간) 이하, `durationMinuteUnit`분 단위. 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
 | `capacity` | `capacityMin`~`capacityMax`, 비대면은 `capacityMin`~`online.capacityMax` (주최자 포함, PRD 4.2) |
 | `minAttendanceRate` | `null`(기준 없음) 또는 `minAttendanceRates` 중 하나. 신규는 이 기준과 관계없이 참여할 수 있다 (PRD 4.7). **비대면은 보내면 안 된다**(`400`, 필드 `minAttendanceRate`, PRD 4.2 v0.35) |
 
