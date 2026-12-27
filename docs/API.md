@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.58"
+version: "0.59"
 based_on:
-  - docs/PRD.md@0.36
+  - docs/PRD.md@0.37
   - docs/ARCHITECTURE.md@0.35
-  - docs/DATA-MODEL.md@0.50
+  - docs/DATA-MODEL.md@0.51
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -240,12 +240,12 @@ covers:
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },
   "checkin": { "radiusMeters": 150 },
   "online":  { "capacityMax": 10,
-               "meetingServices": [{ "code": "DISCORD", "name": "디스코드", "hosts": ["discord.gg", "discord.com"] },
-                                   { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"] }] } }
+               "meetingServices": [{ "code": "DISCORD", "name": "디스코드", "hosts": ["discord.gg", "discord.com"], "retired": false },
+                                   { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"], "retired": false }] } }
 ```
 - 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
 - `study.capacityMax`는 대면, `online.capacityMax`는 비대면의 정원 상한이다(PRD 4.14, 설정 `everystudy.study.online.capacity-max`). 하한은 둘 다 `study.capacityMin`이다.
-- `online.meetingServices`는 회의 링크로 받는 서비스(디스코드·줌·ZEP·구글 미트)와 그 호스트다. 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
+- `online.meetingServices`는 회의 서비스(디스코드·줌·ZEP, 그리고 `retired: true`인 구글 미트)와 그 호스트다. **`retired: true`인 서비스는 새 링크로 받지 않는다**(개설·링크 수정 400). 이미 만든 스터디의 이름 표시에만 쓰고, 화면은 개설의 서비스 선택지에서 뺀다(PRD 4.2 v0.37). 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.
 - 수치는 서버 설정값이라 바뀔 수 있다. 클라이언트는 값을 따로 갖지 않고 이 응답을 쓴다. 다른 설정값은 그 기능의 작업에서 더한다.
 
@@ -308,7 +308,7 @@ covers:
 |---|---|
 | `id`, `kind`, `title`, `description`, `topicCode`, `districtCode`, `targetJobCodes`, `entryCriteria` | 개설 때 정한 값. `districtCode`는 권역 코드이고 비대면이면 `null` |
 | `place` | `{ name, address, latitude, longitude }`. 비대면이면 `null` |
-| `meetingService` | 비대면 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`/`GOOGLE_MEET`). **누구나(비회원 포함) 본다**. 대면이면 `null` (PRD 4.2) |
+| `meetingService` | 비대면 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`, v0.37 전에 만든 스터디는 `GOOGLE_MEET`도). **누구나(비회원 포함) 본다**. 대면이면 `null` (PRD 4.2) |
 | `meetingUrl` | 비대면 회의 링크. 내가 `ACTIVE` 참여자(주최자 포함)일 때만 값이 있고, 아니면(비회원 포함) `null`. 대면이면 늘 `null` (PRD 4.2) |
 | `startAt`, `durationMin`, `sessionDate` | 일정. `sessionDate`는 KST 날짜 |
 | `status` | `ACTIVE` / `ENDED` / `CANCELLED` |

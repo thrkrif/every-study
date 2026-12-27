@@ -22,7 +22,7 @@ class MetaOptionsServiceTest {
                         attendance,
                         new OnlineMeetingProperties(
                                 List.of(new OnlineMeetingProperties.MeetingService(
-                                        "DISCORD", "디스코드", List.of("discord.gg"))),
+                                        "DISCORD", "디스코드", List.of("discord.gg"), false)),
                                 10))
                 .options();
     }
@@ -69,7 +69,7 @@ class MetaOptionsServiceTest {
         assertThat(gyeonggi.children().getFirst().description()).isEqualTo("수원·용인·화성·오산·평택·안성");
         assertThat(options.regions().get(2).code()).isEqualTo("INCHEON");
         assertThat(options.online().meetingServices())
-                .containsExactly(new MetaOptions.MeetingService("DISCORD", "디스코드", List.of("discord.gg")));
+                .containsExactly(new MetaOptions.MeetingService("DISCORD", "디스코드", List.of("discord.gg"), false));
         assertThat(options.topics())
                 .extracting(MetaOptions.Option::code)
                 .containsExactly("JOB_PREP", "CERTIFICATE", "LANGUAGE", "CIVIL_SERVICE", "DEVELOPMENT", "ETC");

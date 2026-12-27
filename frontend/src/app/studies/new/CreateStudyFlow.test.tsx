@@ -37,8 +37,9 @@ const META = {
         code: "DISCORD",
         name: "디스코드",
         hosts: ["discord.gg", "discord.com"],
+        retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
     ],
   },
   regions: [
@@ -220,7 +221,7 @@ describe("CreateStudyFlow", () => {
     });
   });
 
-  it("비대면을 고르면 장소 대신 회의 링크를 받고, 받지 않는 링크는 막는다", async () => {
+  it("비대면을 고르면 회의 서비스를 고르고 그 서비스의 안내로 링크를 받으며, 받지 않는 링크는 막는다", async () => {
     const user = userEvent.setup();
     renderFlow();
 
@@ -237,21 +238,34 @@ describe("CreateStudyFlow", () => {
 
     await user.click(screen.getByRole("radio", { name: "비대면" }));
     expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
+    // 서비스를 고르기 전에는 링크 칸이 없고, 넘어가려 하면 서비스를 고르라고 한다
+    expect(screen.queryByLabelText("회의 링크")).not.toBeInTheDocument();
+    await next(user);
+    expect(
+      screen.getAllByText("회의 서비스를 골라 주세요.").length,
+    ).toBeGreaterThan(0);
+
+    // 서비스를 고르면 그 서비스의 예시와 링크 받는 방법이 보인다
+    await user.click(screen.getByRole("radio", { name: "줌" }));
+    expect(screen.getByLabelText("회의 링크")).toHaveAttribute(
+      "placeholder",
+      "https://zoom.us/j/회의번호",
+    );
+    expect(screen.getByText(/초대 링크 복사/)).toBeInTheDocument();
     await user.type(
       screen.getByLabelText("회의 링크"),
       "https://example.com/x",
     );
     await next(user);
-    expect(
-      screen.getAllByText("디스코드·줌의 https 링크만 넣을 수 있어요.").length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/줌 링크가 아니에요/).length).toBeGreaterThan(0);
 
+    // 다른 서비스의 링크를 붙여 넣으면 그 서비스로 바뀐다
     await user.clear(screen.getByLabelText("회의 링크"));
     await user.type(
       screen.getByLabelText("회의 링크"),
       "https://discord.gg/abc",
     );
-    expect(screen.getByText("회의: 디스코드")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "디스코드" })).toBeChecked();
     // 누구나 들어오는 방이라 회의방의 주최자 권한(차단 포함)을 켜 두라고 안내한다 (PRD 4.2 v0.35)
     expect(
       screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),
