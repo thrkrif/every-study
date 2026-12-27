@@ -129,6 +129,16 @@ function renderFlow() {
 const next = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole("button", { name: "다음" }));
 
+/** 장소 단계에서 대면 장소(수원역 스터디카페)를 고르고 일시 단계로 넘어간다 */
+async function pickOfflinePlace(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText("장소 검색"), "수원역");
+  await user.click(screen.getByRole("button", { name: "찾기" }));
+  await user.click(
+    await screen.findByRole("button", { name: /수원역 스터디카페/ }),
+  );
+  await next(user);
+}
+
 async function fillUntilReview(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("제목"), "면접 스터디");
   await user.type(
@@ -141,6 +151,13 @@ async function fillUntilReview(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("checkbox", { name: "IT·개발" }));
   await next(user);
 
+  await user.type(screen.getByLabelText("장소 검색"), "수원역");
+  await user.click(screen.getByRole("button", { name: "찾기" }));
+  await user.click(
+    await screen.findByRole("button", { name: /수원역 스터디카페/ }),
+  );
+  await next(user);
+
   await user.selectOptions(
     screen.getByRole("combobox", { name: "날짜" }),
     "2026-11-20",
@@ -150,13 +167,6 @@ async function fillUntilReview(user: ReturnType<typeof userEvent.setup>) {
     시: "2시",
     분: "30분",
   });
-  await next(user);
-
-  await user.type(screen.getByLabelText("장소 검색"), "수원역");
-  await user.click(screen.getByRole("button", { name: "찾기" }));
-  await user.click(
-    await screen.findByRole("button", { name: /수원역 스터디카페/ }),
-  );
   await next(user);
 
   await user.click(
@@ -230,13 +240,6 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "날짜" }),
-      "2026-11-20",
-    );
-    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "2시" });
-    await next(user);
-
     await user.click(screen.getByRole("radio", { name: "비대면" }));
     expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
     // 서비스를 고르기 전에는 링크 칸이 없고, 넘어가려 하면 서비스를 고르라고 한다
@@ -271,6 +274,12 @@ describe("CreateStudyFlow", () => {
     expect(
       screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),
     ).toBeInTheDocument();
+    await next(user);
+    // 방식을 먼저 골라 일시 단계의 날짜는 비대면 범위(오늘 포함 7일)만 나온다 (PRD 4.2 v0.38)
+    const dateBox = screen.getByRole("combobox", { name: "날짜" });
+    expect(within(dateBox).getAllByRole("option")).toHaveLength(7);
+    await user.selectOptions(dateBox, "2026-11-20");
+    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "2시" });
     await next(user);
     // 비대면은 입장 기준이 없고 정원은 10명까지다 (PRD 4.2·4.14 v0.35)
     expect(
@@ -329,6 +338,7 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
+    await pickOfflinePlace(user);
 
     const select = screen.getByRole("combobox", { name: "날짜" });
     const labels = within(select)
@@ -355,6 +365,7 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
+    await pickOfflinePlace(user);
     await user.selectOptions(
       screen.getByRole("combobox", { name: "날짜" }),
       "2026-11-18",
@@ -382,12 +393,6 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "날짜" }),
-      "2026-11-20",
-    );
-    await pickWheel(user, "시작 시각", { 시: "2시" });
-    await next(user);
     await user.type(screen.getByLabelText("장소 검색"), "기흥");
     await user.click(screen.getByRole("button", { name: "찾기" }));
     await user.click(await screen.findByRole("button", { name: /기흥 카페/ }));
@@ -411,7 +416,7 @@ describe("CreateStudyFlow", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboarding"));
   });
 
-  it("일시가 비대면 개설 범위(오늘부터 6일 뒤)를 넘으면 비대면을 고를 때 날짜를 바꾸라고 막는다 (PRD 4.2 v0.38)", async () => {
+  it("대면에서 먼 날짜를 고른 뒤 비대면으로 바꾸면 날짜가 비대면 범위 안(오늘)으로 돌아간다 (PRD 4.2 v0.38)", async () => {
     const user = userEvent.setup();
     renderFlow();
 
@@ -419,18 +424,22 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
-    const dateBox = screen.getByRole("combobox", { name: "날짜" });
-    const options = within(dateBox).getAllByRole("option");
+    await pickOfflinePlace(user);
     await user.selectOptions(
-      dateBox,
-      (options[options.length - 1] as HTMLOptionElement).value,
+      screen.getByRole("combobox", { name: "날짜" }),
+      "2026-12-02",
     );
-    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "2시" });
-    await next(user);
+    await user.click(screen.getByRole("button", { name: "이전" }));
 
     await user.click(screen.getByRole("radio", { name: "비대면" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /비대면은 .*까지만 만들 수 있어요/,
+    await user.click(screen.getByRole("radio", { name: "디스코드" }));
+    await user.type(
+      screen.getByLabelText("회의 링크"),
+      "https://discord.gg/abc",
+    );
+    await next(user);
+    expect(screen.getByRole("combobox", { name: "날짜" })).toHaveValue(
+      "2026-11-18",
     );
   });
 });

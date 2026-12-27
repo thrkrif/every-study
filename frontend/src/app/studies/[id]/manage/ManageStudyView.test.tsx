@@ -458,7 +458,7 @@ describe("ManageStudyView", () => {
     renderManage();
 
     expect(
-      await screen.findByText(/회의 링크를 바꿀 수 없어요/),
+      await screen.findByText(/참여자가 있어서 회의 링크는 바꿀 수 없어요/),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("회의 링크")).not.toBeInTheDocument();
     expect(screen.getByText("https://discord.gg/old")).toBeInTheDocument();

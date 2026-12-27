@@ -11,12 +11,15 @@ import styles from "./WheelPicker.module.css";
 export function WheelField({
   label,
   display,
+  placeholder = false,
   open,
   onOpen,
   children,
 }: {
   label: string;
   display: string;
+  /** 아직 고르지 않아 안내 글자를 보이는 중이면 흐린 색으로 (입력칸의 placeholder 처럼) */
+  placeholder?: boolean;
   open: boolean;
   onOpen: () => void;
   children: ReactNode;
@@ -36,7 +39,12 @@ export function WheelField({
         aria-expanded={open}
         onClick={onOpen}
       >
-        <span id={`${id}-value`}>{display}</span>
+        <span
+          id={`${id}-value`}
+          className={placeholder ? styles.placeholder : undefined}
+        >
+          {display}
+        </span>
         <span aria-hidden="true" className={styles.caret}>
           ▾
         </span>

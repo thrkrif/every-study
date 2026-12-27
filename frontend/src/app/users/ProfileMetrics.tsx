@@ -21,7 +21,9 @@ export function ProfileMetrics({ attendance, hostStats }: ProfileMetricsProps) {
           <p className={styles.line}>
             <span className={styles.badge}>신규</span>
             <span className={styles.sub}>
-              아직 기록이 쌓이는 중이에요 (최근 {attendance.windowCount}회)
+              {attendance.windowCount === 0
+                ? "아직 대면 스터디 출석 기록이 없어요"
+                : `아직 기록이 쌓이는 중이에요 (지금까지 ${attendance.windowCount}회)`}
             </span>
           </p>
         ) : (
