@@ -1,4 +1,4 @@
-/* 진행 시간 휠 선택 (DESIGN 5장). 시트 모양은 RegionSheet 와 같다 */
+/* 휠 선택 (DESIGN 5장). 시트 모양은 RegionSheet 와 같다 */
 .field {
   display: flex;
   flex-direction: column;
@@ -98,7 +98,6 @@
   --wheel-item: 44px;
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
   height: calc(var(--wheel-item) * 5);
 }
