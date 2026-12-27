@@ -9,6 +9,7 @@ import buttonStyles from "@/components/Button.module.css";
 import { PlacePicker } from "@/components/PlacePicker";
 import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
+import { DurationPicker } from "@/components/DurationPicker";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
@@ -31,7 +32,6 @@ import {
   formatClock,
   formatDuration,
   isPastStart,
-  maxDuration,
   titleProblem,
   toStartAt,
   type StudyRules,
@@ -438,7 +438,7 @@ function ScheduleSection({
 
   const minuteOfDay =
     ((hour12 % 12) + (period === "PM" ? 12 : 0)) * 60 + minute;
-  const durationMax = maxDuration(minuteOfDay);
+  const durationMax = rules.durationMaxMinutes;
   const effectiveDuration = Math.min(duration, durationMax);
 
   const save = () => {
@@ -493,11 +493,11 @@ function ScheduleSection({
       <p className={`${styles.picked} num`} aria-live="polite">
         {formatClock(minuteOfDay)}
       </p>
-      <Stepper
+      <DurationPicker
         label="진행 시간"
         value={effectiveDuration}
         min={rules.durationMinMinutes}
-        max={Math.max(rules.durationMinMinutes, durationMax)}
+        max={durationMax}
         step={rules.durationMinuteUnit}
         format={formatDuration}
         onChange={edit(setDuration)}

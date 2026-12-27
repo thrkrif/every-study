@@ -51,6 +51,15 @@ export function formatLongWhen(startAt: string): string {
   return `${start.month}월 ${start.day}일 ${start.weekday}요일 ${formatClock(start.minuteOfDay)}`;
 }
 
+/** 시작 뒤의 시각: 시작한 날이면 "오후 3:00", 다음날이면 "다음날 오전 1:00" (자정을 넘기는 스터디, PRD 4.2 v0.36) */
+export function formatClockAfter(startAt: string, at: string): string {
+  const end = kst(new Date(at));
+  const clock = formatClock(end.minuteOfDay);
+  return end.dayNumber > kst(new Date(startAt)).dayNumber
+    ? `다음날 ${clock}`
+    : clock;
+}
+
 /** 시각만: "오전 9:50" */
 export function formatClockOf(at: string): string {
   return formatClock(kst(new Date(at)).minuteOfDay);

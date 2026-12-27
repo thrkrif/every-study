@@ -49,6 +49,7 @@ const META = {
     startMinuteUnit: 10,
     durationMinuteUnit: 10,
     durationMinMinutes: 30,
+    durationMaxMinutes: 720,
     minAttendanceRates: [50, 60, 70, 80, 90, 100],
   },
   checkin: { radiusMeters: 150 },

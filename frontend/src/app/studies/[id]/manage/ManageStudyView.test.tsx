@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within, waitFor } from "@testing-library/react";
+import { pickWheel } from "@/components/wheelTesting";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ManageStudyView } from "./ManageStudyView";
@@ -35,6 +36,7 @@ const META = {
     startMinuteUnit: 10,
     durationMinuteUnit: 10,
     durationMinMinutes: 30,
+    durationMaxMinutes: 720,
     minAttendanceRates: [50],
   },
   checkin: { radiusMeters: 150 },
@@ -221,18 +223,11 @@ describe("ManageStudyView", () => {
       await screen.findByRole("combobox", { name: "날짜" }),
       "2026-11-21",
     );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "오전/오후" }),
-      "AM",
-    );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "시" }),
-      "10",
-    );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "분" }),
-      "30",
-    );
+    await pickWheel(userEvent, "시작 시각", {
+      "오전/오후": "오전",
+      시: "10시",
+      분: "30분",
+    });
     await userEvent.click(
       screen.getByRole("button", { name: "일정·장소 저장" }),
     );
@@ -256,14 +251,7 @@ describe("ManageStudyView", () => {
       await screen.findByRole("combobox", { name: "날짜" }),
       "2026-11-18",
     );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "오전/오후" }),
-      "AM",
-    );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "시" }),
-      "9",
-    );
+    await pickWheel(userEvent, "시작 시각", { "오전/오후": "오전", 시: "9시" });
     await userEvent.click(
       screen.getByRole("button", { name: "일정·장소 저장" }),
     );

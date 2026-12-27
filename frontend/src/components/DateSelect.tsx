@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { DateOption } from "@/app/studies/new/rules";
-import styles from "./TimeSelect.module.css";
+import styles from "./DateSelect.module.css";
 
 /** "12월 20일 (일) · 오늘" */
 export function dateOptionLabel(option: DateOption): string {

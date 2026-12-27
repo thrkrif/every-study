@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { pickWheel } from "@/components/wheelTesting";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaceResult } from "@/lib/kakaoMap";
@@ -64,6 +65,7 @@ const META = {
     startMinuteUnit: 10,
     durationMinuteUnit: 10,
     durationMinMinutes: 30,
+    durationMaxMinutes: 720,
     minAttendanceRates: [50, 60, 70, 80, 90, 100],
   },
   checkin: { radiusMeters: 150 },
@@ -141,12 +143,11 @@ async function fillUntilReview(user: ReturnType<typeof userEvent.setup>) {
     screen.getByRole("combobox", { name: "날짜" }),
     "2026-11-20",
   );
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "오전/오후" }),
-    "PM",
-  );
-  await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
-  await user.selectOptions(screen.getByRole("combobox", { name: "분" }), "30");
+  await pickWheel(user, "시작 시각", {
+    "오전/오후": "오후",
+    시: "2시",
+    분: "30분",
+  });
   await next(user);
 
   await user.type(screen.getByLabelText("장소 검색"), "수원역");
@@ -231,11 +232,7 @@ describe("CreateStudyFlow", () => {
       screen.getByRole("combobox", { name: "날짜" }),
       "2026-11-20",
     );
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "오전/오후" }),
-      "PM",
-    );
-    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
+    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "2시" });
     await next(user);
 
     await user.click(screen.getByRole("radio", { name: "비대면" }));
@@ -347,11 +344,7 @@ describe("CreateStudyFlow", () => {
       screen.getByRole("combobox", { name: "날짜" }),
       "2026-11-18",
     );
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "오전/오후" }),
-      "AM",
-    );
-    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "9");
+    await pickWheel(user, "시작 시각", { "오전/오후": "오전", 시: "9시" });
     await next(user);
 
     expect(
@@ -378,7 +371,7 @@ describe("CreateStudyFlow", () => {
       screen.getByRole("combobox", { name: "날짜" }),
       "2026-11-20",
     );
-    await user.selectOptions(screen.getByRole("combobox", { name: "시" }), "2");
+    await pickWheel(user, "시작 시각", { 시: "2시" });
     await next(user);
     await user.type(screen.getByLabelText("장소 검색"), "기흥");
     await user.click(screen.getByRole("button", { name: "찾기" }));

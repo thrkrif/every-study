@@ -18,6 +18,7 @@ import { useMetaOptions, useSession } from "@/lib/session";
 import {
   codeNames,
   entryCriteriaTexts,
+  formatClockAfter,
   formatClockOf,
   formatLongWhen,
   hasFinished,
@@ -158,7 +159,7 @@ export function StudyDetailView({
             <p className={styles.sub}>
               {formatDuration(data.durationMin)} 진행 ·{" "}
               {online
-                ? `${formatClockOf(data.joinClosesAt)}까지 언제든 들어올 수 있어요`
+                ? `${formatClockAfter(data.startAt, data.joinClosesAt)}까지 언제든 들어올 수 있어요`
                 : `신청 마감 ${formatClockOf(data.joinClosesAt)}`}
             </p>
             <div className={styles.seats}>

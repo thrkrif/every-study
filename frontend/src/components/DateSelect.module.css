@@ -1,13 +1,10 @@
+/* 날짜 고르기 (DESIGN 5장). 휠 선택의 입력칸과 같은 높이·윤곽선 */
 .group {
-  margin: 0;
-  padding: 0;
-  border: 0;
   min-width: 0;
 }
 
 .label {
   display: block;
-  padding: 0;
   margin-bottom: var(--space-2);
   font-size: var(--text-label-size);
   line-height: var(--text-label-line);
@@ -15,14 +12,7 @@
   color: var(--color-ink-sub);
 }
 
-/* 세 칸을 한 줄에. 360px 휴대폰에서도 넘치지 않게 칸이 나눠 가진다 */
-.row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-/* 입력칸(TextField)과 같은 높이·윤곽선. 16px 미만이면 iOS 가 화면을 확대한다 */
+/* 16px 미만이면 iOS 가 화면을 확대한다 */
 .select {
   width: 100%;
   height: var(--button-height);

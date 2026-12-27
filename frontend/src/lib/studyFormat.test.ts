@@ -1,6 +1,7 @@
 import type { RegionOption } from "./api/meta";
 import { describe, expect, it } from "vitest";
 import {
+  formatClockAfter,
   entryCriteriaTexts,
   formatLongWhen,
   formatWhen,
@@ -193,5 +194,16 @@ describe("비대면의 지금 열려 있음 (PRD 4.14 v0.35)", () => {
         new Date("2026-11-18T02:30:00Z"),
       ),
     ).toBe("ENDED");
+  });
+});
+
+describe("formatClockAfter", () => {
+  it("시작한 날이면 시각만, 자정을 넘기면 '다음날'을 붙인다", () => {
+    // 2026-11-18 23:00 KST 시작
+    const start = "2026-11-18T14:00:00Z";
+    expect(formatClockAfter(start, "2026-11-18T14:50:00Z")).toBe("오후 11:50");
+    expect(formatClockAfter(start, "2026-11-18T17:00:00Z")).toBe(
+      "다음날 오전 2:00",
+    );
   });
 });
