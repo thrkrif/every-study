@@ -37,7 +37,12 @@ export type MetaOptions = {
   checkin: { radiusMeters: number };
   /** 비대면 회의 링크로 받는 서비스 (PRD 4.2) */
   /** 비대면 정원 상한(주최자 포함, PRD 4.14 v0.35)과 받는 회의 서비스 */
-  online: { capacityMax: number; meetingServices: MeetingService[] };
+  online: {
+    capacityMax: number;
+    meetingServices: MeetingService[];
+    /** 비대면 개설 가능 범위. 오늘부터 며칠 뒤까지 (PRD 4.2 v0.38). 대면은 `study.openableDays` */
+    openableDays: number;
+  };
 };
 
 /**

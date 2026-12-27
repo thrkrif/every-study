@@ -403,3 +403,20 @@ export function kickErrorText(error: unknown): string {
       return "잠시 뒤 다시 시도해 주세요.";
   }
 }
+
+/**
+ * 주최자가 스터디를 취소할 수 있는가: 나 말고 참여자가 없고, 나가면 파투되는 때(대면은 시작 전, 비대면은 끝나기 전).
+ * 서버는 주최자 나가기로 처리한다 (PRD 4.13A, API 4장). 관리 화면의 "스터디 취소"와 상세의 버튼 이름에 쓴다.
+ */
+export function canCancelStudy(
+  study: Pick<
+    StudyDetail,
+    "myState" | "memberCount" | "status" | "kind" | "joinClosesAt" | "startAt"
+  >,
+  now: Date,
+): boolean {
+  if (study.myState !== "HOST" || study.memberCount > 1) return false;
+  if (study.status !== "ACTIVE") return false;
+  const until = study.kind === "ONLINE" ? study.joinClosesAt : study.startAt;
+  return now.getTime() < new Date(until).getTime();
+}

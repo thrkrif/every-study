@@ -23,7 +23,8 @@ class MetaOptionsServiceTest {
                         new OnlineMeetingProperties(
                                 List.of(new OnlineMeetingProperties.MeetingService(
                                         "DISCORD", "디스코드", List.of("discord.gg"), false)),
-                                10))
+                                10,
+                                6))
                 .options();
     }
 

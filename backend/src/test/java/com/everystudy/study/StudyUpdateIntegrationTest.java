@@ -63,10 +63,9 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
     class Patch {
 
         @Test
-        @DisplayName("비대면 회의 링크는 참여자가 있어도 고칠 수 있고, 다른 서비스 링크로 바꾸면 서비스도 바뀐다")
-        void meetingUrlIsAlwaysEditable() {
+        @DisplayName("비대면 회의 링크는 주최자 혼자일 때 고칠 수 있고, 다른 서비스 링크로 바꾸면 서비스도 바뀐다")
+        void meetingUrlIsEditableWhileAlone() {
             long id = onlineStudy(inHours(48));
-            addMember(id, memberId);
 
             MvcTestResult result = patch(id, host, "{\"meetingUrl\": \"https://zep.us/play/abc\"}");
 
@@ -76,6 +75,17 @@ class StudyUpdateIntegrationTest extends IntegrationTestSupport {
                             """);
             assertThat(jdbc.queryForObject("SELECT meeting_service FROM study WHERE id = ?", String.class, id))
                     .isEqualTo("ZEP");
+        }
+
+        @Test
+        @DisplayName("참여자가 있으면 회의 링크를 고칠 수 없고 409 SCHEDULE_LOCKED 다. 참여자를 서로 다른 방으로 나누지 못하게 한다 (PRD 4.2 v0.38)")
+        void meetingUrlIsLockedWithMembers() {
+            long id = onlineStudy(inHours(48));
+            addMember(id, memberId);
+
+            assertCode(patch(id, host, "{\"meetingUrl\": \"https://zep.us/play/abc\"}"), 409, "SCHEDULE_LOCKED");
+            assertThat(jdbc.queryForObject("SELECT meeting_url FROM study WHERE id = ?", String.class, id))
+                    .isEqualTo("https://discord.gg/x");
         }
 
         @Test

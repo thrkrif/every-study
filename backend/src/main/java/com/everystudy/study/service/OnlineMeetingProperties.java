@@ -18,12 +18,15 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param meetingServices 화면 순서. 코드는 {@code study.meeting_service} 에 저장된다
  * @param capacityMax     비대면 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 하한은 {@link StudyProperties#capacityMin()}
+ * @param openableDays    비대면 개설 가능 범위. 오늘(KST)부터 며칠 뒤까지 (PRD 4.2 v0.38: 6이면 오늘 포함 7일). 회의 초대
+ *                        링크가 만료되기 전에 열리게 대면보다 짧다
  */
 @Validated
 @ConfigurationProperties("everystudy.study.online")
 public record OnlineMeetingProperties(
         @NotEmpty @Valid List<MeetingService> meetingServices,
-        @Min(2) @DefaultValue("10") int capacityMax) {
+        @Min(2) @DefaultValue("10") int capacityMax,
+        @Min(0) @DefaultValue("6") int openableDays) {
 
     /**
      * 회의 서비스 하나.

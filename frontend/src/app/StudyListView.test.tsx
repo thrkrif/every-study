@@ -16,6 +16,7 @@ const META = {
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",

@@ -91,6 +91,7 @@ export function CreateStudyFlow(props: Props) {
       regions={meta.data.regions}
       meetingServices={meta.data.online.meetingServices}
       onlineCapacityMax={meta.data.online.capacityMax}
+      onlineOpenableDays={meta.data.online.openableDays}
     />
   );
 }
@@ -103,6 +104,7 @@ type FormProps = Props & {
   meetingServices: MeetingService[];
   /** 비대면 정원 상한 (PRD 4.14 v0.35). 대면은 `rules.capacityMax` */
   onlineCapacityMax: number;
+  onlineOpenableDays: number;
 };
 
 type Errors = Partial<Record<string, string>>;
@@ -114,6 +116,7 @@ function CreateStudyForm({
   regions,
   meetingServices,
   onlineCapacityMax,
+  onlineOpenableDays,
   searchPlaces,
   now = () => new Date(),
 }: FormProps) {
@@ -151,6 +154,11 @@ function CreateStudyForm({
   const [minRate, setMinRate] = useState<number | null>(null);
   const online = kind === "ONLINE";
   const capacityMax = online ? onlineCapacityMax : rules.capacityMax;
+  // 비대면은 초대 링크가 만료되기 전에 열리게 개설 범위가 짧다 (PRD 4.2 v0.38). 일시를 먼저 고르므로 방식 단계에서 확인한다
+  const onlineLastDate =
+    dates[Math.min(onlineOpenableDays, dates.length - 1)]?.date;
+  const tooFarForOnline =
+    online && !!date && !!onlineLastDate && date > onlineLastDate;
   // 비대면에서 대면으로 바꾸면 정원이 상한을 넘을 수 있어 보낼 때 맞춘다
   const effectiveCapacity = Math.min(capacity, capacityMax);
   // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
@@ -197,6 +205,10 @@ function CreateStudyForm({
         return {};
       case "place":
         if (kind === "ONLINE") {
+          if (tooFarForOnline)
+            return {
+              kind: `비대면은 ${pickedDateLabel(dates, onlineLastDate!)}까지만 만들 수 있어요.\n이전 단계에서 날짜를 바꿔 주세요.`,
+            };
           if (!pickedServiceInfo)
             return { meetingService: "회의 서비스를 골라 주세요." };
           if (!meetingUrl.trim())
@@ -467,6 +479,11 @@ function CreateStudyForm({
                 clear("meetingUrl");
               }}
             />
+            {tooFarForOnline && (
+              <p className={styles.fieldError} role="alert">
+                {problemOf("place").kind}
+              </p>
+            )}
             {kind === "OFFLINE" ? (
               <>
                 <PlacePicker
@@ -516,7 +533,7 @@ function CreateStudyForm({
                       if (pasted && pasted !== pickedService)
                         setPickedService(pasted);
                     }}
-                    hint="링크는 참여한 사람에게만 보여요."
+                    hint="링크는 참여한 사람에게만 보이고, 참여자가 생기면 바꿀 수 없어요."
                     error={errorOf("meetingUrl")}
                   />
                 )}

@@ -44,8 +44,9 @@ public record MetaOptions(
     /**
      * @param capacityMax     비대면 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 하한은 {@code study.capacityMin}
      * @param meetingServices 비대면 회의 링크로 받는 서비스. 화면은 코드를 이 이름으로 보여 준다 (PRD 4.2)
+     * @param openableDays    비대면 개설 가능 범위. 오늘부터 며칠 뒤까지 (PRD 4.2 v0.38). 대면은 {@code study.openableDays}
      */
-    public record Online(int capacityMax, List<MeetingService> meetingServices) {}
+    public record Online(int capacityMax, List<MeetingService> meetingServices, int openableDays) {}
 
     /** @param retired 더 받지 않는 서비스. 지난 스터디의 이름 표시에만 쓰고 개설 화면의 선택지에서 뺀다 (PRD 4.2 v0.37) */
     public record MeetingService(String code, String name, List<String> hosts, boolean retired) {}
