@@ -54,6 +54,19 @@ public class TrustSummaryService {
         return userIds.size();
     }
 
+    /**
+     * 집계가 이벤트보다 오래된 사용자만 다시 계산한다. 마이그레이션이 정정 이벤트를 더했을 때(V29, PRD v0.35 비대면 제외) 시작하며
+     * 맞춘다. 맞는 사용자는 건드리지 않으므로 몇 번을 실행해도 결과가 같다.
+     *
+     * @return 다시 계산한 사용자 수
+     */
+    @Transactional
+    public int refreshStale() {
+        List<Long> userIds = events.findUserIdsWithStaleSummary();
+        userIds.forEach(this::recalculate);
+        return userIds.size();
+    }
+
     private void recalculate(long userId) {
         List<AttendanceEventType> verdicts =
                 SessionVerdict.currentOf(events.findByUserIdOrderByOccurredAtDescIdDesc(userId)).stream()

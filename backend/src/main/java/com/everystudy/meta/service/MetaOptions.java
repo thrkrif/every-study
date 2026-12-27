@@ -40,8 +40,11 @@ public record MetaOptions(
 
     public record Checkin(int radiusMeters) {}
 
-    /** @param meetingServices 비대면 회의 링크로 받는 서비스. 화면은 코드를 이 이름으로 보여 준다 (PRD 4.2) */
-    public record Online(List<MeetingService> meetingServices) {}
+    /**
+     * @param capacityMax     비대면 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 하한은 {@code study.capacityMin}
+     * @param meetingServices 비대면 회의 링크로 받는 서비스. 화면은 코드를 이 이름으로 보여 준다 (PRD 4.2)
+     */
+    public record Online(int capacityMax, List<MeetingService> meetingServices) {}
 
     public record MeetingService(String code, String name, List<String> hosts) {}
 }

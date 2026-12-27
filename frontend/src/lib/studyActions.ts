@@ -68,15 +68,21 @@ export function jobCategoryOf(
   return null;
 }
 
+/** 내보내진 사람에게 보이는 안내 (PRD 4.13 v0.35) */
+export const KICKED_TEXT =
+  "주최자가 내보내서 이 스터디에는 다시 참여할 수 없어요.";
+
 /**
  * 버튼 결정. `myState` 와 시각으로 정한다. 모집 중 여부는 서버가 준 `recruiting` 을 따른다
- * (체크인 오픈 전 + 정원 여유). 대기는 체크인 오픈 전의 정원이 찬 스터디에서만 된다 (PRD 4.14).
+ * (신청 마감 `joinClosesAt` 전 + 정원 여유). 대기는 신청 마감 전의 정원이 찬 스터디에서만 된다 (PRD 4.14).
+ * 비대면은 열린 공부방이라 시작 뒤에도 끝나기 전이면 참여·나가기가 된다 (PRD 4.4 항목 6, v0.35).
  */
 export function actionOf(context: ActionContext): StudyAction {
   const { study, now } = context;
+  const online = study.kind === "ONLINE";
   const started = new Date(study.startAt).getTime() <= now.getTime();
   const applicationOpen =
-    now.getTime() < new Date(study.checkinOpensAt).getTime();
+    now.getTime() < new Date(study.joinClosesAt).getTime();
 
   if (study.status !== "ACTIVE") {
     return {
@@ -93,23 +99,35 @@ export function actionOf(context: ActionContext): StudyAction {
   }
   if (context.session === "loading") return { kind: "none", text: "" };
   if (context.session === "anonymous") return { kind: "login" };
+  if (study.myState === "KICKED") return { kind: "none", text: KICKED_TEXT };
 
   if (study.myState === "HOST") {
-    // 시작 뒤에도 주최자는 나갈 수 있다 (승계 없이, PLAN X-13)
+    // 시작 뒤에도 주최자는 나갈 수 있다. 대면은 승계 없이(PLAN X-13), 비대면은 끝나기 전이면 승계한다
     return {
       kind: "leave",
       host: true,
-      text: started
-        ? "지금 진행 중이에요.\n나가도 모임은 계속돼요."
-        : "내가 주최하는 스터디예요.",
+      text: !started
+        ? "내가 주최하는 스터디예요."
+        : online
+          ? "지금 열려 있어요.\n나가면 남은 분이 주최를 이어받아요."
+          : "지금 진행 중이에요.\n나가도 모임은 계속돼요.",
     };
   }
   if (study.myState === "MEMBER") {
+    if (online) {
+      return {
+        kind: "leave",
+        host: false,
+        text: started
+          ? "지금 열려 있어요.\n나갔다가 다시 들어올 수 있어요."
+          : "참여 중인 스터디예요.",
+      };
+    }
     return started
       ? { kind: "none", text: "참여 중인 스터디예요." }
       : { kind: "leave", host: false, text: "참여 중인 스터디예요." };
   }
-  if (started) {
+  if (started && !online) {
     return { kind: "none", text: "지금 진행 중인 스터디예요." };
   }
   if (study.myState === "WAITING") {
@@ -178,6 +196,8 @@ export function actionErrorText(
       return entryCriteriaText(criteria.minRate, criteria.myRate);
     case "JOB_NOT_ALLOWED":
       return "희망 직군이 아니라 참여할 수 없어요.";
+    case "KICKED_FROM_STUDY":
+      return KICKED_TEXT;
     case "USER_RESTRICTED":
       return error.until
         ? `이용 제한 중이라 ${formatUntil(error.until)}까지 신청할 수 없어요.`
@@ -209,6 +229,7 @@ export function shouldRefetchAfter(error: unknown): boolean {
       "ALREADY_WAITING",
       "SESSION_STARTED",
       "STUDY_CLOSED",
+      "KICKED_FROM_STUDY",
     ].includes(error.code ?? "")
   );
 }
@@ -235,13 +256,29 @@ export function leaveConfirmText(
   if (preview.hostOutcome) {
     return hostLeaveText(preview.hostOutcome, preview.penaltyApplies, online);
   }
-  return participantLeaveText(preview.cancelType, preview.penaltyApplies);
+  return participantLeaveText(
+    preview.cancelType,
+    preview.penaltyApplies,
+    online,
+  );
 }
 
 function participantLeaveText(
   cancelType: CancelType | undefined,
   penaltyApplies: boolean,
+  online: boolean,
 ) {
+  if (online) {
+    // 비대면은 출석이 없어 언제 나가도 기록·감점이 없다 (PRD 4.4 항목 6, v0.35)
+    return {
+      title: "나갈까요?",
+      lines: [
+        "기록이나 감점은 없어요.",
+        "열려 있는 동안 언제든 다시 들어올 수 있어요.",
+      ],
+      confirm: "나가기",
+    };
+  }
   const lines =
     cancelType === "LATE" || penaltyApplies
       ? [
@@ -307,7 +344,10 @@ export function leftNotice(result: {
     case "LEFT_AFTER_START":
       return "나갔어요.\n모임은 그대로 진행돼요.";
     default:
-      return "참여를 취소했어요.";
+      // 비대면 참여자는 취소 구분이 없다 (cancelType 없음)
+      return result.cancelType
+        ? "참여를 취소했어요."
+        : "나갔어요.\n열려 있는 동안 다시 들어올 수 있어요.";
   }
 }
 
@@ -334,6 +374,27 @@ export function manageErrorText(
       return error.fieldErrors.length > 0
         ? error.fieldErrors.map((field) => field.message).join(" ")
         : "입력한 값을 확인해 주세요.";
+    case "LOCK_TIMEOUT":
+      return "요청이 몰렸어요.\n한 번 더 눌러 주세요.";
+    case "NETWORK_ERROR":
+      return "연결이 불안정해요.\n잠시 뒤 다시 시도해 주세요.";
+    default:
+      return "잠시 뒤 다시 시도해 주세요.";
+  }
+}
+
+/** 내보내기 실패를 한 문장으로 (API 4장) */
+export function kickErrorText(error: unknown): string {
+  if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
+  switch (error.code) {
+    case "NOT_FOUND":
+      return "이미 나간 분이에요.";
+    case "STUDY_CLOSED":
+      return "끝났거나 열리지 않은 스터디예요.";
+    case "KICK_NOT_ALLOWED":
+      return "대면 스터디에서는 내보낼 수 없어요.";
+    case "FORBIDDEN":
+      return "주최자만 내보낼 수 있어요.";
     case "LOCK_TIMEOUT":
       return "요청이 몰렸어요.\n한 번 더 눌러 주세요.";
     case "NETWORK_ERROR":

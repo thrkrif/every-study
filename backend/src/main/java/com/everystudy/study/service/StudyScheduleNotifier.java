@@ -89,8 +89,12 @@ class StudyScheduleNotifier {
         Instant start = study.getStartAt();
         Instant dayAt = start.minus(Duration.ofHours(reminders.dayBeforeHours()));
         Instant hourAt = start.minus(Duration.ofMinutes(reminders.hourBeforeMinutes()));
-        Instant openAt = StudyTimeline.checkinOpensAt(start, properties);
-        Instant closeAt = StudyTimeline.checkinClosesAt(start, properties);
+        boolean online = study.getKind() == StudyKind.ONLINE;
+        // 세 번째 알림: 대면은 체크인 오픈, 비대면은 체크인이 없어 시작 시각 (PRD 4.5 v0.35)
+        Instant openAt = online ? start : StudyTimeline.checkinOpensAt(start, properties);
+        Instant closeAt = online
+                ? StudyTimeline.endsAt(start, study.getDurationMin())
+                : StudyTimeline.checkinClosesAt(start, properties);
         String title = WaitingNotifier.abbreviate(study.getTitle());
         String when = WHEN.format(start);
 
@@ -112,13 +116,24 @@ class StudyScheduleNotifier {
                 hourAt,
                 openAt,
                 now);
+        if (online) {
+            record(
+                    userId,
+                    study,
+                    NotificationType.STUDY_OPENED,
+                    "스터디가 열렸어요",
+                    "'" + title + "' 이(가) " + when + "에 시작했어요. 회의 링크로 들어와 함께 공부해요.",
+                    openAt,
+                    closeAt,
+                    now);
+            return;
+        }
         record(
                 userId,
                 study,
                 NotificationType.CHECKIN_OPEN,
                 "체크인이 열렸어요",
-                "'" + title + "' 모임 체크인을 할 수 있어요. "
-                        + (study.getKind() == StudyKind.ONLINE ? "주최자가 알려 주는 코드로 체크인해 주세요." : "장소에 도착하면 체크인해 주세요."),
+                "'" + title + "' 모임 체크인을 할 수 있어요. 장소에 도착하면 체크인해 주세요.",
                 openAt,
                 closeAt,
                 now);

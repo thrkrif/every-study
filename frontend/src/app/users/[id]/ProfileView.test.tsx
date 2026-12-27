@@ -9,6 +9,7 @@ const META = {
   topics: [],
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
+    capacityMax: 10,
     meetingServices: [
       {
         code: "DISCORD",

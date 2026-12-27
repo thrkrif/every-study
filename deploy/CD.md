@@ -8,6 +8,7 @@ main 병합 / 수동 실행
   → build  : Arm 러너에서 이미지를 만들어 ECR에 올림 (태그 = 커밋 SHA)
   → deploy : SSM → EC2 에서 remote-deploy.sh
               ECR 로그인 → 이미지 받기 → .env 의 *_IMAGE 갱신 → compose up
+                (바꾼 서비스만. compose.yaml 이 바뀌었으면 서비스 전체를 띄워 설정이 달라진 컨테이너도 다시 만듦)
               → HTTPS 상태 확인 → 실패하면 이전 이미지로 되돌림
               → 정상이면 수집기(alloy) 띄우기 (모니터링을 켠 서버만)
 ```

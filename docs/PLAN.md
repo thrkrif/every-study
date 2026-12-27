@@ -1,11 +1,11 @@
 ---
 status: draft
-version: "0.105"
+version: "0.110"
 based_on:
-  - docs/PRD.md@0.34
-  - docs/ARCHITECTURE.md@0.32
-  - docs/DATA-MODEL.md@0.48
-  - docs/API.md@0.56
+  - docs/PRD.md@0.35
+  - docs/ARCHITECTURE.md@0.34
+  - docs/DATA-MODEL.md@0.49
+  - docs/API.md@0.57
 ---
 
 # PLAN — 모두의 스터디 MVP 구현 계획
@@ -391,6 +391,17 @@ based_on:
   - 완료: 대시보드에서 자원·TPS·응답 시간·5xx 비율·DB 커넥션·DAU·MAU를 봄 · 알림: 서버 다운(외부 확인), 5xx 증가, 디스크 부족, 커넥션 대기 · 알림을 한 번 실제로 울려 수신 확인
   - 문서: `deploy/README.md`(대시보드 위치, 알림 기준과 대응)
   - 메모: 서비스 숫자 지표(활동 회원·리텐션·개설·참여·출석률), 대시보드 파일, 알림 기준표는 만들었다. 남은 것은 대시보드 가져오기, 알림 받을 곳 지정과 알림 규칙 등록, 실제로 한 번 울려 보기다
+
+- [x] T-124 [공통] 비대면 열린 공부방 하위 문서
+
+- [x] T-125 [BE] 비대면 열린 공부방
+  - FR: FR-0604, FR-1304
+
+- [x] T-126 [FE] 비대면 열린 공부방 화면
+  - FR: FR-0604, FR-1304
+
+- [x] T-127 [FE] 스터디 링크 공유
+  - FR: FR-0302
 
 - [ ] T-097 [공통] 체크인 실기기 위치 점검 (T-029에서 나눔)
   - 선행: T-029 · 사람: iOS Safari·Android Chrome 휴대폰

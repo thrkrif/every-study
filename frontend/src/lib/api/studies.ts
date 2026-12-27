@@ -75,6 +75,8 @@ export type StudySummary = {
   capacity: number;
   memberCount: number;
   recruiting: boolean;
+  /** 신청·대기 마감. 대면은 체크인 오픈, 비대면은 끝나는 시각 (API 4장, PRD 4.4 v0.35) */
+  joinClosesAt: string;
   targetJobCodes: string[];
   entryCriteria: EntryCriteria;
   host: StudyHost;
@@ -126,7 +128,8 @@ export type StudyMember = {
   trust: Trust;
 };
 
-export type MyState = "NONE" | "MEMBER" | "WAITING" | "HOST";
+/** `KICKED`: 비대면 주최자가 나를 내보내 다시 참여할 수 없다 (PRD 4.13 v0.35) */
+export type MyState = "NONE" | "MEMBER" | "WAITING" | "HOST" | "KICKED";
 
 /** 상세 (`GET /studies/{id}`). 비회원도 열람한다 */
 export type StudyDetail = StudySummary & {
@@ -145,8 +148,9 @@ export type StudyDetail = StudySummary & {
   members: StudyMember[];
   myState: MyState;
   scheduleEditable: boolean;
-  checkinOpensAt: string;
-  checkinClosesAt: string;
+  /** 체크인 시간창. 비대면은 출석 체크가 없어 null (PRD 4.6 v0.35) */
+  checkinOpensAt: string | null;
+  checkinClosesAt: string | null;
   /** 주최자에게만 있다 */
   waitingCount?: number;
 };
@@ -179,7 +183,7 @@ export type HostOutcome = "TRANSFERRED" | "CANCELLED" | "LEFT_AFTER_START";
 /** 사전 취소(시작 3시간 전까지)·직전 취소 (PRD 4.6) */
 export type CancelType = "EARLY" | "LATE";
 
-/** 나가기 결과. 참여자는 `cancelType`, 주최자는 `outcome` 만 있다 */
+/** 나가기 결과. 참여자는 `cancelType`, 주최자는 `outcome` 만 있다. 비대면 참여자는 둘 다 없다 */
 export type LeaveResult = { cancelType?: CancelType; outcome?: HostOutcome };
 
 /** 나가기 사전 조회 결과. 참여자는 `cancelType`, 주최자는 `hostOutcome` 만 있다 */
@@ -192,6 +196,13 @@ export type LeavePreview = {
 
 export function leaveStudy(id: number): Promise<LeaveResult> {
   return apiFetch<LeaveResult>(`/studies/${id}/members/me`, {
+    method: "DELETE",
+  });
+}
+
+/** 비대면 주최자가 참여자를 내보낸다 (PRD 4.13 v0.35, API 4장) */
+export function kickMember(id: number, userId: number): Promise<void> {
+  return apiFetch<void>(`/studies/${id}/members/${userId}`, {
     method: "DELETE",
   });
 }

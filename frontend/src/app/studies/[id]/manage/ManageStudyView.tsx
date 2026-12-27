@@ -105,7 +105,12 @@ export function ManageStudyView({ id, searchPlaces, now }: Props) {
   return (
     <ManageForm
       study={data}
-      rules={meta.data.study}
+      rules={
+        // 비대면은 정원 상한이 따로 있다 (PRD 4.14 v0.35)
+        data.kind === "ONLINE"
+          ? { ...meta.data.study, capacityMax: meta.data.online.capacityMax }
+          : meta.data.study
+      }
       searchPlaces={searchPlaces}
       now={now}
     />

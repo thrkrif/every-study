@@ -44,6 +44,7 @@ class StudyJoinRulesTest {
         private Set<String> targetJobCodes = Set.of("IT");
         private String myJobCategory = "IT";
         private boolean alreadyMember;
+        private boolean kicked;
 
         Facts withStatus(StudyStatus value) {
             status = value;
@@ -85,11 +86,17 @@ class StudyJoinRulesTest {
             return this;
         }
 
+        Facts withKicked(boolean value) {
+            kicked = value;
+            return this;
+        }
+
         /** 정원 4, 시작 {@link #START}. */
         StudyJoinRules.JoinFacts build() {
             return new StudyJoinRules.JoinFacts(
+                    kicked,
                     status,
-                    START,
+                    StudyTimeline.checkinOpensAt(START, PROPERTIES),
                     4,
                     memberCount,
                     restrictedUntil,
@@ -104,8 +111,15 @@ class StudyJoinRulesTest {
     @Test
     @DisplayName("모든 조건을 만족하면 통과한다")
     void passes() {
-        assertThatCode(() -> StudyJoinRules.check(passing().build(), NOW, PROPERTIES))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> StudyJoinRules.check(passing().build(), NOW)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("주최자가 내보낸 사람은 다른 사정보다 먼저 KICKED_FROM_STUDY")
+    void kickedFirst() {
+        Facts facts = passing().withKicked(true).withStatus(StudyStatus.ENDED);
+
+        assertThat(codeOf(facts, NOW)).isEqualTo("KICKED_FROM_STUDY");
     }
 
     @Nested
@@ -125,8 +139,7 @@ class StudyJoinRulesTest {
         @DisplayName("체크인 오픈 순간부터 STUDY_NOT_RECRUITING, 1초 전까지는 신청할 수 있다")
         void checkinOpened() {
             assertThat(codeOf(passing(), Instant.parse("2026-11-20T09:50:00Z"))).isEqualTo("STUDY_NOT_RECRUITING");
-            assertThatCode(() ->
-                            StudyJoinRules.check(passing().build(), Instant.parse("2026-11-20T09:49:59Z"), PROPERTIES))
+            assertThatCode(() -> StudyJoinRules.check(passing().build(), Instant.parse("2026-11-20T09:49:59Z")))
                     .doesNotThrowAnyException();
         }
     }
@@ -156,8 +169,7 @@ class StudyJoinRulesTest {
             Facts facts =
                     passing().withStanding(AttendanceStanding.NEWCOMER).withEntryCriteria(new Study.EntryCriteria(90));
 
-            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
-                    .doesNotThrowAnyException();
+            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW)).doesNotThrowAnyException();
         }
 
         @ParameterizedTest(name = "출석률 {0}%, 기준 {1}% → 통과 {2}")
@@ -169,8 +181,7 @@ class StudyJoinRulesTest {
                     .withEntryCriteria(new Study.EntryCriteria(minimum));
 
             if (passes) {
-                assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
-                        .doesNotThrowAnyException();
+                assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW)).doesNotThrowAnyException();
             } else {
                 assertThat(codeOf(facts, NOW)).isEqualTo("ENTRY_CRITERIA_NOT_MET");
             }
@@ -183,8 +194,7 @@ class StudyJoinRulesTest {
                     .withStanding(AttendanceStanding.rated(BigDecimal.ZERO))
                     .withEntryCriteria(new Study.EntryCriteria(null));
 
-            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
-                    .doesNotThrowAnyException();
+            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW)).doesNotThrowAnyException();
         }
     }
 
@@ -203,8 +213,7 @@ class StudyJoinRulesTest {
         void anyJob() {
             Facts facts = passing().withTargetJobCodes(Set.of()).withMyJobCategory("PUBLIC");
 
-            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW, PROPERTIES))
-                    .doesNotThrowAnyException();
+            assertThatCode(() -> StudyJoinRules.check(facts.build(), NOW)).doesNotThrowAnyException();
         }
     }
 
@@ -245,8 +254,7 @@ class StudyJoinRulesTest {
 
     private static BusinessException rejection(Facts facts, Instant now) {
         StudyJoinRules.JoinFacts built = facts.build();
-        BusinessException ex =
-                catchThrowableOfType(BusinessException.class, () -> StudyJoinRules.check(built, now, PROPERTIES));
+        BusinessException ex = catchThrowableOfType(BusinessException.class, () -> StudyJoinRules.check(built, now));
         assertThat(ex).as("거절되어야 한다").isNotNull();
         return ex;
     }

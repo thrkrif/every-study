@@ -23,5 +23,9 @@ public enum NotificationType {
     /** 채팅 새 메시지 (PRD 4.12, PLAN D-12): 푸시만, 방별로 묶어 보낸다. */
     CHAT_MESSAGE,
     /** 이의 신청 결과 (PRD 4.9, PLAN T-056). */
-    APPEAL_RESULT
+    APPEAL_RESULT,
+    /** 일정 알림: 비대면 시작 시각 "지금 열렸어요" (PRD 4.5 v0.35). 대면의 체크인 오픈 알림 자리다. */
+    STUDY_OPENED,
+    /** 비대면 주최자가 나를 내보냈다 (PRD 4.13 v0.35). */
+    KICKED
 }

@@ -22,6 +22,7 @@ const META = {
     { code: "PUBLIC", name: "공무원·공공", children: [] },
   ],
   online: {
+    capacityMax: 10,
     meetingServices: [
       {
         code: "DISCORD",

@@ -23,9 +23,11 @@ class StudyCreationRulesTest {
     private static final StudyProperties PROPERTIES =
             new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
-    static final OnlineMeetingProperties ONLINE = new OnlineMeetingProperties(List.of(
-            new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
-            new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"))));
+    static final OnlineMeetingProperties ONLINE = new OnlineMeetingProperties(
+            List.of(
+                    new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
+                    new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"))),
+            10);
 
     private static CreateStudyCommand online(Study.Place place, String meetingUrl) {
         return new CreateStudyCommand(

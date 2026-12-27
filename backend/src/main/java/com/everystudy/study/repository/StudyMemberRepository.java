@@ -22,15 +22,18 @@ public interface StudyMemberRepository extends JpaRepository<StudyMember, Long> 
     List<Long> findActiveStudyIds(@org.springframework.data.repository.query.Param("userId") Long userId);
 
     /**
-     * 두 회원이 이미 시작한 스터디에 함께 있었는가. 시작 시각에 참여 중이었다는 것은 지금 {@code ACTIVE} 이거나 시작 뒤에
-     * 나갔다는 뜻이다(시작 전에 나간 사람은 만나지 않았다). 사용자 신고의 범위다 (PRD 4.11 v0.31).
+     * 두 회원이 이미 시작한 스터디에 함께 있었는가. 대면은 시작 시각에 참여 중이었다는 것, 곧 지금 {@code ACTIVE} 이거나 시작
+     * 뒤에 나갔다는 뜻이다(시작 전에 나간 사람은 만나지 않았다). 사용자 신고의 범위다 (PRD 4.11 v0.31). 비대면은 시작 뒤 언제든
+     * 들어오고 나가고 다시 들어와 나간 시각이 덮이므로, 두 사람 모두 그 스터디에 참여한 행이 있으면 상태(나감·내보내짐 포함)를
+     * 보지 않는다 (PRD 4.11 v0.35, DATA-MODEL 9장).
      */
     @org.springframework.data.jpa.repository.Query("""
             select count(s) > 0 from Study s, StudyMember a, StudyMember b
             where a.studyId = s.id and b.studyId = s.id and a.userId = :first and b.userId = :second
               and s.startAt <= :now
-              and (a.status = com.everystudy.study.domain.MemberStatus.ACTIVE or a.leftAt >= s.startAt)
-              and (b.status = com.everystudy.study.domain.MemberStatus.ACTIVE or b.leftAt >= s.startAt)
+              and (s.kind = com.everystudy.study.domain.StudyKind.ONLINE
+                   or ((a.status = com.everystudy.study.domain.MemberStatus.ACTIVE or a.leftAt >= s.startAt)
+                       and (b.status = com.everystudy.study.domain.MemberStatus.ACTIVE or b.leftAt >= s.startAt)))
             """)
     boolean metInStartedStudy(
             @org.springframework.data.repository.query.Param("first") Long first,

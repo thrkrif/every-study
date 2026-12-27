@@ -11,7 +11,8 @@ import java.util.Set;
 
 /**
  * 참여 신청 검사 (PRD 4.4). DB·Spring 에 의존하지 않는다. 검사 순서가 곧 오류의 우선순위다:
- * 스터디 상태 → 정원 → 이용 제한 → 입장 기준 → 희망 직군 → 중복 신청. 처음 어긋난 것 하나만 알린다.
+ * (내보내짐) → 스터디 상태 → 정원 → 이용 제한 → 입장 기준 → 희망 직군 → 중복 신청. 처음 어긋난 것 하나만 알린다.
+ * 내보내진 사람은 그 스터디에 다시 들어올 수 없으므로 다른 사정보다 먼저 알린다 (PRD 4.4, API 4장, v0.35).
  */
 final class StudyJoinRules {
 
@@ -24,10 +25,13 @@ final class StudyJoinRules {
      * @param restrictedUntil 참여 신청을 막는 제재가 풀리는 시각. 막혀 있지 않으면 {@code null}
      * @param myJobCategory   신청자 직군의 대분류 코드
      * @param alreadyMember   신청자가 이미 {@code ACTIVE} 참여자다
+     * @param joinClosesAt    신청 마감 ({@link StudyTimeline#joinClosesAt})
+     * @param kicked          이 스터디의 주최자가 신청자를 내보냈다 (PRD 4.13 v0.35)
      */
     record JoinFacts(
+            boolean kicked,
             StudyStatus status,
-            Instant startAt,
+            Instant joinClosesAt,
             int capacity,
             int memberCount,
             Instant restrictedUntil,
@@ -38,9 +42,9 @@ final class StudyJoinRules {
             boolean alreadyMember) {}
 
     /** @throws BusinessException 처음 어긋난 조건의 오류. {@code USER_RESTRICTED} 는 {@code until} 을 함께 담는다 */
-    static void check(JoinFacts facts, Instant now, StudyProperties properties) {
-        if (facts.status() != StudyStatus.ACTIVE
-                || !now.isBefore(StudyTimeline.checkinOpensAt(facts.startAt(), properties))) {
+    static void check(JoinFacts facts, Instant now) {
+        requireNotKicked(facts.kicked());
+        if (facts.status() != StudyStatus.ACTIVE || !now.isBefore(facts.joinClosesAt())) {
             throw new BusinessException(StudyErrorCode.STUDY_NOT_RECRUITING);
         }
         if (facts.memberCount() >= facts.capacity()) {
@@ -76,6 +80,13 @@ final class StudyJoinRules {
         }
         if (!targetJobCodes.isEmpty() && !targetJobCodes.contains(myJobCategory)) {
             throw new BusinessException(StudyErrorCode.JOB_NOT_ALLOWED);
+        }
+    }
+
+    /** @throws BusinessException 내보내졌으면 {@code KICKED_FROM_STUDY} */
+    static void requireNotKicked(boolean kicked) {
+        if (kicked) {
+            throw new BusinessException(StudyErrorCode.KICKED_FROM_STUDY);
         }
     }
 

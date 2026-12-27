@@ -110,6 +110,7 @@ everystudy:
       timeout: 3s
     # 비대면 회의 링크로 받는 서비스 (PRD 4.2). 호스트 자신 또는 그 하위 도메인을 받는다. 서비스를 더하려면 여기만 바꾼다
     online:
+      capacity-max: 10   # 비대면 정원 상한(주최자 포함, PRD 4.14 v0.35). 대면은 위 capacity-max
       meeting-services:
         - code: DISCORD
           name: 디스코드

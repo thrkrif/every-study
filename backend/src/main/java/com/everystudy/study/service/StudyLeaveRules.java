@@ -20,13 +20,14 @@ final class StudyLeaveRules {
     }
 
     /**
-     * 시작 전의 진행 중인 스터디에서만 나갈 수 있다. 시작 이후의 이탈은 체크인 여부에 따라 출석·노쇼로 판정되므로(M3) 나가기로
-     * 기록을 피할 수 없게 한다 (PLAN X-21). 종료·파투된 스터디도 같다.
+     * 진행 중이고 {@code until}({@link StudyTimeline#leavableUntil}) 전이어야 나갈 수 있다. 대면은 시작 전까지다. 시작
+     * 이후의 이탈은 체크인 여부에 따라 출석·노쇼로 판정되므로(M3) 나가기로 기록을 피할 수 없게 한다 (PLAN X-21). 비대면은
+     * 출석이 없어 끝나는 시각 전까지 나갈 수 있다 (PRD 4.4, v0.35). 종료·파투된 스터디는 나갈 수 없다.
      *
      * @throws BusinessException {@code SESSION_STARTED}
      */
-    static void requireLeavable(StudyStatus status, Instant startAt, Instant now) {
-        if (status != StudyStatus.ACTIVE || !now.isBefore(startAt)) {
+    static void requireLeavable(StudyStatus status, Instant until, Instant now) {
+        if (status != StudyStatus.ACTIVE || !now.isBefore(until)) {
             throw new BusinessException(StudyErrorCode.SESSION_STARTED);
         }
     }

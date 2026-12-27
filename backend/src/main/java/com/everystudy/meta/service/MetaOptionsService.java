@@ -46,10 +46,12 @@ public class MetaOptionsService {
                         study.durationMinMinutes(),
                         List.copyOf(study.minAttendanceRateOptions())),
                 new MetaOptions.Checkin(attendance.checkinRadiusMeters()),
-                new MetaOptions.Online(online.meetingServices().stream()
-                        .map(service -> new MetaOptions.MeetingService(
-                                service.code(), service.name(), List.copyOf(service.hosts())))
-                        .toList()));
+                new MetaOptions.Online(
+                        online.capacityMax(),
+                        online.meetingServices().stream()
+                                .map(service -> new MetaOptions.MeetingService(
+                                        service.code(), service.name(), List.copyOf(service.hosts())))
+                                .toList()));
     }
 
     /** 권역을 화면 순서로 두되, 묶음이 있는 권역은 그 묶음이 처음 나온 자리에 묶음의 {@code children} 으로 모은다. */

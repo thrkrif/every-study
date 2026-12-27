@@ -20,8 +20,10 @@ class MetaOptionsServiceTest {
         return new MetaOptionsService(
                         study,
                         attendance,
-                        new OnlineMeetingProperties(List.of(
-                                new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg")))))
+                        new OnlineMeetingProperties(
+                                List.of(new OnlineMeetingProperties.MeetingService(
+                                        "DISCORD", "디스코드", List.of("discord.gg"))),
+                                10))
                 .options();
     }
 

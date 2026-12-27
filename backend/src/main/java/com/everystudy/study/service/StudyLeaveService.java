@@ -12,6 +12,7 @@ import com.everystudy.study.domain.CancelType;
 import com.everystudy.study.domain.HostTransfer;
 import com.everystudy.study.domain.MemberStatus;
 import com.everystudy.study.domain.Study;
+import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.domain.StudyWaiting;
@@ -126,9 +127,18 @@ public class StudyLeaveService {
             return leaveAsHost(study, userId, now);
         }
         StudyMember member = requireLeavingMember(study, userId, now);
+        long activeBefore = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE);
+        if (study.getKind() == StudyKind.ONLINE) {
+            // 비대면은 출석이 없어 언제 나가도 기록·감점이 없다 (PRD 4.4 항목 6, v0.35)
+            member.leaveWithoutRecord(now);
+            eventPublisher.publishEvent(new MemberLeft(studyId, userId));
+            if (activeBefore >= study.getCapacity()) {
+                waitingNotifier.notifySeatOpened(study, String.valueOf(userId), now);
+            }
+            return new Left(null, null);
+        }
         CancelType type = StudyLeaveRules.cancelType(study.getStartAt(), now, properties);
 
-        long activeBefore = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE);
         member.leave(now, type);
         eventPublisher.publishEvent(new MemberLeft(studyId, userId));
         if (type == CancelType.EARLY) {
@@ -152,6 +162,9 @@ public class StudyLeaveService {
      *   <li>시작 전, 남은 참여자 없음: 파투. 참여자가 없으니 지표 영향·감점이 없다. 대기 행은 알리고 지운다.</li>
      *   <li>시작 전, 남은 참여자 있음: 무작위 1명 승계. 시작 3시간 이내면 주최자 감점 (PRD 4.13B).</li>
      * </ul>
+     *
+     * <p>비대면은 "시작" 대신 끝나는 시각을 기준으로 삼고({@link StudyTimeline#leavableUntil}) 주최자 감점이 없다 (PRD
+     * 4.13 v0.35). 회의 링크를 고칠 사람이 남도록 열린 동안은 승계한다.
      */
     private Left leaveAsHost(Study study, long hostId, Instant now) {
         StudyMember hostMember = members.findByStudyIdAndUserId(study.getId(), hostId)
@@ -160,7 +173,7 @@ public class StudyLeaveService {
         requireOngoing(study);
         long activeBefore = members.countByStudyIdAndStatus(study.getId(), MemberStatus.ACTIVE);
 
-        if (!now.isBefore(study.getStartAt())) {
+        if (!now.isBefore(StudyTimeline.leavableUntil(study))) {
             hostMember.leaveAsHost(now);
             eventPublisher.publishEvent(new MemberLeft(study.getId(), hostId));
             return new Left(null, HostOutcome.LEFT_AFTER_START);
@@ -181,7 +194,7 @@ public class StudyLeaveService {
         study.transferHostTo(newHostId, now);
         transfers.save(HostTransfer.of(study.getId(), hostId, newHostId, now));
         eventPublisher.publishEvent(new HostChanged(study.getId(), hostId, newHostId));
-        if (penalties.isLeaveWithinPenaltyWindow(study.getStartAt(), now)) {
+        if (hostPenaltyApplies(study, now)) {
             penalties.recordLeftWithinWindow(study.getId(), hostId, now);
         }
         notifyNewHost(study, newHostId, now);
@@ -200,6 +213,9 @@ public class StudyLeaveService {
             return previewAsHost(study, userId, now);
         }
         requireLeavingMember(study, userId, now);
+        if (study.getKind() == StudyKind.ONLINE) {
+            return new Preview(null, null, false);
+        }
         CancelType type = StudyLeaveRules.cancelType(study.getStartAt(), now, properties);
         return new Preview(type, null, type == CancelType.LATE);
     }
@@ -209,14 +225,18 @@ public class StudyLeaveService {
                 .filter(StudyMember::isActive)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
         requireOngoing(study);
-        if (!now.isBefore(study.getStartAt())) {
+        if (!now.isBefore(StudyTimeline.leavableUntil(study))) {
             return new Preview(null, HostOutcome.LEFT_AFTER_START, false);
         }
         if (otherActiveMembers(study.getId(), hostId).isEmpty()) {
             return new Preview(null, HostOutcome.CANCELLED, false);
         }
-        return new Preview(
-                null, HostOutcome.TRANSFERRED, penalties.isLeaveWithinPenaltyWindow(study.getStartAt(), now));
+        return new Preview(null, HostOutcome.TRANSFERRED, hostPenaltyApplies(study, now));
+    }
+
+    /** 주최자 감점은 대면에서 시작 3시간 이내에 나갈 때만이다. 비대면 주최자는 감점이 없다 (PRD 4.13 v0.35). */
+    private boolean hostPenaltyApplies(Study study, Instant now) {
+        return study.getKind() == StudyKind.OFFLINE && penalties.isLeaveWithinPenaltyWindow(study.getStartAt(), now);
     }
 
     /** 남은 참여자: 주최자를 뺀 {@code ACTIVE} 참여자 (참여 순서). */
@@ -237,7 +257,7 @@ public class StudyLeaveService {
         StudyMember member = members.findByStudyIdAndUserId(study.getId(), userId)
                 .filter(StudyMember::isActive)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
-        StudyLeaveRules.requireLeavable(study.getStatus(), study.getStartAt(), now);
+        StudyLeaveRules.requireLeavable(study.getStatus(), StudyTimeline.leavableUntil(study), now);
         return member;
     }
 

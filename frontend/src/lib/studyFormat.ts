@@ -68,17 +68,20 @@ export function hasFinished(
 }
 
 /**
- * 시간과 상태로만 정하는 칩. 파투는 취소됨, 종료됐거나 진행 시간이 지났으면 종료, 시작했으면 진행 중.
- * 아직 시작 전이면 null (모집 중·마감은 `phaseOf`가 정한다). 내 스터디 목록처럼 모집 여부를 모르는 곳에서 쓴다.
+ * 시간과 상태로만 정하는 칩. 파투는 취소됨, 종료됐거나 진행 시간이 지났으면 종료, 시작했으면 진행 중
+ * (비대면은 지금 들어올 수 있어 "지금 열려 있음", PRD 4.14 v0.35). 아직 시작 전이면 null
+ * (모집 중·마감은 `phaseOf`가 정한다). 내 스터디 목록처럼 모집 여부를 모르는 곳에서 쓴다.
  */
 export function timePhaseOf(
   study: Pick<StudySummary, "startAt" | "durationMin"> &
-    Partial<Pick<StudyDetail, "status">>,
+    Partial<Pick<StudyDetail, "status" | "kind">>,
   now: Date,
 ): StudyPhase | null {
   if (study.status === "CANCELLED") return "CANCELLED";
   if (study.status === "ENDED" || hasFinished(study, now)) return "ENDED";
-  if (new Date(study.startAt).getTime() <= now.getTime()) return "IN_PROGRESS";
+  if (new Date(study.startAt).getTime() <= now.getTime()) {
+    return study.kind === "ONLINE" ? "OPEN_NOW" : "IN_PROGRESS";
+  }
   return null;
 }
 
@@ -88,7 +91,7 @@ export function timePhaseOf(
  */
 export function phaseOf(
   study: Pick<StudySummary, "startAt" | "durationMin" | "recruiting"> &
-    Partial<Pick<StudyDetail, "status">>,
+    Partial<Pick<StudyDetail, "status" | "kind">>,
   now: Date,
 ): StudyPhase {
   return (

@@ -106,68 +106,6 @@ class CheckinCodeIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("비대면은 주최자가 코드를 발급하면 주최자 체크인(ONLINE_HOST)이 함께 남고, 참여자는 그 코드로 출석한다")
-    void onlineHostChecksInByIssuing() {
-        long id = onlineStudy(now.plus(Duration.ofMinutes(5)));
-        addMember(id, memberId);
-
-        assertThat(issue(id, host)).hasStatusOk();
-
-        assertThat(jdbc.queryForMap(
-                        "SELECT method, result, distance_m FROM checkin WHERE study_id = ? AND user_id = ?",
-                        id,
-                        hostId))
-                .containsEntry("method", "ONLINE_HOST")
-                .containsEntry("result", "ATTENDED")
-                .containsEntry("distance_m", null);
-        assertThat(events(id, hostId)).containsExactly("ATTENDED");
-        assertThat(checkInByCode(id, member, codeOf(id)))
-                .hasStatusOk()
-                .bodyJson()
-                .extractingPath("$.result")
-                .isEqualTo("ATTENDED");
-    }
-
-    @Test
-    @DisplayName("비대면 재발급은 새 코드를 주고 주최자의 처음 체크인을 그대로 둔다. 늦게 발급하면 주최자도 지각이다")
-    void onlineReissueKeepsHostCheckin() {
-        long id = onlineStudy(now.minus(Duration.ofMinutes(15)));
-
-        issue(id, host);
-        String first = codeOf(id);
-        issue(id, host);
-
-        assertThat(checkinCount(id)).isEqualTo(1);
-        assertThat(jdbc.queryForObject(
-                        "SELECT result FROM checkin WHERE study_id = ? AND user_id = ?", String.class, id, hostId))
-                .isEqualTo("LATE");
-        assertThat(events(id, hostId)).containsExactly("LATE");
-        assertThat(codeOf(id)).isNotNull();
-        assertThat(first).matches("\\d{6}");
-    }
-
-    @Test
-    @DisplayName("비대면은 위치 체크인이 422 CHECKIN_METHOD_NOT_ALLOWED, 시간창 밖 발급은 주최자 체크인 없이 422")
-    void onlineRejectsLocationAndClosedWindow() {
-        long id = onlineStudy(now.plus(Duration.ofMinutes(5)));
-        long early = onlineStudy(now.plus(Duration.ofHours(2)));
-        addMember(id, memberId);
-
-        MvcTestResult location = mvc.post()
-                .uri("/api/v1/studies/{id}/checkins", id)
-                .cookie(member, csrf)
-                .header("X-XSRF-TOKEN", csrf.getValue())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"latitude\": 37.3, \"longitude\": 127.01, \"accuracyM\": 5}")
-                .exchange();
-
-        assertCode(location, 422, "CHECKIN_METHOD_NOT_ALLOWED");
-        assertCode(issue(early, host), 422, "CHECKIN_WINDOW_CLOSED");
-        assertThat(checkinCount(early)).isZero();
-        assertCode(checkInByCode(id, member, "123456"), 422, "HOST_NOT_CHECKED_IN");
-    }
-
-    @Test
     @DisplayName("코드 체크인도 시각 기준이 같다: 시작 10분을 넘기면 지각")
     void lateByCode() {
         long id = study(now.minus(Duration.ofMinutes(15)));

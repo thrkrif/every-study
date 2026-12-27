@@ -31,12 +31,13 @@ final class StudyCreationRules {
         List<FieldViolation> violations = checkSchedule(command.startAt(), command.durationMin(), now, properties);
         checkVenue(command, online, violations);
 
-        if (!capacityInRange(command.capacity(), properties)) {
-            violations.add(new FieldViolation(
-                    "capacity", "정원은 " + properties.capacityMin() + "~" + properties.capacityMax() + "명이어야 합니다"));
-        }
+        capacityViolation(command.kind(), command.capacity(), properties, online)
+                .ifPresent(violations::add);
         Integer rate = command.entryCriteria().minAttendanceRate();
-        if (rate != null && !properties.minAttendanceRateOptions().contains(rate)) {
+        if (rate != null && command.kind() == StudyKind.ONLINE) {
+            // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
+            violations.add(new FieldViolation("minAttendanceRate", "비대면 스터디는 입장 기준을 정할 수 없습니다"));
+        } else if (rate != null && !properties.minAttendanceRateOptions().contains(rate)) {
             violations.add(new FieldViolation(
                     "minAttendanceRate", "최소 출석률은 " + properties.minAttendanceRateOptions() + " 중 하나여야 합니다"));
         }
@@ -98,8 +99,19 @@ final class StudyCreationRules {
     }
 
     /** 정원 범위 검사. 개설과 정원 변경이 같은 규칙을 쓴다. */
-    static boolean capacityInRange(int capacity, StudyProperties properties) {
-        return capacity >= properties.capacityMin() && capacity <= properties.capacityMax();
+    /** 진행 방식의 정원 상한 (PRD 4.14 v0.35: 대면 6, 비대면 10, 설정값). */
+    static int capacityMax(StudyKind kind, StudyProperties properties, OnlineMeetingProperties online) {
+        return kind == StudyKind.ONLINE ? online.capacityMax() : properties.capacityMax();
+    }
+
+    /** 정원이 하한~진행 방식의 상한 밖이면 오류 한 건. */
+    static Optional<FieldViolation> capacityViolation(
+            StudyKind kind, int capacity, StudyProperties properties, OnlineMeetingProperties online) {
+        int max = capacityMax(kind, properties, online);
+        if (capacity >= properties.capacityMin() && capacity <= max) {
+            return Optional.empty();
+        }
+        return Optional.of(new FieldViolation("capacity", "정원은 " + properties.capacityMin() + "~" + max + "명이어야 합니다"));
     }
 
     /** 시작 시각의 KST 날짜. 종료 처리와 목록 조회의 기준이다 (DATA-MODEL 4장 {@code session_date}). */

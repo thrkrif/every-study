@@ -15,14 +15,16 @@ import {
   type CheckinMethod,
 } from "@/lib/api/checkins";
 import { isApiError } from "@/lib/api/errors";
-import { fetchStudy, type StudyDetail } from "@/lib/api/studies";
+import { fetchStudy } from "@/lib/api/studies";
 import {
   browserPosition,
   checkinErrorText,
   checkinResultLabel,
   checkinWindowOf,
+  isCheckinStudy,
   locationFailureOf,
   retryOnceOnLockTimeout,
+  type CheckinStudy,
   type GetPosition,
   type LocationFailure,
 } from "@/lib/checkin";
@@ -69,7 +71,10 @@ export function CheckinView({
   const attendance = useQuery({
     queryKey: ["attendance", studyId],
     queryFn: ({ signal }) => fetchAttendance(studyId!, signal),
-    enabled: member && study.data?.status === "ACTIVE",
+    enabled:
+      member &&
+      study.data?.status === "ACTIVE" &&
+      study.data?.kind === "OFFLINE",
   });
 
   if (studyId === undefined || isApiError(study.error, "NOT_FOUND")) {
@@ -98,6 +103,17 @@ export function CheckinView({
   if (!member) {
     return (
       <Message text="이 스터디의 참여자만 체크인할 수 있어요." {...back} />
+    );
+  }
+  if (!isCheckinStudy(data)) {
+    // 비대면은 출석 체크가 없다 (PRD 4.6 v0.35). 예전 알림·주소로 들어온 경우
+    return (
+      <Message
+        text={
+          "비대면 스터디는 체크인이 없어요.\n열려 있는 동안 회의 링크로 들어가면 돼요."
+        }
+        {...back}
+      />
     );
   }
   if (data.status !== "ACTIVE") {
@@ -134,7 +150,7 @@ function CheckinPanel({
   now,
   getPosition,
 }: {
-  study: StudyDetail;
+  study: CheckinStudy;
   attendance: AttendanceStatus;
   radiusM: number;
   now: () => Date;
@@ -251,13 +267,11 @@ function CheckinPanel({
     },
     onSuccess: (data) => {
       setIssued(data);
-      // 비대면은 첫 발급이 주최자 체크인이기도 하다
       refresh();
     },
     onError: (error) => fail(error, () => issue.mutate()),
   });
 
-  const online = study.kind === "ONLINE";
   const phase = checkinWindowOf(study, current);
   const mine = attendance.mine;
   const busy = locate.isPending || byCode.isPending || issue.isPending;
@@ -278,7 +292,7 @@ function CheckinPanel({
     </Button>
   );
 
-  /** 코드 입력. 대면은 위치를 쓸 수 없을 때, 비대면 참여자는 처음부터 쓴다 */
+  /** 코드 입력. 위치를 쓸 수 없을 때 쓴다 */
   const codeForm = (guide: string, locationRetry: boolean) => (
     <form
       className={styles.codeForm}
@@ -352,27 +366,6 @@ function CheckinPanel({
             <dd>{study.place.name}</dd>
           </div>
         )}
-        {online && (
-          <div>
-            <dt>진행</dt>
-            <dd>
-              비대면
-              {study.meetingUrl && (
-                <>
-                  {" · "}
-                  <a
-                    href={study.meetingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.link}
-                  >
-                    회의 들어가기
-                  </a>
-                </>
-              )}
-            </dd>
-          </div>
-        )}
       </dl>
 
       <section className={styles.section} aria-label="내 체크인">
@@ -403,28 +396,6 @@ function CheckinPanel({
               ? ""
               : "\n체크인하지 않았으면 노쇼 후보가 되고, 알림을 받은 뒤 이의를 신청할 수 있어요."}
           </p>
-        ) : online && host ? (
-          <>
-            <p className={styles.band}>
-              누르면 체크인되고 참여자에게 알려 줄 코드가 나와요.
-            </p>
-            {noticeLine}
-            <Button
-              variant="primary"
-              disabled={busy}
-              pending={issue.isPending}
-              pendingLabel="체크인하는 중…"
-              onClick={() => issue.mutate()}
-            >
-              체크인하고 코드 받기
-            </Button>
-            {retryButton}
-          </>
-        ) : online ? (
-          codeForm(
-            "주최자가 화상 통화에서 알려 주는 코드 6자리를 입력해 주세요.",
-            false,
-          )
         ) : codeReason === null ? (
           <>
             <p className={styles.band}>
@@ -453,11 +424,7 @@ function CheckinPanel({
           <h2 id="checkin-code" className={styles.sectionTitle}>
             체크인 코드
           </h2>
-          <p className={styles.sub}>
-            {online
-              ? "화상 통화에서 참여자에게 알려 주세요."
-              : "위치가 안 잡히는 참여자에게 보여 주세요."}
-          </p>
+          <p className={styles.sub}>위치가 안 잡히는 참여자에게 보여 주세요.</p>
           {issued && (
             <>
               <p className={`${styles.code} num`} aria-label="발급한 코드">

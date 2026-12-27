@@ -53,6 +53,9 @@ restore_env() {
 # 설정 파일 반영. Caddyfile·config.alloy 는 컨테이너가 파일 하나를 그대로 마운트하므로 새 파일로 바꾸지 않고 같은 파일에 덮어쓴다
 caddy_changed=false
 if [ -f Caddyfile ] && ! cmp -s "$SRC/Caddyfile" Caddyfile; then caddy_changed=true; fi
+# compose.yaml 이 바뀌면(로그 설정 등) 이미지가 그대로인 서비스도 다시 만들어야 새 설정이 적용된다
+compose_changed=false
+if [ ! -f compose.yaml ] || ! cmp -s "$SRC/compose.yaml" compose.yaml; then compose_changed=true; fi
 alloy_changed=false
 if [ -f config.alloy ] && ! cmp -s "$SRC/config.alloy" config.alloy; then alloy_changed=true; fi
 cp "$SRC/compose.yaml" compose.yaml
@@ -82,10 +85,11 @@ if [ "$TARGET" != config ]; then
   done
 fi
 
-# 띄우기. 백엔드·프론트 중 하나만 바꾸면 그것만 다시 만든다.
+# 띄우기. 백엔드·프론트 중 하나만 바꾸고 compose.yaml 이 그대로면 그것만 다시 만든다.
+# compose.yaml 이 바뀌면 서비스 전체를 띄워, 설정이 달라진 컨테이너를 compose 가 다시 만들게 한다.
 # 수집기 문제로 서비스 배포가 멈추지 않게, 서비스 이름을 적어 수집기를 뺀다
 up() {
-  if [ "$TARGET" = backend ] || [ "$TARGET" = frontend ]; then
+  if [ "$compose_changed" = false ] && { [ "$TARGET" = backend ] || [ "$TARGET" = frontend ]; }; then
     docker compose up -d --no-deps "$TARGET"
   else
     docker compose up -d mysql backend frontend caddy

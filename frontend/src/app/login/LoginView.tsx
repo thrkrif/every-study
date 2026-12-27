@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { SocialLoginButtons } from "@/components/SocialLoginButtons";
+import { rememberReturnTo, takeReturnTo } from "@/lib/returnTo";
 import { useSession } from "@/lib/session";
 import styles from "./LoginView.module.css";
 
@@ -13,15 +14,25 @@ export const LOGIN_ERROR_MESSAGES: Record<string, string> = {
 
 /**
  * 로그인 화면 (PRD 5장 화면 1, DESIGN 6장 로그인). 첫 화면(`/`)은 스터디 목록이다.
- * 이미 로그인했으면 온보딩 여부에 따라 온보딩 또는 목록으로 보낸다.
+ * 이미 로그인했으면 온보딩 여부에 따라 온보딩 또는 돌아갈 화면(없으면 목록)으로 보낸다.
  */
-export function LoginView({ error }: { error?: string }) {
+export function LoginView({ error, next }: { error?: string; next?: string }) {
   const session = useSession();
   const router = useRouter();
 
+  // 로그인 뒤 돌아갈 곳을 이 탭에 적어 둔다. 소셜 로그인은 서버가 목록으로 돌려보내고,
+  // 목록(ReturnAfterLogin)이 꺼내 이동한다 (PLAN T-127). next 가 없으면 지난 값을 지운다
+  useEffect(() => {
+    rememberReturnTo(next);
+  }, [next]);
+
   useEffect(() => {
     if (session.status !== "member") return;
-    router.replace(session.me.onboarded ? "/" : "/onboarding");
+    if (!session.me.onboarded) {
+      router.replace("/onboarding");
+      return;
+    }
+    router.replace(takeReturnTo() ?? "/");
   }, [session, router]);
 
   const errorMessage = error ? LOGIN_ERROR_MESSAGES[error] : undefined;

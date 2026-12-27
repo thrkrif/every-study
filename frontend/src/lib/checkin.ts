@@ -5,8 +5,22 @@ import type { StudyDetail } from "./api/studies";
 /** 체크인 시간창. 버튼 상태만 정하고, 실제 판정은 서버가 한다 (API 5장) */
 export type CheckinWindow = "before" | "open" | "closed";
 
+/** 체크인이 있는 스터디(대면). 비대면은 출석 체크가 없어 체크인 시각이 null 이다 (PRD 4.6 v0.35) */
+export type CheckinStudy = StudyDetail & {
+  checkinOpensAt: string;
+  checkinClosesAt: string;
+};
+
+export function isCheckinStudy(study: StudyDetail): study is CheckinStudy {
+  return (
+    study.kind === "OFFLINE" &&
+    study.checkinOpensAt !== null &&
+    study.checkinClosesAt !== null
+  );
+}
+
 export function checkinWindowOf(
-  study: Pick<StudyDetail, "checkinOpensAt" | "checkinClosesAt">,
+  study: Pick<CheckinStudy, "checkinOpensAt" | "checkinClosesAt">,
   now: Date,
 ): CheckinWindow {
   const at = now.getTime();
@@ -15,7 +29,7 @@ export function checkinWindowOf(
   return "closed";
 }
 
-/** 상세에서 체크인 화면으로 가는 버튼을 보일까. 참여자·주최자이고 체크인 시간 안일 때만이다 (대면·비대면 같다) */
+/** 상세에서 체크인 화면으로 가는 버튼을 보일까. 대면의 참여자·주최자이고 체크인 시간 안일 때만이다 (비대면은 체크인 없음) */
 export function showsCheckinLink(
   study: Pick<
     StudyDetail,
@@ -23,10 +37,12 @@ export function showsCheckinLink(
   >,
   now: Date,
 ): boolean {
+  const { checkinOpensAt, checkinClosesAt } = study;
+  if (checkinOpensAt === null || checkinClosesAt === null) return false;
   return (
     study.status === "ACTIVE" &&
     (study.myState === "MEMBER" || study.myState === "HOST") &&
-    checkinWindowOf(study, now) === "open"
+    checkinWindowOf({ checkinOpensAt, checkinClosesAt }, now) === "open"
   );
 }
 

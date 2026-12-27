@@ -25,6 +25,7 @@ import {
   shouldRefetchAfter,
 } from "@/lib/studyActions";
 import { showsCheckinLink } from "@/lib/checkin";
+import { loginHref } from "@/lib/returnTo";
 import { useMetaOptions, useSession } from "@/lib/session";
 import styles from "./StudyDetailView.module.css";
 
@@ -197,7 +198,7 @@ export function StudyActions({ study, now, names }: Props) {
     case "login":
       return (
         <Link
-          href="/login"
+          href={loginHref(`/studies/${study.id}`)}
           className={buttonStyles.button}
           data-variant="primary"
         >

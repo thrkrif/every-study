@@ -9,5 +9,7 @@ public enum AttendanceEventType {
     NO_SHOW_CLEARED,
     EARLY_CANCEL,
     LATE_CANCEL,
-    VOIDED
+    VOIDED,
+    /** 출석을 세지 않는 스터디의 판정을 덮는 정정 (v0.35 전 비대면, ARCHITECTURE 4.5). 분모에 들지 않는다. */
+    EXCLUDED
 }
