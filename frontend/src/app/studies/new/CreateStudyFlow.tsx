@@ -11,6 +11,7 @@ import { PlacePicker } from "@/components/PlacePicker";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
+import { DurationPicker } from "@/components/DurationPicker";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
@@ -420,7 +421,7 @@ function CreateStudyForm({
                 {errorOf("startAt")}
               </p>
             )}
-            <Stepper
+            <DurationPicker
               label="진행 시간"
               value={effectiveDuration}
               min={rules.durationMinMinutes}

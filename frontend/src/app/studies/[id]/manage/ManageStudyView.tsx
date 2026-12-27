@@ -9,6 +9,7 @@ import buttonStyles from "@/components/Button.module.css";
 import { PlacePicker } from "@/components/PlacePicker";
 import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
+import { DurationPicker } from "@/components/DurationPicker";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
@@ -493,7 +494,7 @@ function ScheduleSection({
       <p className={`${styles.picked} num`} aria-live="polite">
         {formatClock(minuteOfDay)}
       </p>
-      <Stepper
+      <DurationPicker
         label="진행 시간"
         value={effectiveDuration}
         min={rules.durationMinMinutes}
