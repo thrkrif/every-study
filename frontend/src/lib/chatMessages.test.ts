@@ -5,6 +5,7 @@ import {
   isHostChangeNotice,
   lastMessageId,
   mergeMessages,
+  tidyText,
 } from "./chatMessages";
 
 const message = (id: number, over: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -65,5 +66,12 @@ describe("채팅 메시지 목록 규칙", () => {
     expect(isHostChangeNotice(message(1, { content: "새 주최자" }))).toBe(
       false,
     );
+  });
+});
+
+describe("tidyText", () => {
+  it("앞뒤 공백을 지우고 빈 줄은 한 줄까지만 남긴다", () => {
+    expect(tidyText("  안녕\n\n\n\n\n반가워  \n")).toBe("안녕\n\n반가워");
+    expect(tidyText("a  \r\nb")).toBe("a\nb");
   });
 });

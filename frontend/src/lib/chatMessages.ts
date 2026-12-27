@@ -35,3 +35,15 @@ export function isHostChangeNotice(message: ChatMessage): boolean {
     message.kind === "SYSTEM" && (message.content ?? "").includes("새 주최자")
   );
 }
+
+/**
+ * 채팅 메시지·공지의 줄바꿈을 정리한다: 앞뒤 공백을 지우고, 빈 줄은 한 줄까지만 남긴다.
+ * 엔터를 여러 번 치면 말풍선·공지가 화면을 덮을 만큼 길어져서다 (2026-12-27 사용자 요청). 보낼 때와 보일 때 모두 쓴다.
+ */
+export function tidyText(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

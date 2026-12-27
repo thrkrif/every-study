@@ -19,13 +19,15 @@ const META = {
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",
         name: "디스코드",
         hosts: ["discord.gg", "discord.com"],
+        retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
     ],
   },
   regions: [
@@ -52,6 +54,7 @@ const META = {
     startMinuteUnit: 10,
     durationMinuteUnit: 10,
     durationMinMinutes: 30,
+    durationMaxMinutes: 720,
     minAttendanceRates: [50],
   },
   checkin: { radiusMeters: 150 },
@@ -581,6 +584,25 @@ describe("StudyDetailView", () => {
           { userId: 10, nickname: "방해꾼", trust: newcomer },
         ],
       };
+
+      it("열려 있으면 참여자에게 회의 들어가기가 주요 버튼이고, 주최자 이탈 지표는 보이지 않는다", async () => {
+        mockMember(OPEN_ONLINE);
+        renderDetail("1");
+
+        const meeting = await screen.findAllByRole("link", {
+          name: "회의 들어가기",
+        });
+        expect(
+          meeting.some(
+            (link) => link.getAttribute("data-variant") === "primary",
+          ),
+        ).toBe(true);
+        expect(screen.getByRole("link", { name: "채팅" })).toHaveAttribute(
+          "data-variant",
+          "secondary",
+        );
+        expect(screen.queryByText(/직전 이탈/)).not.toBeInTheDocument();
+      });
 
       it("열려 있으면 지금 열려 있음과 끝나는 시각까지 들어올 수 있다고 보인다", async () => {
         mockMember({ ...OPEN_ONLINE, myState: "NONE" });

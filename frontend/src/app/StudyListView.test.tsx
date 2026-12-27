@@ -16,13 +16,15 @@ const META = {
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",
         name: "디스코드",
         hosts: ["discord.gg", "discord.com"],
+        retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
     ],
   },
   regions: [
@@ -49,6 +51,7 @@ const META = {
     startMinuteUnit: 10,
     durationMinuteUnit: 10,
     durationMinMinutes: 30,
+    durationMaxMinutes: 720,
     minAttendanceRates: [50, 60, 70, 80, 90, 100],
   },
   checkin: { radiusMeters: 150 },

@@ -13,11 +13,14 @@ class OnlineMeetingPropertiesTest {
 
     private static final OnlineMeetingProperties PROPERTIES = new OnlineMeetingProperties(
             List.of(
-                    new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
-                    new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us")),
-                    new OnlineMeetingProperties.MeetingService("ZEP", "ZEP", List.of("zep.us")),
-                    new OnlineMeetingProperties.MeetingService("GOOGLE_MEET", "구글 미트", List.of("meet.google.com"))),
-            10);
+                    new OnlineMeetingProperties.MeetingService(
+                            "DISCORD", "디스코드", List.of("discord.gg", "discord.com"), false),
+                    new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"), false),
+                    new OnlineMeetingProperties.MeetingService("ZEP", "ZEP", List.of("zep.us"), false),
+                    new OnlineMeetingProperties.MeetingService(
+                            "GOOGLE_MEET", "구글 미트", List.of("meet.google.com"), true)),
+            10,
+            6);
 
     @ParameterizedTest(name = "{0} → {1}")
     @CsvSource({
@@ -25,8 +28,7 @@ class OnlineMeetingPropertiesTest {
         "https://discord.com/invite/abc, DISCORD",
         "https://zoom.us/j/123, ZOOM",
         "https://us02web.zoom.us/j/123?pwd=x, ZOOM",
-        "HTTPS://ZEP.US/play/abc, ZEP",
-        "https://meet.google.com/abc-defg-hij, GOOGLE_MEET"
+        "HTTPS://ZEP.US/play/abc, ZEP"
     })
     @DisplayName("https 이고 호스트가 목록에 있거나 그 하위 도메인이면 그 서비스다")
     void allowed(String url, String service) {
@@ -48,6 +50,15 @@ class OnlineMeetingPropertiesTest {
     @DisplayName("http, 다른 호스트, 비슷하게 꾸민 호스트, 계정 정보가 든 링크, 주소가 아닌 값은 받지 않는다")
     void rejected(String url) {
         assertThat(PROPERTIES.serviceOf(url)).isEmpty();
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("더 받지 않는 서비스(구글 미트)의 링크는 받지 않고, 받는 서비스 목록에서도 빠진다")
+    void retiredServiceIsNotAccepted() {
+        assertThat(PROPERTIES.serviceOf("https://meet.google.com/abc-defg-hij")).isEmpty();
+        assertThat(PROPERTIES.accepting())
+                .extracting(OnlineMeetingProperties.MeetingService::code)
+                .containsExactly("DISCORD", "ZOOM", "ZEP");
     }
 
     @ParameterizedTest

@@ -21,13 +21,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 class StudyCreationRulesTest {
 
     private static final StudyProperties PROPERTIES =
-            new StudyProperties(2, 6, 14, 10, 10, 30, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
+            new StudyProperties(2, 6, 14, 10, 10, 30, 720, List.of(50, 60, 70, 80, 90, 100), 10, 30, 180);
 
     static final OnlineMeetingProperties ONLINE = new OnlineMeetingProperties(
             List.of(
-                    new OnlineMeetingProperties.MeetingService("DISCORD", "디스코드", List.of("discord.gg", "discord.com")),
-                    new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"))),
-            10);
+                    new OnlineMeetingProperties.MeetingService(
+                            "DISCORD", "디스코드", List.of("discord.gg", "discord.com"), false),
+                    new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"), false)),
+            10,
+            6);
 
     private static CreateStudyCommand online(Study.Place place, String meetingUrl) {
         return new CreateStudyCommand(
@@ -39,6 +41,21 @@ class StudyCreationRulesTest {
                 place,
                 meetingUrl,
                 Instant.parse("2026-11-12T01:00:00Z"),
+                60,
+                4,
+                new Study.EntryCriteria(null));
+    }
+
+    private static CreateStudyCommand onlineAt(String startAt) {
+        return new CreateStudyCommand(
+                StudyKind.ONLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                null,
+                "https://discord.gg/abc",
+                Instant.parse(startAt),
                 60,
                 4,
                 new Study.EntryCriteria(null));
@@ -95,6 +112,13 @@ class StudyCreationRulesTest {
         }
 
         @Test
+        @DisplayName("비대면은 오늘부터 6일 뒤(17일 KST)까지만 받는다. 초대 링크가 만료되기 전에 열리게 한다")
+        void onlineHasShorterOpenableRange() {
+            assertThat(violatedFields(onlineAt("2026-11-17T14:50:00Z"))).doesNotContain("startAt");
+            assertThat(violatedFields(onlineAt("2026-11-17T15:00:00Z"))).containsExactly("startAt");
+        }
+
+        @Test
         @DisplayName("마지막 날 다음 날(26일 00:00 KST)은 거절한다")
         void rejectsDayAfterLastOpenableDay() {
             assertThat(violatedFields(command("2026-11-25T15:00:00Z", 30, 4, null)))
@@ -128,17 +152,17 @@ class StudyCreationRulesTest {
     class Duration {
 
         @Test
-        @DisplayName("자정(24:00 KST)에 끝나는 것까지 받는다")
-        void acceptsEndingAtMidnight() {
-            // 22:00 KST 시작 + 120분 = 24:00
-            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 120, 4, null)))
+        @DisplayName("자정을 넘겨도 12시간까지는 받는다")
+        void acceptsCrossingMidnightUpToMax() {
+            // 22:00 KST 시작 + 720분 = 다음날 10:00
+            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 720, 4, null)))
                     .isEmpty();
         }
 
         @Test
-        @DisplayName("자정을 넘기면 거절한다")
-        void rejectsCrossingMidnight() {
-            assertThat(violatedFields(command("2026-11-12T13:00:00Z", 130, 4, null)))
+        @DisplayName("12시간을 넘기면 거절한다")
+        void rejectsLongerThanMax() {
+            assertThat(violatedFields(command("2026-11-12T01:00:00Z", 730, 4, null)))
                     .containsExactly("durationMin");
         }
 

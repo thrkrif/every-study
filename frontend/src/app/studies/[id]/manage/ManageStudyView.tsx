@@ -3,12 +3,14 @@
 import { meetingServiceNames, meetingServiceOf } from "@/lib/meeting";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
 import { PlacePicker } from "@/components/PlacePicker";
 import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
+import { DurationPicker } from "@/components/DurationPicker";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
@@ -16,12 +18,13 @@ import { isApiError } from "@/lib/api/errors";
 import {
   changeStudyCapacity,
   fetchStudy,
+  leaveStudy,
   updateStudy,
   type StudyDetail,
 } from "@/lib/api/studies";
 import type { PlaceResult } from "@/lib/kakaoMap";
 import { useMetaOptions, useSession } from "@/lib/session";
-import { manageErrorText } from "@/lib/studyActions";
+import { canCancelStudy, manageErrorText } from "@/lib/studyActions";
 import { formatLongWhen, nicknameOf } from "@/lib/studyFormat";
 import {
   DESCRIPTION_MAX,
@@ -31,7 +34,6 @@ import {
   formatClock,
   formatDuration,
   isPastStart,
-  maxDuration,
   titleProblem,
   toStartAt,
   type StudyRules,
@@ -106,9 +108,13 @@ export function ManageStudyView({ id, searchPlaces, now }: Props) {
     <ManageForm
       study={data}
       rules={
-        // 비대면은 정원 상한이 따로 있다 (PRD 4.14 v0.35)
+        // 비대면은 정원 상한(PRD 4.14 v0.35)과 개설 범위(PRD 4.2 v0.38)가 따로 있다
         data.kind === "ONLINE"
-          ? { ...meta.data.study, capacityMax: meta.data.online.capacityMax }
+          ? {
+              ...meta.data.study,
+              capacityMax: meta.data.online.capacityMax,
+              openableDays: meta.data.online.openableDays,
+            }
           : meta.data.study
       }
       searchPlaces={searchPlaces}
@@ -147,7 +153,7 @@ function ManageForm({
 
       <TextSection study={study} onSaved={refresh} />
       {study.kind === "ONLINE" && (
-        <MeetingSection study={study} onSaved={refresh} />
+        <MeetingSection study={study} now={now} onSaved={refresh} />
       )}
       <ScheduleSection
         study={study}
@@ -180,6 +186,8 @@ function ManageForm({
           ))}
         </ul>
       </Section>
+
+      {canCancelStudy(study, now()) && <CancelSection study={study} />}
     </main>
   );
 }
@@ -299,9 +307,11 @@ function TextSection({
 /** 비대면 회의 링크: 참여자가 있어도 언제든 바꿀 수 있다 (PRD 4.2) */
 function MeetingSection({
   study,
+  now,
   onSaved,
 }: {
   study: StudyDetail;
+  now: () => Date;
   onSaved: (data: StudyDetail) => void;
 }) {
   const meta = useMetaOptions();
@@ -319,6 +329,17 @@ function MeetingSection({
     : meetingServiceOf(url, services)
       ? undefined
       : `${meetingServiceNames(services)}의 https 링크만 넣을 수 있어요.`;
+  // 참여자가 있으면 링크를 못 바꾼다. 참여자를 서로 다른 방으로 나누지 못하게 하기 위해서다 (PRD 4.2 v0.38)
+  if (!study.scheduleEditable) {
+    return (
+      <Section title="회의 링크">
+        <p className={styles.lockedLink}>{study.meetingUrl}</p>
+        <p className={styles.band} role="note">
+          {lockedText(study, now(), "회의 링크는")}
+        </p>
+      </Section>
+    );
+  }
   return (
     <Section title="회의 링크">
       <TextField
@@ -330,7 +351,7 @@ function MeetingSection({
           setUrl(value);
           setSaved(null);
         }}
-        hint="참여가 확정된 사람에게만 보여요. 바꾸면 바로 반영돼요."
+        hint="참여가 확정된 사람에게만 보여요. 참여자가 생기면 바꿀 수 없어요."
         error={touched ? problem : undefined}
       />
       <ResultLine saved={saved} />
@@ -349,6 +370,24 @@ function MeetingSection({
       </Button>
     </Section>
   );
+}
+
+/**
+ * 일정·장소·회의 링크를 못 바꾸는 이유와 할 일 (PRD 4.2). "참여자가 있거나 이미 시작해서"처럼 뭉뚱그리지 않고 지금 이유를
+ * 말한다. 혼자면 알릴 사람이 없으니 취소나 새로 만들기를, 참여자가 있으면 알리고 나가기를 안내한다.
+ */
+function lockedText(study: StudyDetail, now: Date, what: string): string {
+  const started = now.getTime() >= new Date(study.startAt).getTime();
+  const alone = study.memberCount <= 1;
+  const reason = started ? "이미 시작해서" : "참여자가 있어서";
+  const next = alone
+    ? canCancelStudy(study, now)
+      ? "바꾸려면 아래에서 스터디를 취소하고 새로 만들어 주세요."
+      : "바꾸려면 새 스터디를 만들어 주세요."
+    : study.kind === "ONLINE"
+      ? "바꾸려면 채팅방에 알리고 나간 뒤 새 스터디를 만들어 주세요."
+      : "바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.";
+  return `${reason} ${what} 바꿀 수 없어요.\n${next}`;
 }
 
 /** KST 날짜·시각을 화면 입력값(날짜, 오전/오후, 시, 분)으로 나눈다 */
@@ -423,7 +462,7 @@ function ScheduleSection({
         </p>
         {study.place && <p className={styles.sub}>{study.place.name}</p>}
         <p className={styles.band} role="note">
-          {`참여자가 있거나 이미 시작해서 ${online ? "일정은" : "일정·장소는"} 바꿀 수 없어요.\n일정을 바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.`}
+          {lockedText(study, now(), online ? "일정은" : "일정·장소는")}
         </p>
         <Link
           href="/studies/new"
@@ -438,7 +477,7 @@ function ScheduleSection({
 
   const minuteOfDay =
     ((hour12 % 12) + (period === "PM" ? 12 : 0)) * 60 + minute;
-  const durationMax = maxDuration(minuteOfDay);
+  const durationMax = rules.durationMaxMinutes;
   const effectiveDuration = Math.min(duration, durationMax);
 
   const save = () => {
@@ -493,11 +532,11 @@ function ScheduleSection({
       <p className={`${styles.picked} num`} aria-live="polite">
         {formatClock(minuteOfDay)}
       </p>
-      <Stepper
+      <DurationPicker
         label="진행 시간"
         value={effectiveDuration}
         min={rules.durationMinMinutes}
-        max={Math.max(rules.durationMinMinutes, durationMax)}
+        max={durationMax}
         step={rules.durationMinuteUnit}
         format={formatDuration}
         onChange={edit(setDuration)}
@@ -571,6 +610,61 @@ function CapacitySection({
       >
         정원 바꾸기
       </Button>
+    </Section>
+  );
+}
+
+/**
+ * 주최자 혼자일 때 스터디 취소 (PRD 4.13A). 서버는 주최자 나가기와 같고(남은 참여자가 없으면 파투) 기록·감점이 없다.
+ * 링크나 설정을 잘못 넣었을 때 아무도 없으면 고치거나 취소하고, 참여자가 있으면 나가서 새로 만든다 (PRD 4.2 v0.38).
+ */
+function CancelSection({ study }: { study: StudyDetail }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const cancel = useMutation({
+    mutationFn: () => leaveStudy(study.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["study", study.id] });
+      router.push(`/studies/${study.id}`);
+    },
+  });
+  return (
+    <Section title="스터디 취소">
+      <p className={styles.sub}>
+        {
+          "아직 참여자가 없어 지금 취소하면 스터디가 바로 없어져요.\n기록이나 감점은 없어요."
+        }
+      </p>
+      {confirming ? (
+        <div role="alertdialog" aria-label="스터디를 취소할까요?">
+          <p className={styles.sub}>스터디를 취소할까요?</p>
+          {cancel.isError && (
+            <p role="alert" className={styles.sub}>
+              {manageErrorText(cancel.error, study.memberCount)}
+            </p>
+          )}
+          <Button
+            variant="secondary"
+            disabled={cancel.isPending}
+            onClick={() => setConfirming(false)}
+          >
+            돌아가기
+          </Button>
+          <Button
+            variant="primary"
+            pending={cancel.isPending}
+            pendingLabel="취소하는 중…"
+            onClick={() => cancel.mutate()}
+          >
+            스터디 취소
+          </Button>
+        </div>
+      ) : (
+        <Button variant="secondary" onClick={() => setConfirming(true)}>
+          스터디 취소하기
+        </Button>
+      )}
     </Section>
   );
 }

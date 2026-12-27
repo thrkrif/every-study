@@ -30,16 +30,31 @@ export type MetaOptions = {
     startMinuteUnit: number;
     durationMinuteUnit: number;
     durationMinMinutes: number;
+    /** 진행 시간 최대값(분). 자정을 넘겨도 된다 (PRD 4.2 v0.36) */
+    durationMaxMinutes: number;
     minAttendanceRates: number[];
   };
   checkin: { radiusMeters: number };
   /** 비대면 회의 링크로 받는 서비스 (PRD 4.2) */
   /** 비대면 정원 상한(주최자 포함, PRD 4.14 v0.35)과 받는 회의 서비스 */
-  online: { capacityMax: number; meetingServices: MeetingService[] };
+  online: {
+    capacityMax: number;
+    meetingServices: MeetingService[];
+    /** 비대면 개설 가능 범위. 오늘부터 며칠 뒤까지 (PRD 4.2 v0.38). 대면은 `study.openableDays` */
+    openableDays: number;
+  };
 };
 
-/** 회의 서비스 하나. 링크 호스트가 `hosts` 중 하나이거나 그 하위 도메인이면 이 서비스다 */
-export type MeetingService = { code: string; name: string; hosts: string[] };
+/**
+ * 회의 서비스 하나. 링크 호스트가 `hosts` 중 하나이거나 그 하위 도메인이면 이 서비스다.
+ * `retired` 면 더 받지 않는 서비스로, 지난 스터디의 이름 표시에만 쓴다 (PRD 4.2 v0.37: 구글 미트)
+ */
+export type MeetingService = {
+  code: string;
+  name: string;
+  hosts: string[];
+  retired: boolean;
+};
 
 export function fetchMetaOptions(signal?: AbortSignal): Promise<MetaOptions> {
   return apiFetch<MetaOptions>("/meta/options", { signal });

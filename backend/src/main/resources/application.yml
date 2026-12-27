@@ -99,6 +99,7 @@ everystudy:
     start-minute-unit: 10
     duration-minute-unit: 10
     duration-min-minutes: 30
+    duration-max-minutes: 720   # PRD 4.2 진행 시간 최대 12시간. 자정을 넘겨도 된다 (v0.36)
     min-attendance-rate-options: 50, 60, 70, 80, 90, 100
     # 체크인 시간창 (PRD 4.6). 신청·대기는 체크인 오픈에 닫힌다 (PRD 4.14)
     checkin-opens-before-minutes: 10
@@ -111,6 +112,7 @@ everystudy:
     # 비대면 회의 링크로 받는 서비스 (PRD 4.2). 호스트 자신 또는 그 하위 도메인을 받는다. 서비스를 더하려면 여기만 바꾼다
     online:
       capacity-max: 10   # 비대면 정원 상한(주최자 포함, PRD 4.14 v0.35). 대면은 위 capacity-max
+      openable-days: 6   # 비대면 개설 범위: 오늘부터 6일 뒤까지(오늘 포함 7일, PRD 4.2 v0.38). 초대 링크 만료(디스코드 기본 7일) 전에 열린다
       meeting-services:
         - code: DISCORD
           name: 디스코드
@@ -121,9 +123,11 @@ everystudy:
         - code: ZEP
           name: ZEP
           hosts: [zep.us]
+        # 더 받지 않는다 (PRD 4.2 v0.37). 이미 만든 스터디의 이름 표시에만 남긴다
         - code: GOOGLE_MEET
           name: 구글 미트
           hosts: [meet.google.com]
+          retired: true
   attendance:
     checkin-radius-meters: 150   # PRD 4.6
     attended-within-minutes: 10  # PRD 4.6: 시작 후 10분까지는 출석, 그 뒤 체크인 마감까지는 지각

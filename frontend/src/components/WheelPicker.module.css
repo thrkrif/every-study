@@ -1,0 +1,178 @@
+/* 휠 선택 (DESIGN 5장). 시트 모양은 RegionSheet 와 같다 */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  font-weight: var(--text-label-weight);
+  color: var(--color-ink-sub);
+}
+
+/* 입력칸(TextField·TimeSelect)과 같은 높이·윤곽선 */
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--button-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 0;
+  border-color: var(--color-primary);
+}
+
+.placeholder {
+  color: var(--color-ink-sub);
+}
+
+.caret {
+  color: var(--color-ink-sub);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(15 23 42 / 0.4);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--form-max-width);
+  padding: var(--space-5) var(--page-gutter)
+    calc(var(--space-5) + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: var(--color-surface);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: 700;
+}
+
+.close {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 0;
+  background: none;
+  color: var(--color-ink-sub);
+  font-size: var(--text-heading-size);
+  cursor: pointer;
+}
+
+.preview {
+  text-align: center;
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: var(--text-heading-weight);
+}
+
+/* 다섯 줄이 보이고 가운데 줄이 고른 값이다 */
+.wheels {
+  --wheel-item: 44px;
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  height: calc(var(--wheel-item) * 5);
+}
+
+.band {
+  position: absolute;
+  inset: calc(var(--wheel-item) * 2) 0 auto;
+  height: var(--wheel-item);
+  border-radius: var(--radius-control);
+  background: var(--color-neutral-bg);
+  pointer-events: none;
+}
+
+.wheel {
+  position: relative;
+  margin: 0;
+  padding: calc(var(--wheel-item) * 2) 0;
+  list-style: none;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* 위아래 끝을 흐리게 해 굴릴 수 있다는 것을 보인다 */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 30%,
+    #000 70%,
+    transparent
+  );
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--wheel-item);
+  scroll-snap-align: center;
+  color: var(--color-ink-sub);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.item[aria-selected="true"] {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.help {
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  color: var(--color-ink-sub);
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .backdrop {
+    align-items: center;
+  }
+
+  .sheet {
+    border-radius: 16px;
+  }
+}

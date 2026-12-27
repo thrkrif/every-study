@@ -61,6 +61,11 @@
   font-weight: 700;
 }
 
+.lockedLink {
+  overflow-wrap: anywhere;
+  color: var(--color-ink-sub);
+}
+
 .picked {
   font-weight: var(--text-heading-weight);
 }

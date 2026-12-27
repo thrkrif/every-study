@@ -18,6 +18,7 @@ export type StudyRules = {
   startMinuteUnit: number;
   durationMinuteUnit: number;
   durationMinMinutes: number;
+  durationMaxMinutes: number;
   minAttendanceRates: number[];
 };
 
@@ -62,11 +63,6 @@ export function isPastStart(
   now: Date,
 ): boolean {
   return new Date(toStartAt(date, minuteOfDay)).getTime() <= now.getTime();
-}
-
-/** 시작한 날 안에 끝나야 하므로(자정까지 허용) 고를 수 있는 최대 진행 시간. */
-export function maxDuration(minuteOfDay: number): number {
-  return 24 * 60 - minuteOfDay;
 }
 
 export function formatClock(minuteOfDay: number): string {
@@ -144,11 +140,12 @@ export function descriptionProblem(raw: string): string | undefined {
 
 export type CreateStep =
   "about" | "topic" | "schedule" | "place" | "people" | "review";
+// 진행 방식(장소 단계)을 일시보다 먼저 고른다. 비대면은 개설 범위가 짧아 날짜 목록이 달라진다 (PRD 4.2 v0.38)
 export const CREATE_STEPS: readonly CreateStep[] = [
   "about",
   "topic",
-  "schedule",
   "place",
+  "schedule",
   "people",
   "review",
 ];

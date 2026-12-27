@@ -16,6 +16,7 @@ import org.springframework.validation.annotation.Validated;
  * @param startMinuteUnit          시작 시각의 분 단위 (10 이면 09:00, 09:10 …)
  * @param durationMinuteUnit       진행 시간의 분 단위
  * @param durationMinMinutes       진행 시간 최소값(분)
+ * @param durationMaxMinutes       진행 시간 최대값(분). 자정을 넘겨도 되고 이 길이까지다 (PRD 4.2 v0.36)
  * @param minAttendanceRateOptions 입장 기준 "최소 출석률"로 고를 수 있는 값(%). 기준 없음은 따로 고른다 (PRD 4.7)
  * @param checkinOpensBeforeMinutes 체크인 오픈 = 시작 몇 분 전. 신청과 대기도 이때 닫힌다 (PRD 4.6·4.14)
  * @param checkinClosesAfterMinutes 체크인 마감 = 시작 몇 분 뒤 (PRD 4.6)
@@ -30,6 +31,7 @@ public record StudyProperties(
         @Min(1) @DefaultValue("10") int startMinuteUnit,
         @Min(1) @DefaultValue("10") int durationMinuteUnit,
         @Min(1) @DefaultValue("30") int durationMinMinutes,
+        @Min(1) @DefaultValue("720") int durationMaxMinutes,
 
         @NotEmpty @DefaultValue({"50", "60", "70", "80", "90", "100"})
         List<Integer> minAttendanceRateOptions,

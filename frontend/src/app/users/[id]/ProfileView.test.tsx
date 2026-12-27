@@ -10,13 +10,15 @@ const META = {
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",
         name: "디스코드",
         hosts: ["discord.gg", "discord.com"],
+        retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
     ],
   },
   regions: [

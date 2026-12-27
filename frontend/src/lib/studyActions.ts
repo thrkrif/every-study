@@ -109,7 +109,7 @@ export function actionOf(context: ActionContext): StudyAction {
       text: !started
         ? "내가 주최하는 스터디예요."
         : online
-          ? "지금 열려 있어요.\n나가면 남은 분이 주최를 이어받아요."
+          ? "지금 열려 있어요."
           : "지금 진행 중이에요.\n나가도 모임은 계속돼요.",
     };
   }
@@ -175,7 +175,12 @@ export function actionOf(context: ActionContext): StudyAction {
  */
 export function actionErrorText(
   error: unknown,
-  criteria: { minRate: number | null; myRate: number | null } = {
+  criteria: {
+    minRate: number | null;
+    myRate: number | null;
+    /** 비대면은 시작 뒤에도 나갈 수 있어 "끝난" 경우만 막힌다 */
+    online?: boolean;
+  } = {
     minRate: null,
     myRate: null,
   },
@@ -205,7 +210,9 @@ export function actionErrorText(
     case "ONBOARDING_REQUIRED":
       return "닉네임·직군·지역을 먼저 입력해 주세요.";
     case "SESSION_STARTED":
-      return "이미 시작했거나 끝난 스터디라 나갈 수 없어요.";
+      return criteria.online
+        ? "끝난 스터디라 나갈 수 없어요."
+        : "이미 시작했거나 끝난 스터디라 나갈 수 없어요.";
     case "STUDY_CLOSED":
       return "끝났거나 열리지 않은 스터디예요.";
     case "LOCK_TIMEOUT":
@@ -318,8 +325,16 @@ function hostLeaveText(
       confirm: "나가기",
     };
   }
+  if (online) {
+    // 비대면은 주최자가 나가도 회의방은 그대로라 승계를 굳이 설명하지 않는다 (2026-12-27 사용자 요청)
+    return {
+      title: "나갈까요?",
+      lines: ["기록이나 감점은 없어요."],
+      confirm: "나가기",
+    };
+  }
   const lines = [
-    `남은 참여자 중 한 명이 무작위로 새 주최자가 돼요.\n일정과 ${online ? "회의 링크" : "장소"}는 그대로예요.`,
+    "주최자가 나가면 남은 사람 중 한 명이 무작위로 주최자가 돼요.\n일정과 장소는 그대로예요.",
   ];
   if (penaltyApplies) {
     lines.push("시작 3시간 안이라 주최자 지표에 -1점이 기록돼요.");
@@ -332,13 +347,16 @@ function hostLeaveText(
 }
 
 /** 나가기를 마친 뒤 알릴 한 줄 */
-export function leftNotice(result: {
-  cancelType?: CancelType;
-  outcome?: HostOutcome;
-}): string {
+export function leftNotice(
+  result: {
+    cancelType?: CancelType;
+    outcome?: HostOutcome;
+  },
+  online = false,
+): string {
   switch (result.outcome) {
     case "TRANSFERRED":
-      return "나갔어요.\n새 주최자가 정해졌어요.";
+      return online ? "나갔어요." : "나갔어요.\n새 주최자가 정해졌어요.";
     case "CANCELLED":
       return "스터디를 취소했어요.";
     case "LEFT_AFTER_START":
@@ -402,4 +420,21 @@ export function kickErrorText(error: unknown): string {
     default:
       return "잠시 뒤 다시 시도해 주세요.";
   }
+}
+
+/**
+ * 주최자가 스터디를 취소할 수 있는가: 나 말고 참여자가 없고, 나가면 파투되는 때(대면은 시작 전, 비대면은 끝나기 전).
+ * 서버는 주최자 나가기로 처리한다 (PRD 4.13A, API 4장). 관리 화면의 "스터디 취소"와 상세의 버튼 이름에 쓴다.
+ */
+export function canCancelStudy(
+  study: Pick<
+    StudyDetail,
+    "myState" | "memberCount" | "status" | "kind" | "joinClosesAt" | "startAt"
+  >,
+  now: Date,
+): boolean {
+  if (study.myState !== "HOST" || study.memberCount > 1) return false;
+  if (study.status !== "ACTIVE") return false;
+  const until = study.kind === "ONLINE" ? study.joinClosesAt : study.startAt;
+  return now.getTime() < new Date(until).getTime();
 }

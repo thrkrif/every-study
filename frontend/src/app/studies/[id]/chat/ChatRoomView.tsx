@@ -25,6 +25,7 @@ import { formatWhen } from "@/lib/studyFormat";
 import {
   blockedSenders,
   isHostChangeNotice,
+  tidyText,
   lastMessageId,
   mergeMessages,
 } from "@/lib/chatMessages";
@@ -359,7 +360,7 @@ function ChatRoom({
   };
 
   const send = () => {
-    const content = draft.trim();
+    const content = tidyText(draft);
     if (content.length === 0 || content.length > CHAT_MESSAGE_MAX) return;
     setSendError(null);
     socketRef.current?.send(content);
@@ -543,7 +544,7 @@ function MessageRow({
         className={styles.bubble}
         data-muted={hiddenText ? true : undefined}
       >
-        {hiddenText ?? message.content}
+        {hiddenText ?? tidyText(message.content ?? "")}
       </span>
       <span className={`${styles.time} num`}>
         {formatClockOf(message.createdAt)}
@@ -584,12 +585,14 @@ function NoticeSection({
   onSaved: (notice: ChatNotice) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  // 공지는 접어 두고 한 줄만 보인다. 줄이 많으면 대화 칸을 덮어 버려서다 (2026-12-27 사용자 요청)
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
-    const content = text.trim();
+    const content = tidyText(text);
     if (content.length === 0 || content.length > CHAT_NOTICE_MAX) {
       setError(`공지는 1자 이상 ${CHAT_NOTICE_MAX}자 이하로 적어 주세요.`);
       return;
@@ -645,25 +648,55 @@ function NoticeSection({
         </form>
       ) : (
         <>
-          <p className={styles.noticeText}>
-            {notice ? (
-              <>
-                <span className={styles.noticeLabel}>공지</span>{" "}
-                {notice.content}
-              </>
-            ) : (
-              "고정한 공지가 없어요."
-            )}
-          </p>
-          {isHost && (
-            <Button
-              onClick={() => {
-                setText(notice?.content ?? "");
-                setEditing(true);
-              }}
-            >
-              {notice ? "공지 수정" : "공지 쓰기"}
-            </Button>
+          {notice ? (
+            <div className={styles.noticeRow}>
+              <button
+                type="button"
+                className={styles.noticeToggle}
+                aria-expanded={open}
+                onClick={() => setOpen((value) => !value)}
+              >
+                <span className={styles.noticeLabel}>공지</span>
+                <span
+                  className={open ? styles.noticeText : styles.noticePreview}
+                >
+                  {tidyText(notice.content)}
+                </span>
+                <span className={styles.noticeChevron} aria-hidden="true">
+                  {open ? "▴" : "▾"}
+                </span>
+                <span className="visually-hidden">
+                  {open ? "공지 접기" : "공지 펼치기"}
+                </span>
+              </button>
+              {isHost && (
+                <Button
+                  variant="text"
+                  className={styles.noticeEdit}
+                  aria-label="공지 수정"
+                  onClick={() => {
+                    setText(notice.content);
+                    setEditing(true);
+                  }}
+                >
+                  수정
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <p className={styles.noticeText}>고정한 공지가 없어요.</p>
+              {isHost && (
+                <Button
+                  onClick={() => {
+                    setText("");
+                    setEditing(true);
+                  }}
+                >
+                  공지 쓰기
+                </Button>
+              )}
+            </>
           )}
         </>
       )}

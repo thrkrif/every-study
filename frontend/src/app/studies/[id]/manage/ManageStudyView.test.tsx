@@ -1,9 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within, waitFor } from "@testing-library/react";
+import { pickWheel } from "@/components/wheelTesting";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ManageStudyView } from "./ManageStudyView";
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn() }),
+}));
 vi.mock("@/lib/kakaoMap", async (original) => ({
   ...(await original<typeof import("@/lib/kakaoMap")>()),
   loadKakaoMaps: () => Promise.reject(new Error("테스트에는 지도가 없다")),
@@ -18,13 +23,15 @@ const META = {
   jobs: [{ code: "IT", name: "IT·개발", children: [] }],
   online: {
     capacityMax: 10,
+    openableDays: 6,
     meetingServices: [
       {
         code: "DISCORD",
         name: "디스코드",
         hosts: ["discord.gg", "discord.com"],
+        retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"] },
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
     ],
   },
   regions: [],
@@ -35,6 +42,7 @@ const META = {
     startMinuteUnit: 10,
     durationMinuteUnit: 10,
     durationMinMinutes: 30,
+    durationMaxMinutes: 720,
     minAttendanceRates: [50],
   },
   checkin: { radiusMeters: 150 },
@@ -221,18 +229,11 @@ describe("ManageStudyView", () => {
       await screen.findByRole("combobox", { name: "날짜" }),
       "2026-11-21",
     );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "오전/오후" }),
-      "AM",
-    );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "시" }),
-      "10",
-    );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "분" }),
-      "30",
-    );
+    await pickWheel(userEvent, "시작 시각", {
+      "오전/오후": "오전",
+      시: "10시",
+      분: "30분",
+    });
     await userEvent.click(
       screen.getByRole("button", { name: "일정·장소 저장" }),
     );
@@ -256,14 +257,7 @@ describe("ManageStudyView", () => {
       await screen.findByRole("combobox", { name: "날짜" }),
       "2026-11-18",
     );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "오전/오후" }),
-      "AM",
-    );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "시" }),
-      "9",
-    );
+    await pickWheel(userEvent, "시작 시각", { "오전/오후": "오전", 시: "9시" });
     await userEvent.click(
       screen.getByRole("button", { name: "일정·장소 저장" }),
     );
@@ -318,6 +312,10 @@ describe("ManageStudyView", () => {
       place: null,
       meetingService: "DISCORD",
       meetingUrl: "https://discord.gg/old",
+      // 주최자 혼자일 때만 링크를 고친다 (PRD 4.2 v0.38)
+      scheduleEditable: true,
+      memberCount: 1,
+      members: [],
     };
     mock(online, (path, method) =>
       path === "/studies/1" && method === "PATCH"
@@ -446,5 +444,56 @@ describe("ManageStudyView", () => {
     await waitFor(() =>
       expect(screen.getByText("스터디를 찾을 수 없어요.")).toBeInTheDocument(),
     );
+  });
+
+  it("비대면에 참여자가 있으면 회의 링크를 바꿀 수 없다고 안내한다 (PRD 4.2 v0.38)", async () => {
+    mock({
+      ...DETAIL,
+      kind: "ONLINE",
+      districtCode: null,
+      place: null,
+      meetingService: "DISCORD",
+      meetingUrl: "https://discord.gg/old",
+    });
+    renderManage();
+
+    expect(
+      await screen.findByText(/참여자가 있어서 회의 링크는 바꿀 수 없어요/),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("회의 링크")).not.toBeInTheDocument();
+    expect(screen.getByText("https://discord.gg/old")).toBeInTheDocument();
+  });
+
+  it("주최자 혼자이고 시작 전이면 확인 창을 거쳐 스터디를 취소하고 상세로 간다", async () => {
+    mock(
+      { ...DETAIL, scheduleEditable: true, memberCount: 1, members: [] },
+      (path, method) =>
+        path === "/studies/1/members/me" && method === "DELETE"
+          ? json(200, { outcome: "CANCELLED" })
+          : undefined,
+    );
+    renderManage();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "스터디 취소하기" }),
+    );
+    const dialog = screen.getByRole("alertdialog", {
+      name: "스터디를 취소할까요?",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "스터디 취소" }),
+    );
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/studies/1"));
+    expect(calls("DELETE", "/studies/1/members/me")).toHaveLength(1);
+  });
+
+  it("참여자가 있으면 스터디 취소가 없다", async () => {
+    mock(DETAIL);
+    renderManage();
+    await screen.findByRole("heading", { name: "스터디 관리" });
+    expect(
+      screen.queryByRole("button", { name: "스터디 취소하기" }),
+    ).not.toBeInTheDocument();
   });
 });

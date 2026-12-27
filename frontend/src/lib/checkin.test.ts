@@ -104,13 +104,13 @@ describe("checkinErrorText", () => {
     ).toContain("주최자");
   });
 
-  it("비대면의 위치 체크인 거절은 코드로 체크인하라고 안내한다", () => {
+  it("비대면의 체크인 거절은 비대면에는 체크인이 없다고 안내한다", () => {
     expect(
       checkinErrorText(
         new ApiError({ status: 422, code: "CHECKIN_METHOD_NOT_ALLOWED" }),
         150,
       ),
-    ).toContain("코드로 체크인");
+    ).toContain("체크인이 없어요");
   });
 
   it("모르는 오류는 다시 시도하라고 한다", () => {

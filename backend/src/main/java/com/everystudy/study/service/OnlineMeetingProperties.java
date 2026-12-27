@@ -18,38 +18,48 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param meetingServices 화면 순서. 코드는 {@code study.meeting_service} 에 저장된다
  * @param capacityMax     비대면 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 하한은 {@link StudyProperties#capacityMin()}
+ * @param openableDays    비대면 개설 가능 범위. 오늘(KST)부터 며칠 뒤까지 (PRD 4.2 v0.38: 6이면 오늘 포함 7일). 회의 초대
+ *                        링크가 만료되기 전에 열리게 대면보다 짧다
  */
 @Validated
 @ConfigurationProperties("everystudy.study.online")
 public record OnlineMeetingProperties(
         @NotEmpty @Valid List<MeetingService> meetingServices,
-        @Min(2) @DefaultValue("10") int capacityMax) {
+        @Min(2) @DefaultValue("10") int capacityMax,
+        @Min(0) @DefaultValue("6") int openableDays) {
 
     /**
      * 회의 서비스 하나.
      *
      * @param code  저장·응답 코드 (예: {@code DISCORD})
      * @param name  화면 이름 (예: 디스코드)
-     * @param hosts 받는 호스트 (예: {@code discord.gg}). 하위 도메인도 받는다
+     * @param hosts   받는 호스트 (예: {@code discord.gg}). 하위 도메인도 받는다
+     * @param retired 더 받지 않는 서비스. 새 링크로는 고를 수 없고, 이미 저장된 스터디의 이름 표시에만 쓴다 (PRD 4.2 v0.37: 구글 미트)
      */
     public record MeetingService(
             @NotBlank String code,
             @NotBlank String name,
-            @NotEmpty List<String> hosts) {}
+            @NotEmpty List<String> hosts,
+            @DefaultValue("false") boolean retired) {}
 
     /**
-     * 링크의 회의 서비스 코드. {@code https} 이고 호스트가 목록에 있어야 한다.
+     * 링크의 회의 서비스 코드. {@code https} 이고 호스트가 받는 서비스({@code retired} 가 아닌 것)의 목록에 있어야 한다.
      *
      * @return 받을 수 없는 링크면 빈 값
      */
     public Optional<String> serviceOf(String url) {
         Optional<String> host = httpsHost(url);
-        return host.flatMap(value -> meetingServices.stream()
+        return host.flatMap(value -> accepting().stream()
                 .filter(service -> service.hosts().stream()
                         .map(allowed -> allowed.toLowerCase(Locale.ROOT))
                         .anyMatch(allowed -> value.equals(allowed) || value.endsWith("." + allowed)))
                 .map(MeetingService::code)
                 .findFirst());
+    }
+
+    /** 새 링크로 받는 서비스 (화면 순서) */
+    public List<MeetingService> accepting() {
+        return meetingServices.stream().filter(service -> !service.retired()).toList();
     }
 
     private static Optional<String> httpsHost(String url) {

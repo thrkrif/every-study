@@ -11,6 +11,7 @@ import { PlacePicker } from "@/components/PlacePicker";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
+import { DurationPicker } from "@/components/DurationPicker";
 import { Stepper } from "@/components/Stepper";
 import { TextAreaField } from "@/components/TextAreaField";
 import { TextField } from "@/components/TextField";
@@ -19,8 +20,9 @@ import { districtsOf, type MeetingService } from "@/lib/api/meta";
 import { createStudy, type StudyKind } from "@/lib/api/studies";
 import type { PlaceResult } from "@/lib/kakaoMap";
 import {
+  acceptingServices,
+  meetingGuide,
   meetingServiceName,
-  meetingServiceNames,
   meetingServiceOf,
 } from "@/lib/meeting";
 import { useMetaOptions, useSession } from "@/lib/session";
@@ -35,7 +37,6 @@ import {
   formatClock,
   formatDuration,
   isPastStart,
-  maxDuration,
   titleProblem,
   toStartAt,
   type CreateStep,
@@ -90,6 +91,7 @@ export function CreateStudyFlow(props: Props) {
       regions={meta.data.regions}
       meetingServices={meta.data.online.meetingServices}
       onlineCapacityMax={meta.data.online.capacityMax}
+      onlineOpenableDays={meta.data.online.openableDays}
     />
   );
 }
@@ -102,6 +104,7 @@ type FormProps = Props & {
   meetingServices: MeetingService[];
   /** 비대면 정원 상한 (PRD 4.14 v0.35). 대면은 `rules.capacityMax` */
   onlineCapacityMax: number;
+  onlineOpenableDays: number;
 };
 
 type Errors = Partial<Record<string, string>>;
@@ -113,12 +116,13 @@ function CreateStudyForm({
   regions,
   meetingServices,
   onlineCapacityMax,
+  onlineOpenableDays,
   searchPlaces,
   now = () => new Date(),
 }: FormProps) {
   const router = useRouter();
   const districts = useMemo(() => districtsOf(regions), [regions]);
-  const dates = useMemo(
+  const allDates = useMemo(
     () => dateOptions(now(), rules.openableDays),
     // 화면을 연 날을 기준으로 한 번만 만든다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +138,7 @@ function CreateStudyForm({
   const [topic, setTopic] = useState<string>();
   const [targetJobs, setTargetJobs] = useState<string[]>([]);
   // 기본은 오늘 (T-111, 사용자 요청)
-  const [date, setDate] = useState<string | undefined>(() => dates[0]?.date);
+  const [date, setDate] = useState<string | undefined>(() => allDates[0]?.date);
   const [period, setPeriod] = useState<"AM" | "PM">("PM");
   const [hour12, setHour12] = useState<number>();
   const [minute, setMinute] = useState<number>(0);
@@ -142,12 +146,16 @@ function CreateStudyForm({
   const [kind, setKind] = useState<StudyKind>("OFFLINE");
   const [place, setPlace] = useState<PlaceResult>();
   const [meetingUrl, setMeetingUrl] = useState("");
+  // 고른 회의 서비스. 고르면 그 서비스의 예시와 링크 받는 방법을 보인다 (DESIGN 6장 개설)
+  const [pickedService, setPickedService] = useState<string>();
   const [capacity, setCapacity] = useState(
     Math.min(Math.max(4, rules.capacityMin), rules.capacityMax),
   );
   const [minRate, setMinRate] = useState<number | null>(null);
   const online = kind === "ONLINE";
   const capacityMax = online ? onlineCapacityMax : rules.capacityMax;
+  // 비대면은 초대 링크가 만료되기 전에 열리게 개설 범위가 짧다 (PRD 4.2 v0.38)
+  const dates = online ? allDates.slice(0, onlineOpenableDays + 1) : allDates;
   // 비대면에서 대면으로 바꾸면 정원이 상한을 넘을 수 있어 보낼 때 맞춘다
   const effectiveCapacity = Math.min(capacity, capacityMax);
   // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
@@ -157,13 +165,16 @@ function CreateStudyForm({
     hour12 === undefined
       ? undefined
       : ((hour12 % 12) + (period === "PM" ? 12 : 0)) * 60 + minute;
-  const durationMax =
-    minuteOfDay === undefined ? 24 * 60 : maxDuration(minuteOfDay);
+  const durationMax = rules.durationMaxMinutes;
   const effectiveDuration = Math.min(duration, durationMax);
   const district = place
     ? districtOfAddress(place.address, districts)
     : undefined;
   const meetingService = meetingServiceOf(meetingUrl, meetingServices);
+  const choosableServices = acceptingServices(meetingServices);
+  const pickedServiceInfo = choosableServices.find(
+    (service) => service.code === pickedService,
+  );
 
   const clear = (key: string) =>
     setServerErrors((errors) => ({ ...errors, [key]: undefined }));
@@ -179,23 +190,26 @@ function CreateStudyForm({
       case "topic":
         return { topicCode: topic ? undefined : "주제를 골라 주세요." };
       case "schedule":
-        if (!date) return { startAt: "날짜를 골라 주세요." };
+        if (!date || !dates.some((option) => option.date === date))
+          return { startAt: "날짜를 골라 주세요." };
         if (minuteOfDay === undefined)
           return { startAt: "시작 시각을 골라 주세요." };
         if (isPastStart(date, minuteOfDay, now()))
           return { startAt: "지금보다 뒤의 시각을 골라 주세요." };
         if (effectiveDuration < rules.durationMinMinutes)
           return {
-            durationMin: `진행 시간은 ${formatDuration(rules.durationMinMinutes)} 이상이어야 하고, 자정 전에 끝나야 해요.`,
+            durationMin: `진행 시간은 ${formatDuration(rules.durationMinMinutes)} 이상이어야 해요.`,
           };
         return {};
       case "place":
         if (kind === "ONLINE") {
+          if (!pickedServiceInfo)
+            return { meetingService: "회의 서비스를 골라 주세요." };
           if (!meetingUrl.trim())
             return { meetingUrl: "회의 링크를 넣어 주세요." };
           if (!meetingService)
             return {
-              meetingUrl: `${meetingServiceNames(meetingServices)}의 https 링크만 넣을 수 있어요.`,
+              meetingUrl: `${pickedServiceInfo.name} 링크가 아니에요. ${meetingGuide(pickedServiceInfo).placeholder} 처럼 https 링크를 넣어 주세요.`,
             };
           return {};
         }
@@ -385,8 +399,9 @@ function CreateStudyForm({
               언제 만날까요?
             </h1>
             <p className={styles.band}>
-              참여자가 한 명이라도 생기면 일정은 바꿀 수 없어요.
-              {"\n"}대면 스터디는 장소도 바꿀 수 없어요.
+              {online
+                ? "참여자가 한 명이라도 생기면 일정과 회의 링크는 바꿀 수 없어요.\n비대면은 오늘부터 일주일 안의 날짜만 고를 수 있어요."
+                : "참여자가 한 명이라도 생기면 일정과 장소는 바꿀 수 없어요."}
             </p>
             {date && minuteOfDay !== undefined && (
               <p className={`${styles.picked} num`} aria-live="polite">
@@ -420,11 +435,11 @@ function CreateStudyForm({
                 {errorOf("startAt")}
               </p>
             )}
-            <Stepper
+            <DurationPicker
               label="진행 시간"
               value={effectiveDuration}
               min={rules.durationMinMinutes}
-              max={Math.max(rules.durationMinMinutes, durationMax)}
+              max={durationMax}
               step={rules.durationMinuteUnit}
               format={formatDuration}
               onChange={(value) => {
@@ -443,7 +458,7 @@ function CreateStudyForm({
         {step === "place" && (
           <section className={styles.step} aria-labelledby="step-title">
             <h1 id="step-title" className={styles.question}>
-              어디서 만날까요?
+              어떻게 만날까요?
             </h1>
             <ChoiceChips
               legend="진행 방식"
@@ -454,11 +469,21 @@ function CreateStudyForm({
               value={kind}
               onChange={(value) => {
                 setKind(value as StudyKind);
+                // 비대면 범위 밖의 날짜를 골라 두었으면 오늘로 돌린다
+                if (
+                  value === "ONLINE" &&
+                  date &&
+                  !allDates
+                    .slice(0, onlineOpenableDays + 1)
+                    .some((option) => option.date === date)
+                )
+                  setDate(allDates[0]?.date);
                 setTouched(false);
                 clear("place");
                 clear("meetingUrl");
               }}
             />
+
             {kind === "OFFLINE" ? (
               <>
                 <PlacePicker
@@ -476,29 +501,52 @@ function CreateStudyForm({
               </>
             ) : (
               <>
-                <TextField
-                  label="회의 링크"
-                  type="url"
-                  inputMode="url"
-                  placeholder="https://discord.gg/..."
-                  value={meetingUrl}
+                <ChoiceChips
+                  legend="회의 서비스"
+                  choices={choosableServices.map((service) => ({
+                    value: service.code,
+                    label: service.name,
+                  }))}
+                  value={pickedService}
                   onChange={(value) => {
-                    setMeetingUrl(value);
+                    setPickedService(value);
                     clear("meetingUrl");
                   }}
-                  hint={`${meetingServiceNames(meetingServices)} 링크를 넣어 주세요. 어떤 서비스인지는 누구나 보고, 링크는 참여한 사람에게만 보여요.`}
-                  error={errorOf("meetingUrl")}
                 />
+                {errorOf("meetingService") && (
+                  <p className={styles.fieldError} role="alert">
+                    {errorOf("meetingService")}
+                  </p>
+                )}
+                {pickedServiceInfo && (
+                  <TextField
+                    label="회의 링크"
+                    type="url"
+                    inputMode="url"
+                    placeholder={meetingGuide(pickedServiceInfo).placeholder}
+                    value={meetingUrl}
+                    onChange={(value) => {
+                      setMeetingUrl(value);
+                      clear("meetingUrl");
+                      // 다른 서비스의 링크를 붙여 넣으면 그 서비스로 바꿔 준다
+                      const pasted = meetingServiceOf(value, meetingServices);
+                      if (pasted && pasted !== pickedService)
+                        setPickedService(pasted);
+                    }}
+                    hint="링크는 참여한 사람에게만 보이고, 참여자가 생기면 바꿀 수 없어요."
+                    error={errorOf("meetingUrl")}
+                  />
+                )}
+                {pickedServiceInfo && (
+                  <p className={styles.help}>
+                    {meetingGuide(pickedServiceInfo).howTo}
+                  </p>
+                )}
                 <p className={styles.band}>
                   누구나 들어오고 나가는 열린 공부방이에요. 회의방에서 주최자
                   권한(내보내기·차단·음소거)을 켜 두세요.{"\n"}방해하는 분은
                   스터디 화면에서도 내보낼 수 있어요.
                 </p>
-                {meetingService && (
-                  <p className={styles.help}>
-                    회의: {meetingServiceName(meetingService, meetingServices)}
-                  </p>
-                )}
               </>
             )}
           </section>
@@ -581,7 +629,7 @@ function CreateStudyForm({
               />
               <SummaryRow
                 term="일시"
-                value={`${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}`}
+                value={`${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}${endsNextDay(minuteOfDay!, effectiveDuration)}`}
               />
               {kind === "ONLINE" ? (
                 <SummaryRow
@@ -606,7 +654,7 @@ function CreateStudyForm({
             </dl>
             <p className={styles.band}>
               {kind === "ONLINE"
-                ? "참여자가 생기면 일정은 바꿀 수 없어요.\n제목·소개·회의 링크·정원은 언제든 바꿀 수 있어요."
+                ? "참여자가 생기면 일정과 회의 링크는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."
                 : "참여자가 생기면 일정과 장소는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."}
             </p>
           </section>
@@ -663,4 +711,10 @@ function pickedDateLabel(
   const option = dates.find((item) => item.date === date);
   const [, month, day] = date.split("-").map(Number);
   return `${month}월 ${day}일 (${option?.weekday ?? ""})`;
+}
+
+/** 자정을 넘겨 끝나면 끝나는 시각을 덧붙인다: " (다음날 오전 2:00까지)" (PRD 4.2 v0.36) */
+function endsNextDay(minuteOfDay: number, durationMin: number): string {
+  const end = minuteOfDay + durationMin;
+  return end > 24 * 60 ? ` (다음날 ${formatClock(end - 24 * 60)}까지)` : "";
 }

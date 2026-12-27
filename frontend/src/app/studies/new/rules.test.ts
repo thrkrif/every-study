@@ -7,7 +7,6 @@ import {
   formatClock,
   formatDuration,
   isPastStart,
-  maxDuration,
   startMinutes,
   titleProblem,
   toStartAt,
@@ -70,10 +69,6 @@ describe("시작 시각", () => {
     const now = new Date("2026-11-20T01:00:00Z"); // KST 10:00
     expect(isPastStart("2026-11-20", 10 * 60, now)).toBe(true);
     expect(isPastStart("2026-11-20", 10 * 60 + 10, now)).toBe(false);
-  });
-
-  it("자정에 끝나는 것까지 고를 수 있다", () => {
-    expect(maxDuration(22 * 60)).toBe(120);
   });
 
   it("오전·오후로 표시한다", () => {

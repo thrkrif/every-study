@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { hasFinished } from "@/lib/studyFormat";
 import { useState } from "react";
 import { Button } from "@/components/Button";
 import buttonStyles from "@/components/Button.module.css";
@@ -23,6 +24,7 @@ import {
   leftNotice,
   ratedAttendance,
   shouldRefetchAfter,
+  canCancelStudy,
 } from "@/lib/studyActions";
 import { showsCheckinLink } from "@/lib/checkin";
 import { loginHref } from "@/lib/returnTo";
@@ -68,6 +70,7 @@ export function StudyActions({ study, now, names }: Props) {
       text: actionErrorText(error, {
         minRate,
         myRate: ratedAttendance(myAttendance),
+        online: study.kind === "ONLINE",
       }),
       tone: "error",
     });
@@ -104,7 +107,7 @@ export function StudyActions({ study, now, names }: Props) {
   });
   const leave = useMutation({
     mutationFn: () => leaveStudy(study.id),
-    onSuccess: (result) => succeed(leftNotice(result)),
+    onSuccess: (result) => succeed(leftNotice(result, study.kind === "ONLINE")),
     onError: (error) => {
       setPreview(null);
       fail(error);
@@ -185,6 +188,22 @@ export function StudyActions({ study, now, names }: Props) {
       체크인하기
     </Link>
   );
+
+  // 비대면이 열려 있으면 회의 들어가기가 이 화면의 주요 버튼이다 (2026-12-27, 열린 공부방에서 가장 먼저 할 일)
+  const meetingLink = study.kind === "ONLINE" &&
+    study.meetingUrl &&
+    study.status === "ACTIVE" &&
+    !hasFinished(study, now) && (
+      <a
+        href={study.meetingUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={buttonStyles.button}
+        data-variant="primary"
+      >
+        회의 들어가기
+      </a>
+    );
 
   switch (action.kind) {
     case "none":
@@ -283,10 +302,11 @@ export function StudyActions({ study, now, names }: Props) {
           {result}
           <p className={styles.guide}>{action.text}</p>
           {checkinLink}
+          {meetingLink}
           <Link
             href={`/studies/${study.id}/chat`}
             className={buttonStyles.button}
-            data-variant={checkin ? "secondary" : "primary"}
+            data-variant={checkin || meetingLink ? "secondary" : "primary"}
           >
             채팅
           </Link>
@@ -306,7 +326,13 @@ export function StudyActions({ study, now, names }: Props) {
             pendingLabel="확인하는 중…"
             onClick={() => askLeave.mutate()}
           >
-            {action.host ? "주최 그만두기" : "참여 취소"}
+            {action.host
+              ? canCancelStudy(study, now)
+                ? "스터디 취소하기"
+                : study.kind === "ONLINE"
+                  ? "나가기"
+                  : "주최 그만두기"
+              : "참여 취소"}
           </Button>
         </>
       );
