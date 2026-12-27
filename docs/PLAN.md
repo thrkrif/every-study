@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "0.114"
+version: "0.115"
 based_on:
   - docs/PRD.md@0.38
   - docs/ARCHITECTURE.md@0.35
@@ -378,12 +378,7 @@ based_on:
 
 - [x] T-121 [공통] 백엔드 지표 노출
 
-- [ ] T-122 [공통] 수집기와 Grafana Cloud 연결
-  - 선행: T-121 · 사람: H-9
-  - 참조: ARCHITECTURE 7장·9.1, `deploy/README.md`
-  - 완료: 운영 Compose에 Alloy(메모리 상한 포함) 추가 · VM 자원, 백엔드 지표, 컨테이너 로그가 Grafana Cloud에 보임 · 로그에 토큰·이메일·좌표가 없음을 확인 · 붙인 뒤 VM 메모리 여유를 기록 · H-9 값이 없으면 수집기 없이 배포됨
-  - 문서: `deploy/README.md`, `deploy/CD.md`
-  - 메모: 설정·배포 스크립트·로그 가리기 검사(`tools/tests/alloy.sh`)는 만들었다. 남은 것은 서버 환경 파일에 H-9 값을 넣고 배포한 뒤 Grafana Cloud 도착 확인과 메모리 여유 기록이다
+- [x] T-122 [공통] 수집기와 Grafana Cloud 연결
 
 - [ ] T-123 [공통] 대시보드와 알림
   - 선행: T-120, T-122 · 사람: 알림 받을 곳(디스코드로 정함, 2026-12-24)
