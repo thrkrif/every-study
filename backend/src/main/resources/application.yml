@@ -128,6 +128,11 @@ everystudy:
           name: 구글 미트
           hosts: [meet.google.com]
           retired: true
+  # 의견 보내기 (PRD 4.10 FR-1003, PLAN T-134). 웹훅 주소는 비밀값이라 환경변수로만 넣고, 비우면 디스코드로 알리지 않고 저장만 한다
+  feedback:
+    content-max-length: 1000
+    daily-limit: 5   # 회원당 최근 24시간
+    discord-webhook-url: ${FEEDBACK_DISCORD_WEBHOOK_URL:}
   attendance:
     checkin-radius-meters: 150   # PRD 4.6
     attended-within-minutes: 10  # PRD 4.6: 시작 후 10분까지는 출석, 그 뒤 체크인 마감까지는 지각

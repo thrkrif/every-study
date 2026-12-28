@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.52"
+version: "0.53"
 based_on:
-  - docs/PRD.md@0.38
+  - docs/PRD.md@0.39
 covers:
   - frontend/src/styles/**
   - frontend/src/components/**
@@ -275,6 +275,7 @@ covers:
 | SCR-17 | 내 스터디 목록 | `/me/studies` |  |
 | SCR-18 | 탈퇴 | `/me/withdraw` |  |
 | SCR-19 | 채팅 목록 | `/chats` | 헤더 "채팅" (PLAN T-107) |
+| SCR-20 | 의견 보내기 | `/me/feedback` | 마이페이지 바로가기 "의견 보내기" (PLAN T-135) |
 
 ### 폭에 따른 배치
 

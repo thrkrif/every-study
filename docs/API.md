@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.60"
+version: "0.61"
 based_on:
-  - docs/PRD.md@0.38
-  - docs/ARCHITECTURE.md@0.35
-  - docs/DATA-MODEL.md@0.51
+  - docs/PRD.md@0.39
+  - docs/ARCHITECTURE.md@0.36
+  - docs/DATA-MODEL.md@0.52
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -12,6 +12,7 @@ covers:
   - backend/src/main/java/com/everystudy/study/web/**
   - backend/src/main/java/com/everystudy/notification/web/**
   - backend/src/main/java/com/everystudy/attendance/web/**
+  - backend/src/main/java/com/everystudy/feedback/web/**
 ---
 
 # API 명세
@@ -415,6 +416,7 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 |---|---|---|---|
 | `POST /api/v1/reports` | 회원 | FR-1101 | `{ "targetType": "STUDY\|USER\|MESSAGE", "targetId", "reason", "detail" }`. `reason`은 `SPAM_AD`·`ABUSE`·`INAPPROPRIATE_RECRUIT`·`HARASSMENT`·`FRAUD`·`OTHER`(그 밖은 `400`, `OTHER`는 `detail` 필수, `detail` 500자 이하). `201`과 `{ "id" }`. 없는 대상·시스템/지워진 메시지 `404`, 내 메시지·자기 자신 `400`, 그 방 참여자가 아닌 메시지 신고 `403`, **사용자 신고는 이미 시작한 스터디에 함께 참여(참여·주최)했던 사람만**이고 아니면 `403`(시작 전에 나간 사람은 함께 있지 않았던 것으로 본다, PRD 4.11 v0.31. **비대면은 그 스터디에 한 번이라도 참여했으면 나갔거나 내보내진 사람도 된다**, v0.35, DATA-MODEL 9장), 같은 대상에 열린 신고가 있으면 `409 ALREADY_REPORTED` |
 | `PUT /api/v1/blocks/{userId}` · `DELETE` | 회원 | FR-1205 | 사용자 차단·해제 |
+| `POST /api/v1/feedback` | 회원 | FR-1003 | 의견 보내기 `{ "content": "..." }`. 앞뒤 공백을 지운 내용이 비었거나 1,000자(`everystudy.feedback.content-max-length`)를 넘으면 `400 VALIDATION_FAILED`(필드 `content`). 최근 24시간에 5번(`daily-limit`) 보냈으면 `429 RATE_LIMITED`(`Retry-After` 없음). `201`과 `{ "id" }`. 저장이 커밋되면 운영자에게 디스코드로 알린다(내용·회원 번호·시각, 실패해도 `201`) |
 | `GET /api/v1/admin/reports?status=open&cursor=&size=20` | 운영자 | FR-1102 | 신고 큐, 최근 신고부터. `status`는 `open`(기본)·`dismissed`·`resolved`·`all`(그 밖은 `400`). 항목 `{ id, reporterId, reporterNickname, targetType, targetId, targetSummary(스터디 제목·닉네임·메시지 앞 100자, 대상이 없으면 null), reason, detail, status, handledBy, handleNote, createdAt, handledAt }`, 응답 `{ items, nextCursor }` |
 | `POST /api/v1/admin/reports/{id}/dismiss` · `/resolve` | 운영자 | FR-1102 | 반려 또는 처리 완료 `{ "note": "..." }`(`note` 필수 300자 이하). `200`과 처리된 신고, 없으면 `404`, 이미 처리됐으면 `409 REPORT_ALREADY_HANDLED`. 감사 로그 `REPORT_DISMISS`·`REPORT_RESOLVE`. 처리 완료는 표시일 뿐 실제 조치는 아래 API로 따로 한다 |
 | `POST /api/v1/admin/studies/{id}/force-end` | 운영자 | FR-1103 | 강제 종료 = 파투(`cancel_reason=OPERATOR`) `{ "note": "..." }`(`note` 필수 200자 이하, 감사 로그 `STUDY_FORCE_END`). `204`. 참여자 지표 영향 없음(체크인 마감 뒤 판정 작업이 `VOIDED`를 남김). 대기 행 삭제, 참여자·대기자에게 `STUDY_CANCELLED` 알림, 채팅방 폐쇄. 이미 강제 종료됐으면 `204`(멱등), 정상 종료·주최자 포기 파투면 `409 STUDY_CLOSED`, 없으면 `404` |
