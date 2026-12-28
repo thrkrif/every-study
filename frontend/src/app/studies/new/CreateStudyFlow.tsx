@@ -329,7 +329,7 @@ function CreateStudyForm({
               }}
               maxLength={TITLE_MAX}
               error={errorOf("title")}
-              placeholder="예: 백엔드 면접 질문 같이 풀어요"
+              placeholder="예: 같이 공부해요"
             />
             <TextAreaField
               label="소개"
