@@ -128,7 +128,7 @@ export function MyPageView() {
             알림
           </Link>
           <Link href="/me/feedback" className={styles.link}>
-            의견 보내기
+            건의하기
           </Link>
           <Link href="/me/withdraw" className={styles.link}>
             회원 탈퇴

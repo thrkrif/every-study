@@ -18,12 +18,12 @@ export function feedbackErrorText(error: unknown): string {
   if (isApiError(error, "RATE_LIMITED"))
     return "오늘은 더 보낼 수 없어요.\n내일 다시 보내 주세요.";
   if (isApiError(error, "VALIDATION_FAILED"))
-    return `의견을 ${FEEDBACK_MAX.toLocaleString("ko-KR")}자 안으로 적어 주세요.`;
+    return `${FEEDBACK_MAX.toLocaleString("ko-KR")}자 안으로 적어 주세요.`;
   return "보내지 못했어요.\n잠시 뒤 다시 시도해 주세요.";
 }
 
 /**
- * 의견 보내기 (PRD 4.10 FR-1003, SCR-20). 불편한 점·바라는 점을 한 칸에 적어 보낸다. 운영자는 디스코드로 바로 받는다
+ * 건의하기 (PRD 4.10 FR-1003, SCR-20). 헤더와 마이페이지에서 들어온다. 불편한 점·바라는 점을 한 칸에 적어 보낸다. 운영자는 디스코드로 바로 받는다
  * (PLAN D-37). 보내면 같은 자리에 고맙다는 안내를 보인다.
  */
 export function FeedbackView() {
@@ -64,8 +64,7 @@ function FeedbackForm() {
           <div className={styles.heading}>
             <h1 className={styles.title}>보내 주셔서 고마워요</h1>
             <p className={styles.sub} role="status">
-              남겨 주신 의견은 운영자가 모두 읽고{"\n"}서비스를 고치는 데
-              쓸게요.
+              꼼꼼히 읽고 서비스를 고치는 데 쓸게요.
             </p>
           </div>
           <Link
@@ -91,15 +90,15 @@ function FeedbackForm() {
         noValidate
       >
         <div className={styles.heading}>
-          <h1 className={styles.title}>의견 보내기</h1>
+          <h1 className={styles.title}>건의하기</h1>
           <p className={styles.sub}>
-            불편했던 점이나 있었으면 하는 기능을 알려 주세요.{"\n"}운영자가 모두
-            읽어요.
+            불편했던 점이나 있었으면 하는 기능을 알려 주세요.{"\n"}운영자가 직접
+            모두 읽어요.
           </p>
         </div>
 
         <TextAreaField
-          label="의견"
+          label="내용"
           value={content}
           onChange={(value) => {
             setContent(value);

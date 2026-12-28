@@ -87,7 +87,7 @@ describe("FeedbackView", () => {
     const submit = await screen.findByRole("button", { name: "보내기" });
     expect(submit).toBeDisabled();
 
-    await user.type(screen.getByLabelText("의견"), "  찾기가 어려워요  ");
+    await user.type(screen.getByLabelText("내용"), "  찾기가 어려워요  ");
     await user.click(submit);
 
     expect(
@@ -110,7 +110,7 @@ describe("FeedbackView", () => {
     });
     renderView();
 
-    await user.type(await screen.findByLabelText("의견"), "또 있어요");
+    await user.type(await screen.findByLabelText("내용"), "또 있어요");
     await user.click(screen.getByRole("button", { name: "보내기" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
