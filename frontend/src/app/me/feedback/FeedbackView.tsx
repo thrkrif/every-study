@@ -62,7 +62,7 @@ function FeedbackForm() {
       <main className={styles.page}>
         <div className={styles.form}>
           <div className={styles.heading}>
-            <h1 className={styles.title}>보내 주셔서 고마워요</h1>
+            <h1 className={styles.title}>보내 주셔서 감사해요</h1>
             <p className={styles.sub} role="status">
               꼼꼼히 읽고 서비스를 고치는 데 쓸게요.
             </p>

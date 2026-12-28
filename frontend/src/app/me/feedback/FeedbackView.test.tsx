@@ -91,7 +91,7 @@ describe("FeedbackView", () => {
     await user.click(submit);
 
     expect(
-      await screen.findByRole("heading", { name: "보내 주셔서 고마워요" }),
+      await screen.findByRole("heading", { name: "보내 주셔서 감사해요" }),
     ).toBeInTheDocument();
     expect(sent).toEqual({ content: "찾기가 어려워요" });
     expect(screen.getByRole("link", { name: "마이페이지로" })).toHaveAttribute(
