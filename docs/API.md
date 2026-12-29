@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.63"
+version: "0.64"
 based_on:
-  - docs/PRD.md@0.41
-  - docs/ARCHITECTURE.md@0.38
-  - docs/DATA-MODEL.md@0.54
+  - docs/PRD.md@0.42
+  - docs/ARCHITECTURE.md@0.39
+  - docs/DATA-MODEL.md@0.55
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -248,7 +248,7 @@ covers:
                                    { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"], "retired": false }] } }
 ```
 - 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
-- `online.openableDays`·`online.capacityMax`는 **v0.40 전에 날짜를 정해 만든 비대면**의 일정 수정 범위와 정원 상한이다(PRD 4.2 v0.38, 4.14 v0.35). 새 비대면은 날짜·정원 없는 상시 공부방이라 쓰지 않는다(PRD 4.15). 대면은 `study.openableDays`·`study.capacityMax`이고 정원 하한은 `study.capacityMin`이다.
+- `online.openableDays`·`online.capacityMax`는 **시간을 정한 비대면**의 개설·일정 수정 범위와 정원 상한이다(PRD 4.2 v0.38, 4.14 v0.35, 4.15 v0.42). 상시 공부방은 날짜·정원이 없어 쓰지 않는다(PRD 4.15). 대면은 `study.openableDays`·`study.capacityMax`이고 정원 하한은 `study.capacityMin`이다.
 - `online.recentEntryDays`는 상시 공부방의 최근 입장 인원을 세는 일수다(PRD 4.15, 설정 `everystudy.study.online.recent-entry-days`). 화면 문구("최근 7일")에 쓴다. 상시 공부방 목록의 최대 개수(`always-open-list-limit`)는 응답에 싣지 않는다.
 - `online.meetingServices`는 회의 서비스(디스코드·줌·ZEP, 그리고 `retired: true`인 구글 미트)와 그 호스트다. **`retired: true`인 서비스는 새 링크로 받지 않는다**(개설·링크 수정 400). 이미 만든 스터디의 이름 표시에만 쓰고, 화면은 개설의 서비스 선택지에서 뺀다(PRD 4.2 v0.37). 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.
@@ -272,16 +272,17 @@ covers:
 | `kind` | `OFFLINE`(대면) / `ONLINE`(비대면). 생략하면 `OFFLINE` (PRD 4.2) |
 | (지역) | 요청에 받지 않는다. 대면이면 서버가 `place.address`의 시·도와 시·군·구 이름으로 권역을 정한다. 정할 수 없는 주소는 `place.address` 오류. 예전 요청의 `districtCode`는 무시한다 |
 | `meetingUrl` | 비대면만 필수, 대면이면 보내면 안 된다. 500자 이하 `https` 주소이고 호스트가 `/meta/options`의 `online.meetingServices` 중 하나(하위 도메인 포함). 서버가 이 호스트로 `meetingService`를 정해 저장한다 |
+| `alwaysOpen` | 비대면만. 생략하거나 `true`면 **상시 공부방**(날짜·정원 없음), `false`면 **시간을 정한 비대면**이다 (PRD 4.15 v0.42). 대면은 생략하거나 `false`이고, `true`면 `400`(필드 `alwaysOpen`) |
 | `targetJobCodes` | 직군 **대분류** 코드 목록(세부 직무는 거절). 생략하거나 비우면 직군 무관. 고르면 참여 조건이다 (PRD 4.2·4.4) |
 | `place` | 대면만 필수, 비대면이면 보내면 안 된다. `name` 100자, `address` 200자 이하. 좌표는 소수점 6자리로 저장한다 |
-| `startAt` | **대면만 필수**. 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지). `startMinuteUnit`분 단위이고 초가 없다. 비대면은 날짜 없는 상시 공부방이라(PRD 4.15) `startAt`·`durationMin`·`capacity`를 보내도 쓰지 않고, 서버가 연 시각을 `startAt`으로 둔다 |
-| `durationMin` | 대면만 필수. `durationMinMinutes`분 이상 `durationMaxMinutes`분(720, 12시간) 이하, `durationMinuteUnit`분 단위. 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
-| `capacity` | 대면만 필수. `capacityMin`~`capacityMax` (주최자 포함, PRD 4.2). 비대면은 정원이 없다 (PRD 4.15) |
+| `startAt` | **대면과 시간을 정한 비대면만 필수**. 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지. 시간을 정한 비대면은 `online.openableDays`, 6이면 17일까지). `startMinuteUnit`분 단위이고 초가 없다. 상시 공부방은 날짜가 없어(PRD 4.15) `startAt`·`durationMin`·`capacity`를 보내도 쓰지 않고, 서버가 연 시각을 `startAt`으로 둔다 |
+| `durationMin` | 대면과 시간을 정한 비대면만 필수. `durationMinMinutes`분 이상 `durationMaxMinutes`분(720, 12시간) 이하, `durationMinuteUnit`분 단위. 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
+| `capacity` | 대면과 시간을 정한 비대면만 필수. `capacityMin`~`capacityMax`(시간을 정한 비대면은 `online.capacityMax`) (주최자 포함, PRD 4.2). 상시 공부방은 정원이 없다 (PRD 4.15) |
 | `minAttendanceRate` | `null`(기준 없음) 또는 `minAttendanceRates` 중 하나. 신규는 이 기준과 관계없이 참여할 수 있다 (PRD 4.7). **비대면은 보내면 안 된다**(`400`, 필드 `minAttendanceRate`, PRD 4.2 v0.35) |
 
 개설하면 주최자가 `ACTIVE` 참여자로 들어가고 채팅방이 함께 만들어진다. 셋 중 하나라도 실패하면 아무것도 만들어지지 않는다.
 
-**목록 조회** (`GET /studies`) — 이미 시작했거나 끝난(종료·파투) 스터디는 어떤 조건에도 나오지 않는다 (PRD 4.3). **날짜를 정해 만든 비대면은 끝나는 시각 전까지 나온다**(시작 뒤에는 "지금 열려 있음", PRD 4.14 v0.35). **비대면 상시 공부방은 날짜가 없어 이 목록에 나오지 않고** `GET /studies/always-open`으로 따로 읽는다(PRD 4.15)
+**목록 조회** (`GET /studies`) — 이미 시작했거나 끝난(종료·파투) 스터디는 어떤 조건에도 나오지 않는다 (PRD 4.3). **시간을 정한 비대면은 끝나는 시각 전까지 나온다**(시작 뒤에는 "지금 열려 있음", PRD 4.14 v0.35). **비대면 상시 공부방은 날짜가 없어 이 목록에 나오지 않고** `GET /studies/always-open`으로 따로 읽는다(PRD 4.15)
 
 | 파라미터 | 뜻 |
 |---|---|
@@ -319,7 +320,7 @@ covers:
 | `meetingService` | 비대면 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`, v0.37 전에 만든 스터디는 `GOOGLE_MEET`도). **누구나(비회원 포함) 본다**. 대면이면 `null` (PRD 4.2) |
 | `meetingUrl` | 비대면 회의 링크. 내가 `ACTIVE` 참여자(주최자 포함)일 때만 값이 있고, 아니면(비회원 포함) `null`. 대면이면 늘 `null` (PRD 4.2) |
 | `startAt`, `durationMin`, `sessionDate` | 일정. `sessionDate`는 KST 날짜. 상시 공부방은 `startAt`이 연 시각, `sessionDate`가 그 KST 날짜이고 `durationMin`이 `null`이다 |
-| `alwaysOpen` | 비대면 상시 공부방인가 (PRD 4.15). `true`면 화면은 날짜·정원 대신 "상시"와 `recentEntrantCount`를 보인다. 날짜를 정해 만든 v0.40 전 비대면과 대면은 `false` |
+| `alwaysOpen` | 비대면 상시 공부방인가 (PRD 4.15). `true`면 화면은 날짜·정원 대신 "상시"와 `recentEntrantCount`를 보인다. 시간을 정한 비대면과 대면은 `false` |
 | `recentEntrantCount` | 상시 공부방의 **최근 입장 인원**: `ACTIVE` 참여자(주최자 포함) 가운데 최근 `online.recentEntryDays`일 안에 회의방 들어가기(`POST /studies/{id}/meeting-entries`)를 누른 사람 수. 상시 공부방이 아니면 `null` |
 | `status` | `ACTIVE` / `ENDED` / `CANCELLED` |
 | `recruiting` | 모집 중(파생): `ACTIVE`이고 `joinClosesAt` 전이고 정원에 여유가 있음. 상시 공부방은 마감·정원이 없어 `ACTIVE`면 늘 `true` |
@@ -343,14 +344,14 @@ covers:
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
 | `POST /api/v1/studies/{id}/members` | 회원 | FR-0401 | 참여 신청 → 즉시 확정 `201`, 본문 없음(결과는 상세의 `myState`). 오류 `STUDY_NOT_RECRUITING`, `STUDY_FULL`, `USER_RESTRICTED`, `ENTRY_CRITERIA_NOT_MET`, `JOB_NOT_ALLOWED`, `ALREADY_JOINED` (검증 순서는 PRD 4.4). 내보내진 사람은 스터디 상태 검사 전에 `403 KICKED_FROM_STUDY`(v0.35). 비대면은 끝나는 시각 전까지(상시 공부방은 닫힐 때까지, 정원 없음) 받고, 나갔던 사람은 같은 호출로 다시 참여한다. 그 밖에 온보딩 전이면 `403 ONBOARDING_REQUIRED`(검증보다 먼저, PLAN X-19), 스터디가 없으면 `404 NOT_FOUND`, 락 대기 초과면 `409 LOCK_TIMEOUT`(재시도) |
-| `DELETE /api/v1/studies/{id}/members/me` | 참여자 | FR-0402, FR-1301 | 나가기 = 참여 취소 → `200 { cancelType }`(`EARLY`/`LATE`). 오류 `FORBIDDEN`(참여 중이 아님), `SESSION_STARTED`(참여자: 시작 후·종료·파투, 주최자: 종료·파투), `NOT_FOUND`, `LOCK_TIMEOUT`. **주최자가 호출하면 주최 포기**로 `200 { outcome }`을 돌려주고 `cancelType`은 없다: 시작 전 남은 참여자가 있으면 `TRANSFERRED`(무작위 1명 승계, 시작 3시간 이내면 감점 PRD 4.13B), 주최자만 남았으면 `CANCELLED`(파투, 감점 없음), 시작 후면 `LEFT_AFTER_START`(승계 없음, PLAN X-13). **비대면** (v0.35): 참여자는 끝나는 시각 전이면 시작 뒤에도 나갈 수 있고 응답은 `200 {}`(`cancelType` 생략, 기록·감점 없음). 주최자는 끝나는 시각 전이면 시작 뒤에도 `TRANSFERRED`/`CANCELLED`이고 감점이 없으며, 끝난 뒤는 `SESSION_STARTED`(참여자)·`LEFT_AFTER_START`(주최자). 상시 공부방은 끝나는 시각이 없어 참여자는 닫힐 때까지 이 규칙의 "끝나기 전"이다. **상시 공부방의 주최자** (v0.41)는 승계 없이 `POST /studies/{id}/close`와 똑같이 닫고(`ENDED`, 참여자 알림, 채팅방 폐쇄) `200 { outcome: "CLOSED" }`를 돌려준다. 회원 탈퇴의 스터디 정리도 같다 |
+| `DELETE /api/v1/studies/{id}/members/me` | 참여자 | FR-0402, FR-1301 | 나가기 = 참여 취소 → `200 { cancelType }`(`EARLY`/`LATE`). 오류 `FORBIDDEN`(참여 중이 아님), `SESSION_STARTED`(참여자: 시작 후·종료·파투, 주최자: 종료·파투), `NOT_FOUND`, `LOCK_TIMEOUT`. **주최자가 호출하면 주최 포기**로 `200 { outcome }`을 돌려주고 `cancelType`은 없다: 시작 전 남은 참여자가 있으면 `TRANSFERRED`(무작위 1명 승계, 시작 3시간 이내면 감점 PRD 4.13B), 주최자만 남았으면 `CANCELLED`(파투, 감점 없음), 시작 후면 `LEFT_AFTER_START`(승계 없음, PLAN X-13). **비대면** (v0.35): 참여자는 끝나는 시각 전이면 시작 뒤에도 나갈 수 있고 응답은 `200 {}`(`cancelType` 생략, 기록·감점 없음). 주최자는 끝나는 시각 전이면 시작 뒤에도 참여자가 남아 있어도 승계하지 않고 `CANCELLED`(파투, 감점 없음, 남은 참여자·대기자에게 `STUDY_CANCELLED` 알림, 채팅방 폐쇄, v0.42. v0.38~v0.41에는 `TRANSFERRED`)이고, 끝난 뒤는 `SESSION_STARTED`(참여자)·`LEFT_AFTER_START`(주최자). 상시 공부방은 끝나는 시각이 없어 참여자는 닫힐 때까지 이 규칙의 "끝나기 전"이다. **상시 공부방의 주최자** (v0.41)는 승계 없이 `POST /studies/{id}/close`와 똑같이 닫고(`ENDED`, 참여자 알림, 채팅방 폐쇄) `200 { outcome: "CLOSED" }`를 돌려준다. 회원 탈퇴의 스터디 정리도 같다 |
 | `DELETE /api/v1/studies/{id}/members/{userId}` | 주최자 | FR-1304 | **비대면 주최자의 내보내기** (PRD 4.13, v0.35) → `204`. 검사 순서: 스터디 없음 `404` → 주최자가 아님 `403 FORBIDDEN` → 대면 `422 KICK_NOT_ALLOWED` → 종료·파투·끝나는 시각 이후(상시 공부방은 끝나는 시각이 없다) `409 STUDY_CLOSED` → 자기 자신 `400 VALIDATION_FAILED` → 대상이 `ACTIVE` 참여자가 아님 `404`. 락 대기 초과면 `409 LOCK_TIMEOUT`. 대상은 `KICKED`가 되어 회의 링크·채팅방이 막히고 그 스터디에 다시 참여·대기할 수 없다. 대상에게 `KICKED` 알림, 자리가 새로 났으면 대기자 알림(8장) |
 | `GET /api/v1/studies/{id}/leave-preview` | 참여자 | FR-0402, FR-1301 | 나가기 확인용 사전 조회 (아래) |
 | `GET /api/v1/studies/{id}/members` | 참여자 | 없음: 화면은 상세(`GET /studies/{id}`)의 `members`를 쓴다 | 참여자 목록과 지표(상세의 `members`와 같은 형식). 그 스터디의 `ACTIVE` 참여자(주최자 포함)가 아니면 `403 FORBIDDEN` |
 | `POST /api/v1/studies/{id}/waiting` | 회원 | FR-1402 | 대기 등록 → `201`, 본문 없음. 정원이 차 있을 때만 가능하다(정원 없는 상시 공부방은 늘 `STUDY_NOT_FULL`). 오류 `KICKED_FROM_STUDY`(v0.35), `STUDY_NOT_RECRUITING`, `ALREADY_JOINED`, `STUDY_NOT_FULL`(여유 있음 → 신청 안내), `USER_RESTRICTED`, `ENTRY_CRITERIA_NOT_MET`, `JOB_NOT_ALLOWED`(참여 신청과 같은 자격 검사, PRD 4.14), `ALREADY_WAITING` (이 순서로 검사). 그 밖에 `ONBOARDING_REQUIRED`, `NOT_FOUND`, `LOCK_TIMEOUT` |
 | `DELETE /api/v1/studies/{id}/waiting/me` | 회원 | FR-1402 | 대기 취소 → `204`. 대기 중이 아니어도 `204`(멱등) |
 
-- 나가기 확인용 사전 조회: `GET /api/v1/studies/{id}/leave-preview` → `{ cancelType, hostOutcome, penaltyApplies }`(주최자는 `hostOutcome`(`TRANSFERRED`/`CANCELLED`/`LEFT_AFTER_START`/`CLOSED`. 상시 공부방 주최자는 늘 `CLOSED`, v0.41)만, 참여자는 `cancelType`만 담기고 없는 쪽은 생략한다. 주최자의 `penaltyApplies`는 주최자 감점이 붙는지다. 비참여자는 `403`, 참여자의 시작 후·종료·파투와 주최자의 종료·파투는 `409 SESSION_STARTED`). 클라이언트가 "직전 취소는 기록에 반영됩니다" 같은 안내를 띄우는 데 쓴다. 비대면은 참여자가 `{ penaltyApplies: false }`(`cancelType` 생략), 주최자의 `penaltyApplies`가 늘 `false`다.
+- 나가기 확인용 사전 조회: `GET /api/v1/studies/{id}/leave-preview` → `{ cancelType, hostOutcome, penaltyApplies }`(주최자는 `hostOutcome`(`TRANSFERRED`/`CANCELLED`/`LEFT_AFTER_START`/`CLOSED`. 상시 공부방 주최자는 늘 `CLOSED`(v0.41), 시간을 정한 비대면 주최자는 끝나기 전이면 늘 `CANCELLED`(v0.42))만, 참여자는 `cancelType`만 담기고 없는 쪽은 생략한다. 주최자의 `penaltyApplies`는 주최자 감점이 붙는지다. 비참여자는 `403`, 참여자의 시작 후·종료·파투와 주최자의 종료·파투는 `409 SESSION_STARTED`). 클라이언트가 "직전 취소는 기록에 반영됩니다" 같은 안내를 띄우는 데 쓴다. 비대면은 참여자가 `{ penaltyApplies: false }`(`cancelType` 생략), 주최자의 `penaltyApplies`가 늘 `false`다.
 - 모집 마감 토글 API는 **없다** (PRD 4.14). 대면의 강퇴 API도 없다 (PRD 9장). 비대면의 내보내기만 있다(위 표).
 
 ## 5. 출석
