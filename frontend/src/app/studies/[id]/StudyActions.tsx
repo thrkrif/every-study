@@ -12,6 +12,7 @@ import {
   fetchLeavePreview,
   joinStudy,
   leaveStudy,
+  recordMeetingEntry,
   registerWaiting,
   type LeavePreview,
   type StudyDetail,
@@ -189,7 +190,8 @@ export function StudyActions({ study, now, names }: Props) {
     </Link>
   );
 
-  // 비대면이 열려 있으면 회의 들어가기가 이 화면의 주요 버튼이다 (2026-12-27, 열린 공부방에서 가장 먼저 할 일)
+  // 비대면이 열려 있으면 회의방 들어가기가 이 화면의 주요 버튼이다 (2026-12-27, 열린 공부방에서 가장 먼저 할 일).
+  // 누르면 링크를 열면서 기다리지 않고 입장을 남긴다. 상시 공부방의 최근 입장 인원이 이것으로 센다 (PRD 4.15)
   const meetingLink = study.kind === "ONLINE" &&
     study.meetingUrl &&
     study.status === "ACTIVE" &&
@@ -200,8 +202,13 @@ export function StudyActions({ study, now, names }: Props) {
         rel="noopener noreferrer"
         className={buttonStyles.button}
         data-variant="primary"
+        onClick={() => {
+          recordMeetingEntry(study.id)
+            .then(refresh)
+            .catch(() => {});
+        }}
       >
-        회의 들어가기
+        회의방 들어가기
       </a>
     );
 
@@ -251,7 +258,9 @@ export function StudyActions({ study, now, names }: Props) {
         <>
           {result}
           <p className={styles.guide}>
-            {study.capacity - study.memberCount}자리 남았어요.
+            {study.capacity === null
+              ? "언제든 들어오고 나갈 수 있어요."
+              : `${study.capacity - study.memberCount}자리 남았어요.`}
           </p>
           <Button
             variant="primary"

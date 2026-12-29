@@ -488,6 +488,83 @@ describe("ManageStudyView", () => {
     expect(calls("DELETE", "/studies/1/members/me")).toHaveLength(1);
   });
 
+  describe("비대면 상시 공부방 (PRD 4.15 v0.40)", () => {
+    const ALWAYS_OPEN = {
+      ...DETAIL,
+      kind: "ONLINE",
+      districtCode: null,
+      place: null,
+      meetingService: "DISCORD",
+      meetingUrl: "https://discord.gg/old",
+      durationMin: null,
+      capacity: null,
+      alwaysOpen: true,
+      recentEntrantCount: 1,
+      joinClosesAt: null,
+      checkinOpensAt: null,
+      checkinClosesAt: null,
+      scheduleEditable: false,
+    };
+
+    it("일정·정원·대기 칸이 없고, 참여자가 있어도 회의 링크를 바꾼다", async () => {
+      mock(ALWAYS_OPEN, (path, method) =>
+        path === "/studies/1" && method === "PATCH"
+          ? json(200, { ...ALWAYS_OPEN, meetingUrl: "https://discord.gg/new" })
+          : undefined,
+      );
+      renderManage();
+
+      const field = await screen.findByLabelText("회의 링크");
+      expect(
+        screen.getByText(/바꾸면 채팅방에 링크가 바뀌었다고 알려요/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /^일정/ })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "정원" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: /^대기/ })).toBeNull();
+
+      await userEvent.clear(field);
+      await userEvent.type(field, "https://discord.gg/new");
+      await userEvent.click(
+        within(
+          screen
+            .getByRole("heading", { name: "회의 링크" })
+            .closest("section")!,
+        ).getByRole("button", { name: "저장" }),
+      );
+
+      await waitFor(() => expect(calls("PATCH", "/studies/1")).toHaveLength(1));
+      expect(bodyOf(calls("PATCH", "/studies/1")[0])).toEqual({
+        meetingUrl: "https://discord.gg/new",
+      });
+    });
+
+    it("확인 창을 거쳐 공부방을 닫고 상세로 간다. 스터디 취소는 없다", async () => {
+      mock(ALWAYS_OPEN, (path, method) =>
+        path === "/studies/1/close" && method === "POST"
+          ? json(200, { ...ALWAYS_OPEN, status: "ENDED" })
+          : undefined,
+      );
+      renderManage();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "공부방 닫기" }),
+      );
+      expect(
+        screen.queryByRole("button", { name: "스터디 취소하기" }),
+      ).toBeNull();
+      const dialog = screen.getByRole("alertdialog", {
+        name: "공부방을 닫을까요?",
+      });
+      expect(dialog).toHaveTextContent("다시 열 수 없어요");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "공부방 닫기" }),
+      );
+
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/studies/1"));
+      expect(calls("POST", "/studies/1/close")).toHaveLength(1);
+    });
+  });
+
   it("참여자가 있으면 스터디 취소가 없다", async () => {
     mock(DETAIL);
     renderManage();

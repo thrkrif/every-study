@@ -35,13 +35,15 @@ export type MetaOptions = {
     minAttendanceRates: number[];
   };
   checkin: { radiusMeters: number };
-  /** 비대면 회의 링크로 받는 서비스 (PRD 4.2) */
-  /** 비대면 정원 상한(주최자 포함, PRD 4.14 v0.35)과 받는 회의 서비스 */
+  /** 비대면 회의 링크로 받는 서비스 (PRD 4.2)와 상시 공부방 설정값 */
   online: {
+    /** 날짜를 정해 만든 예전 비대면의 정원 상한(주최자 포함, PRD 4.14 v0.35). 상시 공부방은 정원이 없다 */
     capacityMax: number;
     meetingServices: MeetingService[];
-    /** 비대면 개설 가능 범위. 오늘부터 며칠 뒤까지 (PRD 4.2 v0.38). 대면은 `study.openableDays` */
+    /** 날짜를 정해 만든 예전 비대면의 일정 수정 범위 (PRD 4.2 v0.38). 새 비대면은 일정이 없다 */
     openableDays: number;
+    /** 상시 공부방의 최근 입장 인원을 세는 일수. "최근 7일" 문구에 쓴다 (PRD 4.15) */
+    recentEntryDays: number;
   };
 };
 

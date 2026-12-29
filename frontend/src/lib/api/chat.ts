@@ -96,7 +96,10 @@ export type MyChatRoom = {
   topicCode: string;
   /** 비대면이면 null */
   districtCode: string | null;
+  /** 상시 공부방은 연 시각 */
   startAt: string;
+  /** 비대면 상시 공부방인가. 화면은 일시 대신 "상시"를 보인다 (PRD 4.15) */
+  alwaysOpen: boolean;
   unreadCount: number;
   /** 메시지가 없으면 null */
   lastMessage: ChatRoomLastMessage | null;

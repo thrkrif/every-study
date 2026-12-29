@@ -207,3 +207,18 @@ describe("formatClockAfter", () => {
     );
   });
 });
+
+describe("상시 공부방 (PRD 4.15 v0.40)", () => {
+  it("진행 시간이 없어 끝나지 않고, 진행 중이면 늘 지금 열려 있음이다", () => {
+    const room = {
+      kind: "ONLINE" as const,
+      status: "ACTIVE" as const,
+      startAt: "2026-10-01T00:00:00Z",
+      durationMin: null,
+      recruiting: true,
+    };
+    expect(timePhaseOf(room, NOW)).toBe("OPEN_NOW");
+    expect(phaseOf(room, NOW)).toBe("OPEN_NOW");
+    expect(phaseOf({ ...room, status: "ENDED" }, NOW)).toBe("ENDED");
+  });
+});

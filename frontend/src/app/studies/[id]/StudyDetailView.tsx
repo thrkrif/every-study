@@ -1,11 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import buttonStyles from "@/components/Button.module.css";
 import { PlaceMap, kakaoMapLink } from "@/components/PlaceMap";
 import { Button } from "@/components/Button";
+import { RecentEntrants } from "@/components/RecentEntrants";
 import { ReportForm } from "@/components/ReportForm";
 import { SeatRow } from "@/components/SeatRow";
 import { StatusChip } from "@/components/StatusChip";
@@ -13,7 +14,7 @@ import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
 import { meetingServiceName, venueTags } from "@/lib/meeting";
-import { fetchStudy } from "@/lib/api/studies";
+import { fetchStudy, recordMeetingEntry } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
   codeNames,
@@ -45,6 +46,8 @@ type DetailViewProps = {
  * 스터디 상세 (PRD 4.3, DESIGN 6장 상세). 비회원도 본다.
  * 휴대폰은 한 열에 하단 고정 안내, PC 는 왼쪽 본문 + 오른쪽 따라다니는 카드(일시·인원 막대·안내).
  * 참여·대기·나가기는 `StudyActions` 가 맡는다 (PLAN T-024).
+ * 비대면 상시 공부방(PRD 4.15)은 일시·인원 막대 대신 "언제든 열려 있어요"와 최근 입장 인원을 보이고,
+ * 회의방 들어가기를 누르면 링크를 열면서 입장을 남긴다.
  */
 export function StudyDetailView({
   id,
@@ -60,6 +63,7 @@ export function StudyDetailView({
   /** 내보내기 확인 창을 연 참여자 id, 내보낸 뒤 안내 (비대면 주최자, T-126) */
   const [kickTarget, setKickTarget] = useState<number | null>(null);
   const [kicked, setKicked] = useState(false);
+  const queryClient = useQueryClient();
   const study = useQuery({
     queryKey: ["study", studyId],
     queryFn: ({ signal }) => fetchStudy(studyId!, signal),
@@ -136,6 +140,23 @@ export function StudyDetailView({
       ? undefined
       : data.members.find((member) => member.userId === kickTarget);
   const jobs = data.targetJobCodes.map((code) => names.get(code) ?? code);
+  const recentEntryDays = meta.data?.online.recentEntryDays;
+  // 회의방 들어가기: 새 창으로 링크를 열고, 기다리지 않고 입장을 남긴다. 다시 돌아오면 최근 입장 인원이 바뀌어 있다 (PRD 4.15)
+  const enterMeeting = () => {
+    recordMeetingEntry(data.id)
+      .then(() =>
+        queryClient.invalidateQueries({ queryKey: ["study", studyId] }),
+      )
+      .catch(() => {});
+  };
+  const seats = data.alwaysOpen ? (
+    <RecentEntrants
+      count={data.recentEntrantCount ?? 0}
+      days={recentEntryDays}
+    />
+  ) : (
+    <SeatRow capacity={data.capacity ?? 0} memberCount={data.memberCount} />
+  );
 
   return (
     <main className={styles.page}>
@@ -153,21 +174,27 @@ export function StudyDetailView({
               <ShareStudyButton studyId={data.id} title={data.title} />
             </div>
             <h1 className={styles.title}>{data.title}</h1>
-            <p className={`${styles.when} num`}>
-              {formatLongWhen(data.startAt)}
-            </p>
-            <p className={styles.sub}>
-              {formatDuration(data.durationMin)} 진행 ·{" "}
-              {online
-                ? `${formatClockAfter(data.startAt, data.joinClosesAt)}까지 언제든 들어올 수 있어요`
-                : `신청 마감 ${formatClockOf(data.joinClosesAt)}`}
-            </p>
-            <div className={styles.seats}>
-              <SeatRow
-                capacity={data.capacity}
-                memberCount={data.memberCount}
-              />
-            </div>
+            {data.alwaysOpen ? (
+              <>
+                <p className={`${styles.when} num`}>언제든 열려 있어요</p>
+                <p className={styles.sub}>
+                  날짜 없이 주최자가 닫을 때까지 열려 있는 비대면 공부방이에요.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className={`${styles.when} num`}>
+                  {formatLongWhen(data.startAt)}
+                </p>
+                <p className={styles.sub}>
+                  {formatDuration(data.durationMin ?? 0)} 진행 ·{" "}
+                  {online
+                    ? `${formatClockAfter(data.startAt, data.joinClosesAt ?? data.startAt)}까지 언제든 들어올 수 있어요`
+                    : `신청 마감 ${formatClockOf(data.joinClosesAt ?? data.startAt)}`}
+                </p>
+              </>
+            )}
+            <div className={styles.seats}>{seats}</div>
           </header>
 
           {data.description && (
@@ -232,12 +259,18 @@ export function StudyDetailView({
                   href={data.meetingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={enterMeeting}
                 >
-                  회의 들어가기
+                  회의방 들어가기
                 </a>
               ) : (
                 <p className={styles.sub}>
                   참여가 확정되면 회의 링크가 보여요.
+                </p>
+              )}
+              {data.alwaysOpen && (
+                <p className={styles.sub}>
+                  지금 누가 있는지는 회의방에서 볼 수 있어요.
                 </p>
               )}
             </Section>
@@ -306,12 +339,18 @@ export function StudyDetailView({
                 }}
               />
             )}
+            {canKick && !kickedMember && !kicked && (
+              <p className={styles.sub}>
+                회의방에서 방해하면 회의방에서 내보내 주세요. 여기서 내보내면
+                채팅방에서도 나가고 이 스터디에 다시 참여할 수 없어요.
+              </p>
+            )}
             {kicked && (
               <p role="status" className={styles.guide}>
-                내보냈어요. 회의방에서도 차단해 주세요.
+                내보냈어요. 회의방에서도 막아 주세요.
                 <br />
-                디스코드는 &apos;차단&apos;, 줌은 &apos;참가자 제거&apos;를 쓰면
-                같은 링크로 다시 들어오지 못해요.
+                디스코드는 &apos;추방&apos;하면 링크로 다시 들어올 수 있어
+                &apos;차단&apos;을, 줌은 &apos;참가자 제거&apos;를 쓰세요.
               </p>
             )}
             {reportedMember && (
@@ -349,9 +388,11 @@ export function StudyDetailView({
         <aside className={styles.panel} aria-label="참여">
           <div className={styles.panelSummary}>
             <p className={`${styles.panelWhen} num`}>
-              {formatLongWhen(data.startAt)}
+              {data.alwaysOpen
+                ? "언제든 열려 있어요"
+                : formatLongWhen(data.startAt)}
             </p>
-            <SeatRow capacity={data.capacity} memberCount={data.memberCount} />
+            {seats}
           </div>
           <StudyActions study={data} now={current} names={names} />
         </aside>

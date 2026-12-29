@@ -133,6 +133,7 @@ export function ChatRoomView({
       initialStatus={room.data.status}
       initialNotice={room.data.notice}
       initialUnread={room.data.unreadCount}
+      alwaysOpen={study.data?.alwaysOpen ?? false}
       closesAt={
         study.data?.startAt && study.data.durationMin
           ? new Date(
@@ -155,8 +156,10 @@ type RoomProps = {
   initialStatus: "OPEN" | "CLOSED";
   initialNotice: ChatNotice | null;
   initialUnread: number;
-  /** 방이 닫히는 시각 = 스터디가 끝나는 시각(시작 + 진행 시간, PRD 4.14 v0.34). 스터디를 아직 못 읽었으면 없다 */
+  /** 방이 닫히는 시각 = 스터디가 끝나는 시각(시작 + 진행 시간, PRD 4.14 v0.34). 스터디를 아직 못 읽었거나 상시 공부방이면 없다 */
   closesAt: string | undefined;
+  /** 비대면 상시 공부방의 방인가. 닫히는 시각 대신 오래된 메시지가 지워진다고 알린다 (PRD 4.15) */
+  alwaysOpen: boolean;
   now: () => Date;
   connect: ChatSocketFactory;
 };
@@ -170,6 +173,7 @@ function ChatRoom({
   initialNotice,
   initialUnread,
   closesAt,
+  alwaysOpen,
   now,
   connect,
 }: RoomProps) {
@@ -386,6 +390,12 @@ function ChatRoom({
         <p className={styles.banner} data-tone="info">
           이 채팅방은 스터디가 끝나는 {formatWhen(closesAt, now())}에 닫혀요.
           {"\n"}닫힌 뒤에는 대화를 볼 수 없어요.
+        </p>
+      )}
+      {status === "OPEN" && !left && alwaysOpen && (
+        // 상시 공부방은 끝이 없어 방이 열린 채로 오래된 메시지를 지운다 (PRD 4.15)
+        <p className={styles.banner} data-tone="info">
+          상시 공부방이라 보낸 지 일정 기간이 지난 메시지는 지워져요.
         </p>
       )}
       {left && status === "OPEN" && (

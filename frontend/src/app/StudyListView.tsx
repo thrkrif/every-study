@@ -2,6 +2,7 @@
 
 import {
   useInfiniteQuery,
+  useQuery,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import { RegionSheet } from "@/components/RegionSheet";
 import { StudyCard } from "@/components/StudyCard";
 import { districtsOf } from "@/lib/api/meta";
 import {
+  fetchAlwaysOpenStudies,
   fetchStudies,
   type StudyFilters,
   type StudyKind,
@@ -43,7 +45,8 @@ type ListViewProps = {
 };
 
 /**
- * 스터디 목록 (PRD 4.3, DESIGN 6장). 비회원도 본다.
+ * 스터디 목록 (PRD 4.3, DESIGN 6장). 비회원도 본다. 비대면 상시 공부방(PRD 4.15)은 날짜가 없어 날짜 목록 위
+ * "상시 공부방" 묶음에 따로 보인다(대면을 고르면 숨긴다).
  * 휴대폰은 "필터" 버튼으로 조건을 펼치고, 태블릿은 목록 위에, PC 는 왼쪽 열에 늘 펼쳐 둔다.
  * 조건이 바뀌면 쿼리 키가 바뀌어 첫 페이지부터 다시 부른다.
  */
@@ -108,6 +111,20 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
     // 로그인 상태를 알기 전에 내 직군 조건 없이 부르는 일을 막는다
     enabled: session.status !== "loading",
   });
+
+  // 상시 공부방 묶음 (PRD 4.15). 날짜·지역·마감 조건과 관계없고 주제·직군 조건만 따른다
+  const showAlwaysOpen = kind !== "OFFLINE";
+  const alwaysOpenFilters = {
+    topicCode: filters.topicCode,
+    jobCode: filters.jobCode,
+    myJob: filters.myJob,
+  };
+  const alwaysOpen = useQuery({
+    queryKey: ["studies", "always-open", alwaysOpenFilters],
+    queryFn: ({ signal }) => fetchAlwaysOpenStudies(alwaysOpenFilters, signal),
+    enabled: session.status !== "loading" && showAlwaysOpen,
+  });
+  const rooms = showAlwaysOpen ? (alwaysOpen.data ?? []) : [];
 
   const names = useMemo(
     () =>
@@ -304,7 +321,52 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
             </div>
           )}
 
-          {studies.isSuccess && items.length === 0 && (
+          {rooms.length > 0 && (
+            <section
+              className={styles.alwaysOpen}
+              aria-labelledby="always-open-title"
+            >
+              <div className={styles.sectionHead}>
+                <h3 id="always-open-title" className={styles.sectionTitle}>
+                  상시 공부방
+                </h3>
+                <p className={styles.sectionNote}>
+                  비대면 · 날짜 없이 언제든 들어갈 수 있어요
+                </p>
+              </div>
+              <ul className={styles.list}>
+                {rooms.map((study) => (
+                  <li key={study.id}>
+                    <StudyCard
+                      study={study}
+                      now={current}
+                      names={names}
+                      meetingServices={meta.data?.online.meetingServices}
+                      recentEntryDays={meta.data?.online.recentEntryDays}
+                      districtLabel={(code) =>
+                        districtLabels.get(code) ?? names.get(code) ?? code
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+              {kind !== "ONLINE" && (
+                <h3 className={styles.sectionTitle}>날짜가 정해진 모임</h3>
+              )}
+            </section>
+          )}
+
+          {studies.isSuccess &&
+            items.length === 0 &&
+            rooms.length > 0 &&
+            kind !== "ONLINE" && (
+              <p className={styles.note}>
+                {hideClosed ? "모집 중인 " : ""}날짜가 정해진 모임이 아직
+                없어요.
+              </p>
+            )}
+
+          {studies.isSuccess && items.length === 0 && rooms.length === 0 && (
             <div className={styles.empty}>
               <p>
                 {activeCount > 0

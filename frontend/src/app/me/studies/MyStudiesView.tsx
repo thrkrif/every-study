@@ -191,11 +191,20 @@ function MyStudyCard({
           {phase && <StatusChip phase={phase} />}
         </span>
         <span className={`${styles.when} num`}>
-          {formatWhen(study.startAt, now)}
+          {study.alwaysOpen
+            ? "언제든 열려 있어요"
+            : formatWhen(study.startAt, now)}
         </span>
         <span className={styles.name}>{study.title}</span>
         <span className={styles.meta}>{districtLabel}</span>
-        <SeatRow capacity={study.capacity} memberCount={study.memberCount} />
+        {/* 상시 공부방은 정원이 없어 막대 대신 참여 인원만 쓴다 (PRD 4.15) */}
+        {study.capacity === null ? (
+          <span className={`${styles.meta} num`}>
+            참여 {study.memberCount}명
+          </span>
+        ) : (
+          <SeatRow capacity={study.capacity} memberCount={study.memberCount} />
+        )}
       </Link>
       {/* 진행 시간이 끝난 스터디는 관리할 일이 없다 (T-103) */}
       {study.role === "HOST" &&

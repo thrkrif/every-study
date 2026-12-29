@@ -17,6 +17,7 @@ import { TextField } from "@/components/TextField";
 import { isApiError } from "@/lib/api/errors";
 import {
   changeStudyCapacity,
+  closeStudy,
   fetchStudy,
   leaveStudy,
   updateStudy,
@@ -24,7 +25,12 @@ import {
 } from "@/lib/api/studies";
 import type { PlaceResult } from "@/lib/kakaoMap";
 import { useMetaOptions, useSession } from "@/lib/session";
-import { canCancelStudy, manageErrorText } from "@/lib/studyActions";
+import {
+  canCancelStudy,
+  canCloseRoom,
+  closeRoomErrorText,
+  manageErrorText,
+} from "@/lib/studyActions";
 import { formatLongWhen, nicknameOf } from "@/lib/studyFormat";
 import {
   DESCRIPTION_MAX,
@@ -52,6 +58,7 @@ type Props = {
 /**
  * 내 스터디 관리 (PRD 5장 화면 6, PLAN T-026). 주최자만 쓴다. 제목·소개와 정원은 언제든 바꾸고, 일정·장소는
  * 참여자가 없고 시작 전일 때만 바꾼다(`scheduleEditable`). 참여자 목록과 대기 인원도 여기서 본다.
+ * 비대면 상시 공부방(PRD 4.15)은 일정·정원·대기가 없고, 회의 링크를 언제든 바꾸며 "공부방 닫기"로 닫는다.
  */
 export function ManageStudyView({ id, searchPlaces, now }: Props) {
   const studyId = /^\d+$/.test(id) ? Number(id) : undefined;
@@ -155,22 +162,26 @@ function ManageForm({
       {study.kind === "ONLINE" && (
         <MeetingSection study={study} now={now} onSaved={refresh} />
       )}
-      <ScheduleSection
-        study={study}
-        rules={rules}
-        searchPlaces={searchPlaces}
-        now={now}
-        onSaved={refresh}
-      />
-      <CapacitySection study={study} rules={rules} onSaved={refresh} />
+      {!study.alwaysOpen && (
+        <>
+          <ScheduleSection
+            study={study}
+            rules={rules}
+            searchPlaces={searchPlaces}
+            now={now}
+            onSaved={refresh}
+          />
+          <CapacitySection study={study} rules={rules} onSaved={refresh} />
 
-      <Section title={`대기 ${study.waitingCount ?? 0}명`}>
-        <p className={styles.sub}>
-          {(study.waitingCount ?? 0) > 0
-            ? "정원을 늘리면 대기 중인 분들에게 자리가 났다고 알려요."
-            : "대기 중인 분이 없어요."}
-        </p>
-      </Section>
+          <Section title={`대기 ${study.waitingCount ?? 0}명`}>
+            <p className={styles.sub}>
+              {(study.waitingCount ?? 0) > 0
+                ? "정원을 늘리면 대기 중인 분들에게 자리가 났다고 알려요."
+                : "대기 중인 분이 없어요."}
+            </p>
+          </Section>
+        </>
+      )}
 
       <Section title={`참여자 ${study.memberCount}명`}>
         <ul className={styles.members}>
@@ -188,6 +199,7 @@ function ManageForm({
       </Section>
 
       {canCancelStudy(study, now()) && <CancelSection study={study} />}
+      {canCloseRoom(study) && <CloseRoomSection study={study} />}
     </main>
   );
 }
@@ -304,7 +316,10 @@ function TextSection({
   );
 }
 
-/** 비대면 회의 링크: 참여자가 있어도 언제든 바꿀 수 있다 (PRD 4.2) */
+/**
+ * 비대면 회의 링크. 상시 공부방은 참여자가 있어도 언제든 바꾸고, 바꾸면 서버가 채팅방에 알린다 (PRD 4.15).
+ * 날짜를 정해 만든 예전 비대면은 주최자 혼자이고 시작 전일 때만 바꾼다 (PRD 4.2 v0.38).
+ */
 function MeetingSection({
   study,
   now,
@@ -329,8 +344,8 @@ function MeetingSection({
     : meetingServiceOf(url, services)
       ? undefined
       : `${meetingServiceNames(services)}의 https 링크만 넣을 수 있어요.`;
-  // 참여자가 있으면 링크를 못 바꾼다. 참여자를 서로 다른 방으로 나누지 못하게 하기 위해서다 (PRD 4.2 v0.38)
-  if (!study.scheduleEditable) {
+  // 예전 비대면은 참여자가 있으면 링크를 못 바꾼다. 참여자를 서로 다른 방으로 나누지 못하게 하기 위해서다 (PRD 4.2 v0.38)
+  if (!study.alwaysOpen && !study.scheduleEditable) {
     return (
       <Section title="회의 링크">
         <p className={styles.lockedLink}>{study.meetingUrl}</p>
@@ -351,7 +366,11 @@ function MeetingSection({
           setUrl(value);
           setSaved(null);
         }}
-        hint="참여가 확정된 사람에게만 보여요. 참여자가 생기면 바꿀 수 없어요."
+        hint={
+          study.alwaysOpen
+            ? "참여한 사람에게만 보여요. 바꾸면 채팅방에 링크가 바뀌었다고 알려요."
+            : "참여가 확정된 사람에게만 보여요. 참여자가 생기면 바꿀 수 없어요."
+        }
         error={touched ? problem : undefined}
       />
       <ResultLine saved={saved} />
@@ -430,7 +449,9 @@ function ScheduleSection({
   const [period, setPeriod] = useState<"AM" | "PM">(initial.period);
   const [hour12, setHour12] = useState(initial.hour12);
   const [minute, setMinute] = useState(initial.minute);
-  const [duration, setDuration] = useState(study.durationMin);
+  const [duration, setDuration] = useState(
+    study.durationMin ?? rules.durationMinMinutes,
+  );
   // 지금 장소를 처음 값으로 둔다. 새로 고르기 전까지는 같은 값을 다시 보낸다. 비대면은 장소가 없다
   const [place, setPlace] = useState<PlaceResult | undefined>(
     study.place
@@ -458,7 +479,8 @@ function ScheduleSection({
     return (
       <Section title={sectionTitle}>
         <p className={`${styles.locked} num`}>
-          {formatLongWhen(study.startAt)} · {formatDuration(study.durationMin)}
+          {formatLongWhen(study.startAt)} ·{" "}
+          {formatDuration(study.durationMin ?? 0)}
         </p>
         {study.place && <p className={styles.sub}>{study.place.name}</p>}
         <p className={styles.band} role="note">
@@ -576,7 +598,7 @@ function CapacitySection({
   rules: StudyRules;
   onSaved: (data: StudyDetail) => void;
 }) {
-  const [capacity, setCapacity] = useState(study.capacity);
+  const [capacity, setCapacity] = useState(study.capacity ?? rules.capacityMin);
   const { saved, setSaved, mutation } = useSave(
     study,
     (value: number) => changeStudyCapacity(study.id, value),
@@ -663,6 +685,68 @@ function CancelSection({ study }: { study: StudyDetail }) {
       ) : (
         <Button variant="secondary" onClick={() => setConfirming(true)}>
           스터디 취소하기
+        </Button>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * 상시 공부방 닫기 (PRD 4.15). 참여자가 있어도 언제든 닫을 수 있고 감점이 없다. 닫으면 참여자에게 알리고 채팅방도 닫힌다.
+ * 회의방(디스코드 등)은 우리 서비스 밖이라 그대로 남는다고 함께 알린다.
+ */
+function CloseRoomSection({ study }: { study: StudyDetail }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const close = useMutation({
+    mutationFn: () => closeStudy(study.id),
+    onSuccess: async (data) => {
+      queryClient.setQueryData(["study", study.id], data);
+      await queryClient.invalidateQueries({ queryKey: ["studies"] });
+      await queryClient.invalidateQueries({ queryKey: ["my-studies"] });
+      router.push(`/studies/${study.id}`);
+    },
+  });
+  const others = study.memberCount - 1;
+  return (
+    <Section title="공부방 닫기">
+      <p className={styles.sub}>
+        {others > 0
+          ? `닫으면 참여 중인 ${others}명에게 알리고 채팅방도 닫혀요.\n기록이나 감점은 없어요.`
+          : "닫으면 목록에서 사라지고 채팅방도 닫혀요.\n기록이나 감점은 없어요."}
+      </p>
+      {confirming ? (
+        <div role="alertdialog" aria-label="공부방을 닫을까요?">
+          <p className={styles.sub}>공부방을 닫을까요?</p>
+          <p className={styles.sub}>
+            닫은 공부방은 다시 열 수 없어요. 회의방은 그대로 남으니 필요하면
+            회의 서비스에서 따로 정리해 주세요.
+          </p>
+          {close.isError && (
+            <p role="alert" className={styles.sub}>
+              {closeRoomErrorText(close.error)}
+            </p>
+          )}
+          <Button
+            variant="secondary"
+            disabled={close.isPending}
+            onClick={() => setConfirming(false)}
+          >
+            돌아가기
+          </Button>
+          <Button
+            variant="primary"
+            pending={close.isPending}
+            pendingLabel="닫는 중…"
+            onClick={() => close.mutate()}
+          >
+            공부방 닫기
+          </Button>
+        </div>
+      ) : (
+        <Button variant="secondary" onClick={() => setConfirming(true)}>
+          공부방 닫기
         </Button>
       )}
     </Section>

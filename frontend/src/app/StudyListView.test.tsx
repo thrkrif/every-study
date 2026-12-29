@@ -17,6 +17,7 @@ const META = {
   online: {
     capacityMax: 10,
     openableDays: 6,
+    recentEntryDays: 7,
     meetingServices: [
       {
         code: "DISCORD",
@@ -153,6 +154,62 @@ describe("StudyListView", () => {
     expect(
       screen.queryByRole("checkbox", { name: "내가 신청할 수 있는 스터디" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("상시 공부방은 날짜 목록 위 묶음에 언제든 열려 있다는 것과 최근 입장 인원으로 보이고, 대면을 고르면 사라진다 (PRD 4.15)", async () => {
+    const user = userEvent.setup();
+    const base = fetchMock.getMockImplementation()!;
+    const alwaysOpenQueries: URLSearchParams[] = [];
+    fetchMock.mockImplementation(async (url, init) => {
+      const full = new URL(String(url));
+      if (full.pathname === "/api/v1/studies/always-open") {
+        alwaysOpenQueries.push(full.searchParams);
+        return json(200, [
+          {
+            ...study(5, "언제든 모각코"),
+            kind: "ONLINE",
+            districtCode: null,
+            meetingService: "DISCORD",
+            startAt: "2026-11-10T03:00:00Z",
+            durationMin: null,
+            capacity: null,
+            memberCount: 4,
+            alwaysOpen: true,
+            recentEntrantCount: 2,
+            joinClosesAt: null,
+            targetJobCodes: [],
+            entryCriteria: { minAttendanceRate: null },
+          },
+        ]);
+      }
+      return base(url, init);
+    });
+    renderList();
+
+    expect(
+      await screen.findByRole("heading", { name: "상시 공부방" }),
+    ).toBeInTheDocument();
+    const room = screen.getByRole("link", { name: /언제든 모각코/ });
+    expect(within(room).getByText("언제든 열려 있어요")).toBeInTheDocument();
+    expect(within(room).getByText("최근 7일 2명 입장")).toBeInTheDocument();
+    expect(within(room).queryByRole("img", { name: /정원/ })).toBeNull();
+    // 날짜 목록은 그 아래에 그대로 있다
+    expect(
+      screen.getByRole("heading", { name: "날짜가 정해진 모임" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /면접 스터디/ }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "대면" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "상시 공부방" }),
+      ).not.toBeInTheDocument(),
+    );
+    // 날짜·마감 조건은 상시 공부방 요청에 싣지 않는다
+    expect(alwaysOpenQueries[0].has("date")).toBe(false);
+    expect(alwaysOpenQueries[0].has("includeClosed")).toBe(false);
   });
 
   it("더 보기는 직전 응답의 커서로 다음 페이지를 붙인다", async () => {

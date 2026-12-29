@@ -4,6 +4,7 @@ import type { StudySummary } from "@/lib/api/studies";
 import { venueTags } from "@/lib/meeting";
 import { entryCriteriaTexts, formatWhen, phaseOf } from "@/lib/studyFormat";
 import { formatDuration } from "@/app/studies/new/rules";
+import { RecentEntrants } from "./RecentEntrants";
 import { SeatRow } from "./SeatRow";
 import { StatusChip } from "./StatusChip";
 import { StudyCover } from "./StudyCover";
@@ -19,12 +20,14 @@ type StudyCardProps = {
   districtLabel: (code: string) => string;
   /** 회의 서비스 코드 → 이름 (비대면 칩) */
   meetingServices?: readonly MeetingService[];
+  /** 상시 공부방의 최근 입장 인원을 세는 일수 (`online.recentEntryDays`) */
+  recentEntryDays?: number;
 };
 
 /**
  * 목록 행 (DESIGN 6장, PRD 4.3 카드 표시). 행 전체가 상세로 가는 링크다.
  * 한 줄에 하나씩: 왼쪽 주제 사진(상태 칩을 겹침), 가운데 시각·제목·정보·조건, 오른쪽(휴대폰은 아래) 인원 막대.
- * 시각을 가장 크게 쓴다.
+ * 시각을 가장 크게 쓴다. 상시 공부방(PRD 4.15)은 시각 자리에 "언제든 열려 있어요", 인원 막대 자리에 최근 입장 인원을 쓴다.
  */
 export function StudyCard({
   study,
@@ -32,6 +35,7 @@ export function StudyCard({
   names,
   districtLabel,
   meetingServices = [],
+  recentEntryDays,
 }: StudyCardProps) {
   const jobs = study.targetJobCodes.map((code) => names.get(code) ?? code);
   const conditions = [
@@ -44,7 +48,11 @@ export function StudyCard({
         <StatusChip phase={phaseOf(study, now)} />
       </StudyCover>
       <div className={styles.main}>
-        <p className={`${styles.when} num`}>{formatWhen(study.startAt, now)}</p>
+        <p className={`${styles.when} num`}>
+          {study.alwaysOpen
+            ? "언제든 열려 있어요"
+            : formatWhen(study.startAt, now)}
+        </p>
         <h2 className={styles.title}>{study.title}</h2>
         <p className={styles.meta}>
           {[
@@ -52,7 +60,9 @@ export function StudyCard({
               ? districtLabel(study.districtCode ?? "")
               : null,
             names.get(study.topicCode) ?? study.topicCode,
-            formatDuration(study.durationMin),
+            study.durationMin === null
+              ? null
+              : formatDuration(study.durationMin),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -77,11 +87,19 @@ export function StudyCard({
         </ul>
       </div>
       <div className={styles.seats}>
-        <SeatRow
-          capacity={study.capacity}
-          memberCount={study.memberCount}
-          compact
-        />
+        {study.capacity === null ? (
+          <RecentEntrants
+            count={study.recentEntrantCount ?? 0}
+            days={recentEntryDays}
+            compact
+          />
+        ) : (
+          <SeatRow
+            capacity={study.capacity}
+            memberCount={study.memberCount}
+            compact
+          />
+        )}
       </div>
     </Link>
   );

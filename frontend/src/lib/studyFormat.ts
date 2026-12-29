@@ -65,11 +65,15 @@ export function formatClockOf(at: string): string {
   return formatClock(kst(new Date(at)).minuteOfDay);
 }
 
-/** 진행 시간이 끝났는가 (시작 + 진행 시간). 서버의 종료 처리(KST 자정, PRD 4.14)보다 먼저 화면에서 끝난 것으로 보인다 */
+/**
+ * 진행 시간이 끝났는가 (시작 + 진행 시간). 서버의 종료 처리(KST 자정, PRD 4.14)보다 먼저 화면에서 끝난 것으로 보인다.
+ * 상시 공부방(진행 시간 없음)은 끝나는 시각이 없어 늘 `false` 다 (PRD 4.15).
+ */
 export function hasFinished(
   study: Pick<StudySummary, "startAt" | "durationMin">,
   now: Date,
 ): boolean {
+  if (study.durationMin === null) return false;
   return (
     new Date(study.startAt).getTime() + study.durationMin * 60_000 <=
     now.getTime()
@@ -78,7 +82,7 @@ export function hasFinished(
 
 /**
  * 시간과 상태로만 정하는 칩. 파투는 취소됨, 종료됐거나 진행 시간이 지났으면 종료, 시작했으면 진행 중
- * (비대면은 지금 들어올 수 있어 "지금 열려 있음", PRD 4.14 v0.35). 아직 시작 전이면 null
+ * (비대면은 지금 들어올 수 있어 "지금 열려 있음", PRD 4.14 v0.35. 상시 공부방은 연 때부터 닫힐 때까지 늘 이것이다). 아직 시작 전이면 null
  * (모집 중·마감은 `phaseOf`가 정한다). 내 스터디 목록처럼 모집 여부를 모르는 곳에서 쓴다.
  */
 export function timePhaseOf(
