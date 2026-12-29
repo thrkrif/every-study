@@ -146,7 +146,7 @@ function CreateStudyForm({
   const [minute, setMinute] = useState<number>(0);
   const [duration, setDuration] = useState(120);
   const [kind, setKind] = useState<StudyKind>("OFFLINE");
-  // 비대면을 여는 방식. 기본은 닫을 때까지 열어 두는 상시 공부방이다 (PRD 4.15 v0.42)
+  // 비대면을 열어 두는 시간. 기본은 계속 열어 두는 상시 공부방이다 (PRD 4.15 v0.42)
   const [alwaysOpen, setAlwaysOpen] = useState(true);
   const [place, setPlace] = useState<PlaceResult>();
   const [meetingUrl, setMeetingUrl] = useState("");
@@ -516,10 +516,10 @@ function CreateStudyForm({
             ) : (
               <>
                 <ChoiceChips
-                  legend="여는 방식"
+                  legend="열어 두는 시간"
                   choices={[
-                    { value: "ALWAYS", label: "닫을 때까지 열기" },
-                    { value: "TIMED", label: "시간 정해 열기" },
+                    { value: "ALWAYS", label: "계속 열어 두기" },
+                    { value: "TIMED", label: "정한 시간에만 열기" },
                   ]}
                   value={alwaysOpen ? "ALWAYS" : "TIMED"}
                   onChange={(value) => {
@@ -529,8 +529,14 @@ function CreateStudyForm({
                 />
                 <p className={styles.help}>
                   {alwaysOpen
-                    ? "날짜·정원 없이 열어 두고, 원할 때 닫아요."
-                    : "날짜·시간·정원을 정해 열고, 끝나는 시각에 닫혀요."}
+                    ? "날짜·정원 없이 계속 열어 두고, 원할 때 직접 닫아요."
+                    : "날짜·시간·정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요."}
+                </p>
+                {/* 닫히는 것은 우리 서비스의 공부방이고 회의방은 남는다 (2026-12-29 사용자 요청) */}
+                <p className={styles.help}>
+                  닫히는 건 모두의 스터디의 공부방이에요. 직접 만든
+                  회의방(디스코드 채널 등)은 그대로 남으니, 필요 없으면 직접
+                  지워 주세요.
                 </p>
                 <ChoiceChips
                   legend="회의 서비스"

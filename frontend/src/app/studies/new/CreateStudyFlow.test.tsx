@@ -242,10 +242,8 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "비대면" }));
     expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
-    // 여는 방식의 기본은 닫을 때까지 여는 상시 공부방이다 (PRD 4.15 v0.42)
-    expect(
-      screen.getByRole("radio", { name: "닫을 때까지 열기" }),
-    ).toBeChecked();
+    // 열어 두는 시간의 기본은 계속 열어 두는 상시 공부방이다 (PRD 4.15 v0.42)
+    expect(screen.getByRole("radio", { name: "계속 열어 두기" })).toBeChecked();
     // 서비스를 고르기 전에는 링크 칸이 없고, 넘어가려 하면 서비스를 고르라고 한다
     expect(screen.queryByLabelText("회의 링크")).not.toBeInTheDocument();
     await next(user);
@@ -456,7 +454,7 @@ describe("CreateStudyFlow", () => {
     expect(screen.getByText("어떻게 만날까요?")).toBeInTheDocument();
 
     // 시간을 정해 열면 일시·정원 단계가 돌아오고, 일주일 밖의 날짜는 오늘로 돌아간다
-    await user.click(screen.getByRole("radio", { name: "시간 정해 열기" }));
+    await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
     await next(user);
     expect(screen.getByText("4/6")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "날짜" })).toHaveValue(
@@ -464,7 +462,7 @@ describe("CreateStudyFlow", () => {
     );
   });
 
-  it("비대면에서 시간 정해 열기를 고르면 일시·정원을 정한다. 날짜는 일주일 안, 정원은 10명까지, 입장 기준은 없다 (PRD 4.15 v0.42)", async () => {
+  it("비대면에서 정한 시간에만 열기를 고르면 일시·정원을 정한다. 날짜는 일주일 안, 정원은 10명까지, 입장 기준은 없다 (PRD 4.15 v0.42)", async () => {
     const user = userEvent.setup();
     renderFlow();
 
@@ -473,10 +471,16 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
     await user.click(screen.getByRole("radio", { name: "비대면" }));
-    await user.click(screen.getByRole("radio", { name: "시간 정해 열기" }));
+    await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
     expect(
-      screen.getByText("날짜·시간·정원을 정해 열고, 끝나는 시각에 닫혀요."),
+      screen.getByText(
+        "날짜·시간·정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요.",
+      ),
     ).toBeInTheDocument();
+    // 닫히는 건 이 서비스의 공부방이고, 직접 만든 회의방은 직접 지워야 한다고 알린다
+    expect(
+      screen.getByText(/닫히는 건 모두의 스터디의 공부방이에요/),
+    ).toHaveTextContent("필요 없으면 직접 지워 주세요.");
     await user.click(screen.getByRole("radio", { name: "디스코드" }));
     await user.type(
       screen.getByLabelText("회의 링크"),
