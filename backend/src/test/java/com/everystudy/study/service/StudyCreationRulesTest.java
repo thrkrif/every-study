@@ -42,6 +42,7 @@ class StudyCreationRulesTest {
                 Set.of(),
                 place,
                 meetingUrl,
+                true,
                 Instant.parse("2026-11-12T01:00:00Z"),
                 60,
                 4,
@@ -57,9 +58,27 @@ class StudyCreationRulesTest {
                 Set.of(),
                 null,
                 "https://discord.gg/abc",
+                true,
                 Instant.parse(startAt),
                 60,
                 4,
+                new Study.EntryCriteria(null));
+    }
+
+    /** 시간을 정한 비대면 (PRD 4.15 v0.42) */
+    private static CreateStudyCommand timedOnline(String startAt, Integer durationMin, Integer capacity) {
+        return new CreateStudyCommand(
+                StudyKind.ONLINE,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Set.of(),
+                null,
+                "https://discord.gg/abc",
+                false,
+                startAt == null ? null : Instant.parse(startAt),
+                durationMin,
+                capacity,
                 new Study.EntryCriteria(null));
     }
 
@@ -80,6 +99,7 @@ class StudyCreationRulesTest {
                 Set.of(),
                 new Study.Place("카페", address, new BigDecimal("37.300000"), new BigDecimal("127.010000")),
                 null,
+                false,
                 Instant.parse(startAt),
                 durationMin,
                 capacity,
@@ -114,7 +134,7 @@ class StudyCreationRulesTest {
         }
 
         @Test
-        @DisplayName("비대면은 날짜 없는 상시 공부방이라 일정·정원을 보내도 검사하지 않는다 (PRD 4.15 v0.40)")
+        @DisplayName("상시 공부방은 날짜가 없어 일정·정원을 보내도 검사하지 않는다 (PRD 4.15 v0.40)")
         void onlineIgnoresSchedule() {
             assertThat(violatedFields(onlineAt("2026-12-31T15:00:00Z"))).isEmpty();
             assertThat(violatedFields(onlineAt("2026-11-01T00:00:00Z"))).isEmpty();
@@ -131,11 +151,49 @@ class StudyCreationRulesTest {
                     Set.of(),
                     null,
                     null,
+                    false,
                     null,
                     null,
                     null,
                     new Study.EntryCriteria(null));
             assertThat(violatedFields(missing)).contains("startAt", "durationMin", "capacity");
+        }
+
+        @Test
+        @DisplayName("시간을 정한 비대면은 오늘부터 6일 뒤(17일 KST)까지만 받는다. 초대 링크가 만료되기 전에 열리게 한다 (v0.42)")
+        void timedOnlineHasShorterOpenableRange() {
+            assertThat(violatedFields(timedOnline("2026-11-17T14:50:00Z", 60, 4)))
+                    .isEmpty();
+            assertThat(violatedFields(timedOnline("2026-11-17T15:00:00Z", 60, 4)))
+                    .containsExactly("startAt");
+        }
+
+        @Test
+        @DisplayName("시간을 정한 비대면도 시작 시각·진행 시간·정원이 모두 있어야 한다")
+        void timedOnlineRequiresSchedule() {
+            assertThat(violatedFields(timedOnline(null, null, null)))
+                    .containsExactly("startAt", "durationMin", "capacity");
+        }
+
+        @Test
+        @DisplayName("대면은 상시로 열 수 없다")
+        void offlineCannotBeAlwaysOpen() {
+            CreateStudyCommand valid = command("2026-11-12T01:00:00Z", 60, 4, null);
+            CreateStudyCommand alwaysOpen = new CreateStudyCommand(
+                    StudyKind.OFFLINE,
+                    "모각코",
+                    "",
+                    "DEVELOPMENT",
+                    Set.of(),
+                    valid.place(),
+                    null,
+                    true,
+                    null,
+                    null,
+                    null,
+                    new Study.EntryCriteria(null));
+
+            assertThat(violatedFields(alwaysOpen)).containsExactly("alwaysOpen");
         }
 
         @Test
@@ -208,6 +266,14 @@ class StudyCreationRulesTest {
         }
 
         @ParameterizedTest
+        @CsvSource({"1, true", "2, false", "10, false", "11, true"})
+        @DisplayName("시간을 정한 비대면의 정원은 2~10명 (PRD 4.14 v0.35)")
+        void timedOnlineCapacityRange(int capacity, boolean rejected) {
+            List<String> fields = violatedFields(timedOnline("2026-11-12T01:00:00Z", 60, capacity));
+            assertThat(fields.contains("capacity")).isEqualTo(rejected);
+        }
+
+        @ParameterizedTest
         @CsvSource({"50, false", "100, false", "40, true", "75, true", "0, true"})
         @DisplayName("최소 출석률은 50~100 중 10 단위 값만")
         void attendanceRateOptions(int rate, boolean rejected) {
@@ -257,6 +323,7 @@ class StudyCreationRulesTest {
                 Set.of(),
                 null,
                 null,
+                false,
                 valid.startAt(),
                 60,
                 4,
@@ -269,6 +336,7 @@ class StudyCreationRulesTest {
                 Set.of(),
                 valid.place(),
                 "https://zoom.us/j/1",
+                false,
                 valid.startAt(),
                 60,
                 4,

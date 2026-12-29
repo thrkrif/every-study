@@ -22,8 +22,9 @@ import java.util.Optional;
  *   <li>정원은 하한~상한, 최소 출석률은 고를 수 있는 값 중 하나 또는 없음.</li>
  * </ul>
  *
- * <p>비대면은 날짜·정원 없는 상시 공부방이라(PRD 4.15) 회의 링크와 입장 기준(없어야 함)만 본다. 일정·정원은 보내도 쓰지
- * 않는다.
+ * <p>비대면은 주최자가 상시 공부방과 시간을 정해 여는 방 중에 고른다 (PRD 4.15 v0.42). 상시 공부방은 날짜·정원이 없어 회의
+ * 링크와 입장 기준(없어야 함)만 본다. 일정·정원은 보내도 쓰지 않는다. 시간을 정한 비대면은 대면처럼 일정·정원을 보되, 개설
+ * 범위({@code online.openableDays})와 정원 상한({@code online.capacityMax})이 비대면 값이다.
  */
 final class StudyCreationRules {
 
@@ -32,14 +33,18 @@ final class StudyCreationRules {
     static List<FieldViolation> check(
             CreateStudyCommand command, Instant now, StudyProperties properties, OnlineMeetingProperties online) {
         List<FieldViolation> violations = new ArrayList<>();
-        if (command.kind() == StudyKind.OFFLINE) {
-            requireOfflineSchedule(command, violations);
+        if (!command.alwaysOpen()) {
+            requireSchedule(command, violations);
             if (violations.isEmpty()) {
-                violations.addAll(checkSchedule(
-                        command.startAt(), command.durationMin(), now, properties, properties.openableDays()));
+                int openableDays =
+                        command.kind() == StudyKind.ONLINE ? online.openableDays() : properties.openableDays();
+                violations.addAll(
+                        checkSchedule(command.startAt(), command.durationMin(), now, properties, openableDays));
                 capacityViolation(command.kind(), command.capacity(), properties, online)
                         .ifPresent(violations::add);
             }
+        } else if (command.kind() == StudyKind.OFFLINE) {
+            violations.add(new FieldViolation("alwaysOpen", "대면 스터디는 날짜를 정해야 합니다"));
         }
         checkVenue(command, online, violations);
 
@@ -67,8 +72,8 @@ final class StudyCreationRules {
         return violations;
     }
 
-    /** 대면은 시작 시각·진행 시간·정원이 모두 있어야 한다 (PRD 4.2). */
-    private static void requireOfflineSchedule(CreateStudyCommand command, List<FieldViolation> violations) {
+    /** 대면과 시간을 정한 비대면은 시작 시각·진행 시간·정원이 모두 있어야 한다 (PRD 4.2·4.15). */
+    private static void requireSchedule(CreateStudyCommand command, List<FieldViolation> violations) {
         if (command.startAt() == null) {
             violations.add(new FieldViolation("startAt", "필수 값입니다"));
         }

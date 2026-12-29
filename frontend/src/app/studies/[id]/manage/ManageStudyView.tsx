@@ -407,18 +407,19 @@ function MeetingSection({
 
 /**
  * 일정·장소·회의 링크를 못 바꾸는 이유와 할 일 (PRD 4.2). "참여자가 있거나 이미 시작해서"처럼 뭉뚱그리지 않고 지금 이유를
- * 말한다. 혼자면 알릴 사람이 없으니 취소나 새로 만들기를, 참여자가 있으면 알리고 나가기를 안내한다.
+ * 말한다. 아래에서 스터디를 취소할 수 있으면 취소하고 새로 만들기를(참여자가 있으면 채팅방에 먼저 알리기를), 대면에 참여자가
+ * 있으면 주최 넘기기를 안내한다. 시간을 정한 비대면은 승계하지 않아 참여자가 있어도 취소할 수 있다 (PRD 4.13 v0.42).
  */
 function lockedText(study: StudyDetail, now: Date, what: string): string {
   const started = now.getTime() >= new Date(study.startAt).getTime();
   const alone = study.memberCount <= 1;
   const reason = started ? "이미 시작해서" : "참여자가 있어서";
-  const next = alone
-    ? canCancelStudy(study, now)
+  const next = canCancelStudy(study, now)
+    ? alone
       ? "바꾸려면 아래에서 스터디를 취소하고 새로 만들어 주세요."
-      : "바꾸려면 새 스터디를 만들어 주세요."
-    : study.kind === "ONLINE"
-      ? "바꾸려면 채팅방에 알리고 나간 뒤 새 스터디를 만들어 주세요."
+      : "바꾸려면 채팅방에 알린 뒤 아래에서 스터디를 취소하고 새로 만들어 주세요."
+    : alone || study.kind === "ONLINE"
+      ? "바꾸려면 새 스터디를 만들어 주세요."
       : "바꾸려면 주최를 넘기고 새 스터디를 만들어 주세요.";
   return `${reason} ${what} 바꿀 수 없어요.\n${next}`;
 }
@@ -668,9 +669,10 @@ function CancelSection({ study }: { study: StudyDetail }) {
   return (
     <Section title="스터디 취소">
       <p className={styles.sub}>
-        {
-          "아직 참여자가 없어 지금 취소하면 스터디가 바로 없어져요.\n기록이나 감점은 없어요."
-        }
+        {study.memberCount > 1
+          ? // 시간을 정한 비대면은 승계하지 않아 참여자가 있어도 취소할 수 있다 (PRD 4.13 v0.42)
+            "지금 취소하면 참여 중인 분들에게 알리고 채팅방도 닫혀요.\n기록이나 감점은 없어요."
+          : "아직 참여자가 없어 지금 취소하면 스터디가 바로 없어져요.\n기록이나 감점은 없어요."}
       </p>
       {confirming ? (
         <div role="alertdialog" aria-label="스터디를 취소할까요?">

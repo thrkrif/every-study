@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.54"
+version: "0.55"
 based_on:
-  - docs/PRD.md@0.41
-  - docs/ARCHITECTURE.md@0.38
+  - docs/PRD.md@0.42
+  - docs/ARCHITECTURE.md@0.39
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -71,7 +71,7 @@ user ── social_account, refresh_token, user_activity_day, notification_setti
 - **온보딩 전 회원** (확정, 2026-11-17, 2026-12-14 내 지역 반영): 소셜 로그인으로 처음 들어오면 `nickname`·`job_code`·`region_codes`가 `NULL`인 행을 만든다. 셋이 모두 채워져야 온보딩을 마친 것으로 본다(별도 컬럼을 두지 않는다).
 - **내 지역을 열 하나에 두는 이유** (에이전트 결정, PLAN T-082): 서버는 회원의 지역으로 검색하지 않는다(목록의 "내 지역만"은 클라이언트가 코드를 보낸다). 별도 테이블은 조인과 테스트 준비만 늘린다. 회원 지역으로 찾는 기능이 생기면 테이블로 나눈다.
 - **이메일** (확정, PLAN D-9): 구글은 `email_verified`가 참인 이메일, 카카오는 선택 동의 항목(`account_email`)으로 받은 이메일 중 유효·인증된 것만 저장한다. 동의하지 않았거나 확인되지 않은 이메일이면 `NULL`로 가입된다. 다시 로그인할 때 공급자가 확인된 이메일을 주면 그 값으로 맞추고, 주지 않으면 기존 값을 둔다.
-- 탈퇴(T-062): 개인정보 컬럼(닉네임·이메일·직군·지역)만 비우고 행과 `id`는 남기며 `status=WITHDRAWN`, `withdrawn_at`을 채운다. 다른 테이블의 `user_id`는 그대로 둔다 (PRD 4.1, ARCHITECTURE 5장). 한 트랜잭션에서 진행 중 스터디에 나가기 규칙을 적용하고(참여자 취소 기록, 주최자 승계·파투(상시 공부방은 닫기, PRD 4.15 v0.41), 대기 행 삭제. 이미 시작한 스터디의 참여자는 출석 판정에 맡기고 그대로 둔다), 미발송 아웃박스를 모든 채널에서 취소하고, `social_account`를 지우고, 리프레시 토큰을 모두 폐기한다. 탈퇴 뒤에 다른 기능이 만든 알림도 발송 단계에서 `CANCELLED`로 걸러진다. 같은 소셜 계정으로 다시 로그인하면 새 회원이다.
+- 탈퇴(T-062): 개인정보 컬럼(닉네임·이메일·직군·지역)만 비우고 행과 `id`는 남기며 `status=WITHDRAWN`, `withdrawn_at`을 채운다. 다른 테이블의 `user_id`는 그대로 둔다 (PRD 4.1, ARCHITECTURE 5장). 한 트랜잭션에서 진행 중 스터디에 나가기 규칙을 적용하고(참여자 취소 기록, 주최자 승계·파투(비대면은 승계하지 않아 상시 공부방은 닫기, 시간을 정한 비대면은 파투, PRD 4.13·4.15 v0.41·v0.42), 대기 행 삭제. 이미 시작한 스터디의 참여자는 출석 판정에 맡기고 그대로 둔다), 미발송 아웃박스를 모든 채널에서 취소하고, `social_account`를 지우고, 리프레시 토큰을 모두 폐기한다. 탈퇴 뒤에 다른 기능이 만든 알림도 발송 단계에서 `CANCELLED`로 걸러진다. 같은 소셜 계정으로 다시 로그인하면 새 회원이다.
 
 ### `social_account`
 | 컬럼 | 타입 | 설명 |
@@ -140,7 +140,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 | start_at | DATETIME(6) | 시작 시각 (UTC). 상시 공부방은 연 시각이다. 그래서 "시작한 스터디"를 보는 조건(신고 대상 검사 등)은 상시 공부방을 연 때부터 시작한 것으로 본다 (PRD 4.15) |
 | duration_min | SMALLINT NULL | 진행 시간(분). 최대 720(12시간)이고 자정을 넘겨도 된다 (PRD 4.2 v0.36). 상시 공부방은 `NULL` (V31) |
 | session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다. 상시 공부방은 연 날이다 |
-| capacity | TINYINT NULL | 정원 (주최자 포함). 범위는 PRD 4.14(대면 2~6, v0.40 전 비대면 2~10, 상한은 설정값). 상시 공부방은 `NULL`(정원 없음, V31) |
+| capacity | TINYINT NULL | 정원 (주최자 포함). 범위는 PRD 4.14(대면 2~6, 시간을 정한 비대면 2~10, 상한은 설정값). 상시 공부방은 `NULL`(정원 없음, V31) |
 | min_attendance_rate | TINYINT NULL | 입장 기준: 최소 출석률(%). `NULL`이면 기준 없음. 비대면은 늘 `NULL`(PRD 4.2, v0.35) |
 | status | VARCHAR(10) | `ACTIVE` / `ENDED` / `CANCELLED` (PRD 4.14) |
 | cancel_reason | VARCHAR(20) NULL | `HOST_LEFT`(주최자만 남고 포기), `OPERATOR`(강제 종료, T-054) |
@@ -159,7 +159,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 - `CHECK` (진행 방식, PLAN T-084): `kind = 'OFFLINE'`이면 `district_code`·장소 열이 모두 있고 `meeting_url`·`meeting_service`가 없다. `kind = 'ONLINE'`이면 그 반대다.
 - `CHECK` (v0.35, V29 `ck_study_online_no_entry_criteria`): `kind = 'ONLINE'`이면 `min_attendance_rate IS NULL`. V29가 이전 비대면의 값을 비웠다.
 - `CHECK`: `capacity BETWEEN 2 AND 6`은 쓰지 않는다. 상한이 설정값이라 DB 제약이 아니라 애플리케이션에서 검사한다 (PRD 4.14). 하한 2만 `CHECK (capacity >= 2)`로 둔다(`NULL`이면 통과).
-- `CHECK` (v0.40, V31 `ck_study_always_open`): `duration_min`과 `capacity`는 함께 비거나 함께 차고, 비우는 것은 `kind = 'ONLINE'`뿐이다. 이미 날짜를 정해 만든 비대면은 값이 그대로라 원래 규칙대로 끝난다.
+- `CHECK` (v0.40, V31 `ck_study_always_open`): `duration_min`과 `capacity`는 함께 비거나 함께 차고, 비우는 것은 `kind = 'ONLINE'`뿐이다. 시간을 정한 비대면(v0.40 전에 만든 것과 v0.42부터 "시간 정해 열기"로 만든 것)은 둘 다 차 있다.
 
 ### `study_target_job`
 | 컬럼 | 타입 | 설명 |

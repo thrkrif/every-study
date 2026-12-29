@@ -17,9 +17,10 @@ import org.springframework.validation.annotation.Validated;
  * 비대면 회의 링크로 받는 서비스 (PRD 4.2, ARCHITECTURE 4.9). 링크의 호스트가 이 목록의 호스트이거나 그 하위 도메인이어야 한다.
  *
  * @param meetingServices     화면 순서. 코드는 {@code study.meeting_service} 에 저장된다
- * @param capacityMax         v0.40 전에 날짜를 정해 만든 비대면의 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 그 스터디의 정원
- *                            변경에만 쓴다. 상시 공부방은 정원이 없다 (PRD 4.15)
- * @param openableDays        v0.40 전 비대면의 일정 수정 범위. 오늘(KST)부터 며칠 뒤까지 (PRD 4.2 v0.38). 새 비대면은 일정이 없다
+ * @param capacityMax         시간을 정한 비대면의 정원 상한, 주최자 포함 (PRD 4.14 v0.35, 4.15 v0.42). 상시 공부방은 정원이
+ *                            없다 (PRD 4.15)
+ * @param openableDays        시간을 정한 비대면의 개설·일정 수정 범위. 오늘(KST)부터 며칠 뒤까지 (PRD 4.2 v0.38). 상시
+ *                            공부방은 일정이 없다
  * @param recentEntryDays     상시 공부방의 최근 입장 인원을 며칠 동안 세나 (PRD 4.15)
  * @param alwaysOpenListLimit 목록 위 상시 공부방 묶음에 몇 개까지 보이나 (PRD 4.15)
  */
