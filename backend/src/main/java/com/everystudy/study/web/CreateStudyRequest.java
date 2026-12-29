@@ -25,9 +25,11 @@ import java.util.List;
  * @param kind           진행 방식. 생략하면 대면 (PRD 4.2)
  * @param place          대면만. 비대면이면 보내지 않는다
  * @param meetingUrl     비대면만. 대면이면 보내지 않는다
- * @param startAt        대면만 필수. 비대면은 날짜 없는 상시 공부방이라 보내도 쓰지 않는다 (PRD 4.15)
- * @param durationMin    대면만 필수. 비대면은 쓰지 않는다
- * @param capacity       대면만 필수. 비대면은 정원이 없어 쓰지 않는다
+ * @param alwaysOpen     비대면만. 생략하거나 {@code true} 면 날짜·정원 없는 상시 공부방, {@code false} 면 시간을 정해 여는
+ *                       비대면이다 (PRD 4.15 v0.42). 대면은 생략하거나 {@code false}
+ * @param startAt        대면과 시간을 정한 비대면만 필수. 상시 공부방은 보내도 쓰지 않는다 (PRD 4.15)
+ * @param durationMin    대면과 시간을 정한 비대면만 필수. 상시 공부방은 쓰지 않는다
+ * @param capacity       대면과 시간을 정한 비대면만 필수. 상시 공부방은 정원이 없어 쓰지 않는다
  * @param targetJobCodes 희망 직군 대분류. 생략하거나 비우면 직군 무관. 세부 직무 코드는 받지 않는다 (PRD 4.2)
  */
 record CreateStudyRequest(
@@ -42,6 +44,7 @@ record CreateStudyRequest(
         List<@NotBlank(message = "필수 값입니다") @JobCategoryCode String> targetJobCodes,
         @Valid PlaceRequest place,
         @Size(max = 500, message = "500자 이하여야 합니다") String meetingUrl,
+        Boolean alwaysOpen,
         Instant startAt,
         Integer durationMin,
         Integer capacity,
@@ -78,14 +81,17 @@ record CreateStudyRequest(
     }
 
     CreateStudyCommand toCommand() {
+        StudyKind studyKind = kind == null ? StudyKind.OFFLINE : StudyKind.valueOf(kind);
         return new CreateStudyCommand(
-                kind == null ? StudyKind.OFFLINE : StudyKind.valueOf(kind),
+                studyKind,
                 title,
                 description,
                 topicCode,
                 new LinkedHashSet<>(targetJobCodes),
                 place == null ? null : place.toPlace(),
                 meetingUrl,
+                // 생략하면 비대면은 상시 공부방(v0.40부터의 기본), 대면은 날짜를 정한다
+                alwaysOpen == null ? studyKind == StudyKind.ONLINE : alwaysOpen,
                 startAt,
                 durationMin,
                 capacity,

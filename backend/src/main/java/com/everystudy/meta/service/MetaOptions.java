@@ -42,10 +42,11 @@ public record MetaOptions(
     public record Checkin(int radiusMeters) {}
 
     /**
-     * @param capacityMax     v0.40 전에 날짜를 정해 만든 비대면의 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 그 스터디의 정원
-     *                        변경에만 쓴다. 상시 공부방은 정원이 없다 (PRD 4.15)
+     * @param capacityMax     시간을 정한 비대면의 정원 상한, 주최자 포함 (PRD 4.14 v0.35, 4.15 v0.42). 상시 공부방은 정원이
+     *                        없다 (PRD 4.15)
      * @param meetingServices 비대면 회의 링크로 받는 서비스. 화면은 코드를 이 이름으로 보여 준다 (PRD 4.2)
-     * @param openableDays    v0.40 전 비대면의 일정 수정 범위. 오늘부터 며칠 뒤까지 (PRD 4.2 v0.38). 새 비대면은 일정이 없다
+     * @param openableDays    시간을 정한 비대면의 개설·일정 수정 범위. 오늘부터 며칠 뒤까지 (PRD 4.2 v0.38). 상시 공부방은
+     *                        일정이 없다
      * @param recentEntryDays 상시 공부방의 최근 입장 인원을 세는 일수. 화면 문구("최근 7일")에 쓴다 (PRD 4.15)
      */
     public record Online(

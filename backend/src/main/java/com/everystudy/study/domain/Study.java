@@ -231,7 +231,7 @@ public class Study {
         return study;
     }
 
-    /** 비대면 상시 공부방인가 (PRD 4.15). 날짜를 정해 만든 v0.40 전 비대면은 아니다. */
+    /** 비대면 상시 공부방인가 (PRD 4.15). 시간을 정한 비대면은 아니다 (v0.42). */
     public boolean isAlwaysOpen() {
         return kind == StudyKind.ONLINE && durationMin == null;
     }
