@@ -114,7 +114,7 @@ export function WithdrawView() {
           role="alertdialog"
           aria-label="탈퇴 확인"
         >
-          <p>정말 탈퇴할까요? 이 작업은 되돌릴 수 없어요.</p>
+          <p>정말 탈퇴할까요?{"\n"}이 작업은 되돌릴 수 없어요.</p>
           <div className={styles.actions}>
             <Button onClick={() => setConfirming(false)} disabled={pending}>
               취소

@@ -225,7 +225,7 @@ function CreateStudyForm({
             return { meetingUrl: "회의 링크를 넣어 주세요." };
           if (!meetingService)
             return {
-              meetingUrl: `${pickedServiceInfo.name} 링크가 아니에요. ${meetingGuide(pickedServiceInfo).placeholder} 처럼 https 링크를 넣어 주세요.`,
+              meetingUrl: `${pickedServiceInfo.name} 링크가 아니에요.\n${meetingGuide(pickedServiceInfo).placeholder} 처럼 https 링크를 넣어 주세요.`,
             };
           return {};
         }
@@ -516,7 +516,7 @@ function CreateStudyForm({
             ) : (
               <>
                 <ChoiceChips
-                  legend="열어 두는 시간"
+                  legend="스터디를 열어 두는 시간"
                   choices={[
                     { value: "ALWAYS", label: "계속 열어 두기" },
                     { value: "TIMED", label: "정한 시간에만 열기" },
@@ -530,11 +530,11 @@ function CreateStudyForm({
                 <p className={styles.help}>
                   {alwaysOpen
                     ? "날짜·정원 없이 계속 열어 두고, 원할 때 직접 닫아요."
-                    : "날짜·시간·정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요."}
+                    : "날짜·시간·정원을 정해요.\n그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요."}
                 </p>
                 {/* 닫히는 것은 우리 서비스의 공부방이고 회의방은 남는다 (2026-12-29 사용자 요청) */}
                 <p className={styles.help}>
-                  닫히는 건 모두의 스터디의 공부방이에요. 직접 만든
+                  닫히는 건 모두의 스터디의 공부방이에요.{"\n"}직접 만든
                   회의방(디스코드 채널 등)은 그대로 남으니, 필요 없으면 직접
                   지워 주세요.
                 </p>
@@ -583,11 +583,11 @@ function CreateStudyForm({
                 )}
                 <p className={styles.band}>
                   {alwaysOpen
-                    ? "날짜 없이 닫을 때까지 열려 있는 상시 공부방이에요. 누구나 들어오고 나갈 수 있어요."
+                    ? "날짜 없이 닫을 때까지 열려 있는 상시 공부방이에요.\n누구나 들어오고 나갈 수 있어요."
                     : "정한 시간 동안 누구나 들어오고 나갈 수 있는 공부방이에요."}
                   {"\n"}회의방에서 주최자 권한(내보내기·차단·음소거)을 켜
-                  두세요. 디스코드는 &apos;추방&apos;하면 링크로 다시 들어올 수
-                  있어 &apos;차단&apos;을 써야 해요.
+                  두세요.{"\n"}디스코드는 &apos;추방&apos;하면 링크로 다시
+                  들어올 수 있어 &apos;차단&apos;을 써야 해요.
                 </p>
               </>
             )}

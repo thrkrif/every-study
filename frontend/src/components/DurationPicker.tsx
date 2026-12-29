@@ -93,7 +93,7 @@ function DurationSheet({
     <WheelSheet
       title={label}
       preview={format(picked)}
-      help={`${format(min)}부터 ${format(max)}까지 고를 수 있어요. 자정을 넘겨도 돼요.`}
+      help={`${format(min)}부터 ${format(max)}까지 고를 수 있어요.\n자정을 넘겨도 돼요.`}
       onClose={onClose}
       onConfirm={() => onConfirm(picked)}
     >

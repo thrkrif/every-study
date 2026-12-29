@@ -54,6 +54,12 @@ public/auth/      카카오·구글 로그인 버튼 로고 (각 공급자 배�
 - 컴포넌트 스타일은 CSS Modules(`*.module.css`)로 대상 옆에 둔다.
 - 화면 PR마다 DESIGN 8장 점검 목록을 확인한다.
 
+## 문구 규칙
+
+- 원본은 [DESIGN 7장](../docs/DESIGN.md)이다. 해요체로 짧게 쓴다.
+- 문장이 끝나면(마침표·물음표·느낌표) 같은 문구 안에서도 줄을 바꾼다. 문자열은 `"…했어요.\n다음 문장"`, JSX 글은 `{"\n"}`. `body`의 `white-space: pre-line`이 화면에서 줄을 바꾼다.
+- `src/copyLineBreaks.test.ts`가 화면 코드 전체를 검사한다. 한 줄에 두 문장이 이어지면 `npm test`가 실패하고 파일과 줄을 알려 준다.
+
 ## API 호출 규칙
 
 - 화면 코드에서 `fetch`를 직접 부르지 않고 `apiFetch`(`src/lib/api/client.ts`)만 쓴다. 쿠키 포함, CSRF 헤더, 오류 변환이 여기 한 곳에 있다.

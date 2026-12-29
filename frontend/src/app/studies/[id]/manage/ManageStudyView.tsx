@@ -379,8 +379,8 @@ function MeetingSection({
         }}
         hint={
           study.alwaysOpen
-            ? "참여한 사람에게만 보여요. 바꾸면 채팅방에 링크가 바뀌었다고 알려요."
-            : "참여가 확정된 사람에게만 보여요. 참여자가 생기면 바꿀 수 없어요."
+            ? "참여한 사람에게만 보여요.\n바꾸면 채팅방에 링크가 바뀌었다고 알려요."
+            : "참여가 확정된 사람에게만 보여요.\n참여자가 생기면 바꿀 수 없어요."
         }
         error={touched ? problem : undefined}
       />
@@ -736,8 +736,8 @@ function CloseRoomSection({ study }: { study: StudyDetail }) {
         <div role="alertdialog" aria-label="공부방을 닫을까요?">
           <p className={styles.sub}>공부방을 닫을까요?</p>
           <p className={styles.sub}>
-            닫은 공부방은 다시 열 수 없어요. 회의방은 그대로 남으니 필요하면
-            회의 서비스에서 따로 정리해 주세요.
+            닫은 공부방은 다시 열 수 없어요.{"\n"}회의방은 그대로 남으니
+            필요하면 회의 서비스에서 따로 정리해 주세요.
           </p>
           {close.isError && (
             <p role="alert" className={styles.sub}>
