@@ -28,7 +28,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
  * 비대면 상시 공부방 (PRD 4.15 v0.40, PLAN T-136, API 4장). 날짜·정원 없이 닫힐 때까지 열려 있고, 인원 대신 최근 입장 인원을
- * 보이며, 링크는 언제든 바꾸고, 주최자가 닫을 수 있다. 열린 채팅방의 오래된 메시지는 지운다. 공부방은 API 로 만든다.
+ * 보이며, 링크는 언제든 바꾸고, 주최자가 닫을 수 있다(주최자가 나가거나 탈퇴해도 닫힌다, v0.41). 열린 채팅방의 오래된 메시지는
+ * 지운다. 공부방은 API 로 만든다.
  */
 @Import(FakeSocialProvider.class)
 class AlwaysOpenRoomIntegrationTest extends IntegrationTestSupport {
@@ -322,6 +323,59 @@ class AlwaysOpenRoomIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
+        @DisplayName("주최자가 나가면 승계하지 않고 닫기와 똑같이 공부방이 닫힌다. 사전 조회도 CLOSED 다")
+        void hostLeaveCloses() {
+            long id = createRoom("모각코", "{");
+            assertThat(join(id, member)).hasStatus(201);
+
+            assertThat(mvc.get()
+                            .uri(STUDIES + "/{id}/leave-preview", id)
+                            .cookie(host)
+                            .exchange())
+                    .hasStatusOk()
+                    .bodyJson()
+                    .isEqualTo("{\"hostOutcome\": \"CLOSED\", \"penaltyApplies\": false}");
+            assertThat(leaveAs(id, host)).hasStatusOk().bodyJson().isEqualTo("{\"outcome\": \"CLOSED\"}");
+
+            assertThat(detail(id, member)).bodyJson().extractingPath("$.status").isEqualTo("ENDED");
+            assertThat(jdbc.queryForObject("SELECT host_id FROM study WHERE id = ?", Long.class, id))
+                    .isEqualTo(hostId);
+            assertThat(chatRoomStatus(id)).isEqualTo("CLOSED");
+            assertThat(jdbc.queryForList(
+                            "SELECT user_id FROM notification WHERE study_id = ? AND type = 'STUDY_CANCELLED'",
+                            Long.class,
+                            id))
+                    .containsExactly(memberId);
+            assertThat(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM notification WHERE study_id = ? AND type = 'HOST_ASSIGNED'",
+                            Integer.class,
+                            id))
+                    .isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer WHERE study_id = ?", Integer.class, id))
+                    .isZero();
+        }
+
+        @Test
+        @DisplayName("주최자가 탈퇴해도 승계하지 않고 공부방이 닫힌다")
+        void hostWithdrawalCloses() {
+            long id = createRoom("모각코", "{");
+            assertThat(join(id, member)).hasStatus(201);
+
+            assertThat(mvc.delete()
+                            .uri("/api/v1/me")
+                            .cookie(host, csrf)
+                            .header("X-XSRF-TOKEN", csrf.getValue())
+                            .exchange())
+                    .hasStatus(204);
+
+            assertThat(jdbc.queryForObject("SELECT status FROM study WHERE id = ?", String.class, id))
+                    .isEqualTo("ENDED");
+            assertThat(jdbc.queryForObject("SELECT host_id FROM study WHERE id = ?", Long.class, id))
+                    .isEqualTo(hostId);
+            assertThat(chatRoomStatus(id)).isEqualTo("CLOSED");
+        }
+
+        @Test
         @DisplayName("주최자는 끝나는 시각 없이 언제든 참여자를 내보낼 수 있다")
         void kicksAnytime() {
             long id = createRoom("모각코", "{");
@@ -422,6 +476,14 @@ class AlwaysOpenRoomIntegrationTest extends IntegrationTestSupport {
 
     private MvcTestResult join(long studyId, Cookie user) {
         return post(STUDIES + "/{id}/members", studyId, user);
+    }
+
+    private MvcTestResult leaveAs(long studyId, Cookie user) {
+        return mvc.delete()
+                .uri(STUDIES + "/{id}/members/me", studyId)
+                .cookie(user, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .exchange();
     }
 
     private MvcTestResult post(String uri, long studyId, Cookie user) {
