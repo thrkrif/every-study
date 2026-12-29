@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.35"
+version: "0.36"
 based_on:
-  - docs/PRD.md@0.38
+  - docs/PRD.md@0.39
 covers:
   - backend/src/main/java/com/everystudy/common/**
   - frontend/src/lib/api/**
@@ -38,7 +38,8 @@ covers:
         │                    │
         ▼                    ├─ 카카오/구글 OAuth2 (로그인)
    [MySQL 8]                 ├─ 웹 푸시 (VAPID, 출시 뒤) — 이메일은 쓰지 않음(D-28)
- (Flyway, utf8mb4)           └─ (브라우저가 직접) 카카오맵 JS SDK · 장소 검색
+ (Flyway, utf8mb4)           ├─ 디스코드 웹훅 (새 의견을 운영자에게, PLAN D-37)
+                             └─ (브라우저가 직접) 카카오맵 JS SDK · 장소 검색
 ```
 
 - 프론트와 백엔드는 **별도 배포 단위**다 (PRD 확정). 백엔드 API는 앱 확장을 고려해 프론트에 종속되지 않게 둔다.
@@ -59,6 +60,7 @@ covers:
 | `notification` | 알림 생성·발송(웹 푸시. 이메일은 쓰지 않음), 알림 센터·안 읽은 수, 수신 설정 | 4.5 |
 | `chat` | 채팅방·메시지·읽음·공지·신고/차단, 스터디 종료 시 폐쇄와 메시지 삭제 | 4.12, 4.14 |
 | `admin` | 이의·신고 큐, 신고 조치(스터디 강제 종료, 메시지 삭제, 이용 정지), 제재 해제 (간단한 어드민) | 4.11 |
+| `feedback` | 의견 보내기: 저장, 하루 보낼 수 있는 횟수, 커밋 뒤 운영자에게 디스코드로 알림(`FeedbackNotifier`). 다른 모듈을 참조하지 않는다 | 4.10 |
 | `meta` | 클라이언트용 코드 목록과 설정값(`GET /meta/options`). 다른 모듈의 설정 객체를 읽기만 하고, 다른 모듈은 `meta`를 참조하지 않는다 | 4.1~4.3 |
 | `common` | 시간(`Clock`), 예외·오류 응답, 설정 속성, 로그 마스킹, 요청 추적(traceId), 호출 제한(`ratelimit`, 서버 1대 메모리 고정 시간 창, 한도는 설정 `everystudy.rate-limit.*`), 감사 로그 기록(여러 모듈이 기록하므로 `admin`이 아니라 여기에 둔다). 기능 모듈과 달리 `web/service/domain/repository`로 나누지 않고 역할별 하위 패키지(`time`, `error`, `logging`, `web`, `security`, `code`, `ratelimit`)를 둔다. `security`에는 모든 모듈의 컨트롤러가 받는 로그인 회원 주체(`LoginUser`)가, `code`에는 여러 모듈이 함께 쓰는 고정 목록(직군·지역·주제, DATA-MODEL 1장)과 그 검증 애너테이션이 있다 | |
 
@@ -70,7 +72,7 @@ covers:
 - 의존이 순환하지 않는다. 방향: `study/attendance → trust`, `* → notification`(공개 서비스 호출), `chat → study`(참여 여부 조회, 이벤트 수신). **`study`는 `chat`을 참조하지 않는다.**
 - 모듈 간 결합은 **도메인 이벤트**로 푼다. 이벤트를 받는 방식은 결과가 함께 커밋돼야 하는지로 나눈다.
   - **같은 트랜잭션(동기 리스너)**: 비즈니스 변경과 함께 커밋되거나 함께 롤백돼야 하는 반응. `chat`은 `StudyCreated`·`StudyEnded`·`StudyCancelled`를 동기 리스너로 받아 채팅방을 만들고 닫는다. 또 `MemberJoined`·`MemberLeft`·`HostChanged`를 같은 방식으로 받아 입장·나감·새 주최자 시스템 메시지를 남기고, 나가면 커밋 뒤 그 사용자의 방 구독을 끊는다 (T-048).
-  - **`AFTER_COMMIT`**: 유실돼도 되는 반응에만 쓴다 (STOMP 전달, 구독 종료). 커밋 뒤에 실패하면 되돌릴 수 없기 때문이다.
+  - **`AFTER_COMMIT`**: 유실돼도 되는 반응에만 쓴다 (STOMP 전달, 구독 종료, 새 의견의 디스코드 알림: 의견은 DB 에 남아 있다). 커밋 뒤에 실패하면 되돌릴 수 없기 때문이다.
   - **알림**은 유실되면 안 되므로 `AFTER_COMMIT`에서 만들지 않는다. 변경을 일으킨 모듈이 같은 트랜잭션에서 `notification` 공개 서비스를 호출해 아웃박스에 기록한다 (4.6).
 - 루트 패키지명은 **`com.everystudy`**(임시, 확정). 도메인이 정해지면 IDE 리팩터링으로 바꾼다.
 - 위 규칙은 아키텍처 테스트(ArchUnit, `backend/src/test/java/com/everystudy/architecture/`)가 `./gradlew test`에서 검사한다. 규칙을 바꾸면 이 절과 테스트를 함께 고친다.
@@ -215,7 +217,7 @@ covers:
 |---|---|
 | 시간 | 주입되는 `Clock` (4.9) |
 | 무작위(승계 추첨) | 주입되는 `RandomSource` (4.3) |
-| 알림 채널(웹 푸시), 소셜 로그인 공급자 | 인터페이스 + 가짜 구현 |
+| 알림 채널(웹 푸시), 소셜 로그인 공급자, 운영자 알림(디스코드 웹훅, `FeedbackNotifier`) | 인터페이스 + 가짜 구현 |
 | 정책 계산(판정, 점수, 거리) | DB·Spring·시간에 의존하지 않는 순수 클래스·함수. 입력을 받아 결과만 돌려준다 |
 | Repository | Spring Data 인터페이스를 그대로 쓴다. 쿼리는 통합 테스트로 검증하고, 서비스 단위 테스트가 꼭 필요할 때만 가짜를 쓴다 |
 

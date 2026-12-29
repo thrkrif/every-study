@@ -104,3 +104,10 @@
     box-shadow: none;
   }
 }
+
+/* 태블릿 폭(768~1023px)은 항목이 많으면(배지·운영 링크까지) 한 줄을 넘칠 수 있어 안쪽 여백을 줄인다 (T-135) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .item {
+    padding: 0 var(--space-2);
+  }
+}

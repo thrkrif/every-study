@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.51"
+version: "0.52"
 based_on:
-  - docs/PRD.md@0.38
-  - docs/ARCHITECTURE.md@0.35
+  - docs/PRD.md@0.39
+  - docs/ARCHITECTURE.md@0.36
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -12,6 +12,7 @@ covers:
   - backend/src/main/java/com/everystudy/notification/**
   - backend/src/main/java/com/everystudy/trust/**
   - backend/src/main/java/com/everystudy/attendance/**
+  - backend/src/main/java/com/everystudy/feedback/**
   - backend/src/main/java/com/everystudy/common/audit/**
   - backend/src/main/resources/db/migration/**
 ---
@@ -49,7 +50,7 @@ user ── social_account, refresh_token, user_activity_day, notification_setti
  │     └─ checkin, attendance_event ── appeal
  │
  ├─ user_trust_summary, host_penalty_event, user_sanction
- └─ report, block, notification_outbox, audit_log
+ └─ report, block, feedback, notification_outbox, audit_log
 ```
 
 ## 3. 회원
@@ -432,6 +433,18 @@ PK `(room_id, user_id)`, `last_read_message_id BIGINT`. "읽지 않음" 개수�
 - **접수 규칙 (T-053)**: 소속 모듈은 `chat`이다. 같은 신고자가 같은 대상에 `OPEN` 신고가 있으면 거부한다(`ALREADY_REPORTED`, 처리된 뒤에는 다시 신고할 수 있다). 메시지 신고는 그 방의 `ACTIVE` 참여자만 하고, 내 메시지·시스템 메시지·지워진 메시지는 신고할 수 없다. 사용자 신고는 자기 자신을 못 하고, 이미 시작한 스터디에 함께 참여했던 사람만 한다(`study_member`가 둘 다 있고 `start_at`이 지났으며, 각자 지금 `ACTIVE`이거나 `left_at`이 `start_at` 이후. PRD 4.11 v0.31, T-099). **비대면은 `study_member`가 둘 다 있고 `start_at`이 지났으면 상태(`LEFT`·`KICKED` 포함)와 나간 시각을 보지 않는다**(PRD 4.11 v0.35. 다시 참여하면 `left_at`이 덮여 함께 있던 시간을 정확히 알 수 없고, 방해한 뒤 나가는 경우를 막는다). 운영자는 `OPEN` 신고만 한 번 반려(`DISMISSED`)하거나 처리 완료(`RESOLVED`)하고, 처리 완료는 표시일 뿐 실제 조치(강제 종료·메시지 삭제·이용 정지)는 각 운영자 API로 따로 한다.
 - **강제 종료 (T-054)**: 운영자 강제 종료는 `study`를 `CANCELLED`(`cancel_reason=OPERATOR`)로 바꾸고 대기 행을 지우며 참여자·대기자에게 `STUDY_CANCELLED` 알림을 보낸다. 참여자의 `VOIDED`는 여기서 남기지 않고 체크인 마감 뒤 판정 작업(T-031)이 남긴다. 예약 알림 취소와 채팅방 폐쇄는 `StudyCancelled`를 받은 쪽이 한다. 이미 운영자가 강제 종료한 스터디에 다시 부르면 아무것도 하지 않는다.
 - 메시지 신고 시점에 내용 사본을 남기지는 않는다. 보관 기간 안에 처리한다 (PRD 4.14 "신고 대응용 보관"). 인덱스 `(status, created_at)`.
+
+### `feedback` (PLAN T-134, PRD 4.10 v0.39)
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| id | BIGINT PK | |
+| user_id | BIGINT FK | 보낸 회원 |
+| content | VARCHAR(1000) | 의견 내용. 앞뒤 공백을 지우고 줄바꿈을 `\n`으로 맞춰 저장한다 |
+| created_at | DATETIME(6) | |
+
+- 소속 모듈은 `feedback`이다. 회원이 최근 24시간에 남긴 행이 `everystudy.feedback.daily-limit`(5)개면 거부한다(`429 RATE_LIMITED`). 그래서 인덱스 `(user_id, created_at)`.
+- 바꾸거나 지우지 않는다. 탈퇴해도 행은 둔다(회원 번호와 내용뿐이고 서비스 개선 기록이다). 내용에 개인정보가 있을 수 있어 로그에 남기지 않는다.
+- 저장이 커밋되면 운영자에게 디스코드로 알린다(ARCHITECTURE 3장 `AFTER_COMMIT`). 알림이 빠져도 행은 남는다.
 
 ### `block`
 PK `(blocker_id, blocked_id)`, `created_at`. 채팅 메시지 숨김용 최소 기능 (PRD 4.12). 소속 모듈은 `chat`이고 차단·해제는 멱등이다 (T-046).

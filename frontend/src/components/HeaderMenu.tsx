@@ -34,7 +34,7 @@ function UnreadBadge({ count, what }: { count: number; what: string }) {
 
 /**
  * 헤더 오른쪽 메뉴 (DESIGN 5장 상단 헤더). 비회원은 로그인, 회원은 스터디 만들기와 로그아웃.
- * 마이페이지(T-036)·내 스터디(T-026)·채팅(T-107)·알림(T-025)은 그 화면으로 가는 링크다.
+ * 마이페이지(T-036)·내 스터디(T-026)·채팅(T-107)·알림(T-025)·건의하기(T-135)는 그 화면으로 가는 링크다.
  * 휴대폰(767px 이하)은 폭이 모자라 "스터디 만들기"만 두고 나머지는 "메뉴" 버튼으로 펼친다 (DESIGN 5장 상단 헤더).
  */
 export function HeaderMenu() {
@@ -124,6 +124,9 @@ export function HeaderMenu() {
         <Link href="/notifications" className={styles.item} onClick={close}>
           알림
           <UnreadBadge count={unreadCount} what="알림" />
+        </Link>
+        <Link href="/me/feedback" className={styles.item} onClick={close}>
+          건의하기
         </Link>
         {session.me.role === "ADMIN" && (
           <Link href="/admin" className={styles.item} onClick={close}>
