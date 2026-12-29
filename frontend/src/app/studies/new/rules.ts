@@ -167,6 +167,7 @@ export function fieldTarget(
       return { step: "schedule", key: root };
     case "place":
     case "kind":
+    case "alwaysOpen":
       return { step: "place", key: "place" };
     case "meetingUrl":
       return { step: "place", key: "meetingUrl" };

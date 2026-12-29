@@ -21,11 +21,16 @@ export type CreateStudyInput = {
     longitude: number;
   };
   meetingUrl?: string;
-  /** ISO-8601 UTC. 대면만 */
+  /**
+   * 비대면만. `true` 면 날짜·정원 없는 상시 공부방, `false` 면 시간을 정해 여는 비대면이다.
+   * 생략하면 상시 공부방 (PRD 4.15 v0.42)
+   */
+  alwaysOpen?: boolean;
+  /** ISO-8601 UTC. 대면과 시간을 정한 비대면만 */
   startAt?: string;
-  /** 대면만 */
+  /** 대면과 시간을 정한 비대면만 */
   durationMin?: number;
-  /** 대면만 */
+  /** 대면과 시간을 정한 비대면만 */
   capacity?: number;
   minAttendanceRate: number | null;
 };

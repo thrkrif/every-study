@@ -108,7 +108,7 @@ export function StudyActions({ study, now, names }: Props) {
   });
   const leave = useMutation({
     mutationFn: () => leaveStudy(study.id),
-    onSuccess: (result) => succeed(leftNotice(result, study.kind === "ONLINE")),
+    onSuccess: (result) => succeed(leftNotice(result)),
     onError: (error) => {
       setPreview(null);
       fail(error);

@@ -322,6 +322,17 @@ function hostLeaveText(
     };
   }
   if (outcome === "CANCELLED") {
+    if (online) {
+      // 비대면은 승계하지 않아 주최자가 나가면 참여자가 있어도 취소된다 (PRD 4.13 v0.42)
+      return {
+        title: "스터디를 취소할까요?",
+        lines: [
+          "주최자가 나가면 비대면 스터디는 취소돼요.\n참여 중인 분들에게 알리고 채팅방도 닫혀요.",
+          "취소한 스터디는 되돌릴 수 없어요. 기록이나 감점은 없어요.",
+        ],
+        confirm: "스터디 취소",
+      };
+    }
     return {
       title: "스터디를 취소할까요?",
       lines: [
@@ -341,14 +352,6 @@ function hostLeaveText(
       confirm: "나가기",
     };
   }
-  if (online) {
-    // 비대면은 주최자가 나가도 회의방은 그대로라 승계를 굳이 설명하지 않는다 (2026-12-27 사용자 요청)
-    return {
-      title: "나갈까요?",
-      lines: ["기록이나 감점은 없어요."],
-      confirm: "나가기",
-    };
-  }
   const lines = [
     "주최자가 나가면 남은 사람 중 한 명이 무작위로 주최자가 돼요.\n일정과 장소는 그대로예요.",
   ];
@@ -363,16 +366,13 @@ function hostLeaveText(
 }
 
 /** 나가기를 마친 뒤 알릴 한 줄 */
-export function leftNotice(
-  result: {
-    cancelType?: CancelType;
-    outcome?: HostOutcome;
-  },
-  online = false,
-): string {
+export function leftNotice(result: {
+  cancelType?: CancelType;
+  outcome?: HostOutcome;
+}): string {
   switch (result.outcome) {
     case "TRANSFERRED":
-      return online ? "나갔어요." : "나갔어요.\n새 주최자가 정해졌어요.";
+      return "나갔어요.\n새 주최자가 정해졌어요.";
     case "CANCELLED":
       return "스터디를 취소했어요.";
     case "LEFT_AFTER_START":
@@ -441,8 +441,9 @@ export function kickErrorText(error: unknown): string {
 }
 
 /**
- * 주최자가 스터디를 취소할 수 있는가: 나 말고 참여자가 없고, 나가면 파투되는 때(대면은 시작 전, 비대면은 끝나기 전).
- * 서버는 주최자 나가기로 처리한다 (PRD 4.13A, API 4장). 관리 화면의 "스터디 취소"와 상세의 버튼 이름에 쓴다.
+ * 주최자가 스터디를 취소할 수 있는가: 나가면 파투되는 때. 대면은 나 말고 참여자가 없고 시작 전일 때, 시간을 정한
+ * 비대면은 승계하지 않으므로 참여자가 있어도 끝나기 전이면 (PRD 4.13 v0.42). 서버는 주최자 나가기로 처리한다
+ * (PRD 4.13A, API 4장). 관리 화면의 "스터디 취소"와 상세의 버튼 이름에 쓴다.
  * 상시 공부방은 참여자가 있어도 "공부방 닫기"로 닫으므로 여기서는 늘 `false` 다 (PRD 4.15, `canCloseRoom`).
  */
 export function canCancelStudy(
@@ -459,7 +460,8 @@ export function canCancelStudy(
   now: Date,
 ): boolean {
   if (study.alwaysOpen) return false;
-  if (study.myState !== "HOST" || study.memberCount > 1) return false;
+  if (study.myState !== "HOST") return false;
+  if (study.kind !== "ONLINE" && study.memberCount > 1) return false;
   if (study.status !== "ACTIVE") return false;
   const until = study.kind === "ONLINE" ? study.joinClosesAt : study.startAt;
   return until !== null && now.getTime() < new Date(until).getTime();
