@@ -85,6 +85,10 @@ class StudyScheduleNotifier {
     }
 
     private void schedule(Study study, long userId) {
+        // 상시 공부방은 일정이 없어 일정 알림이 없다 (PRD 4.5·4.15)
+        if (study.isAlwaysOpen()) {
+            return;
+        }
         Instant now = time.now();
         Instant start = study.getStartAt();
         Instant dayAt = start.minus(Duration.ofHours(reminders.dayBeforeHours()));
@@ -92,9 +96,7 @@ class StudyScheduleNotifier {
         boolean online = study.getKind() == StudyKind.ONLINE;
         // 세 번째 알림: 대면은 체크인 오픈, 비대면은 체크인이 없어 시작 시각 (PRD 4.5 v0.35)
         Instant openAt = online ? start : StudyTimeline.checkinOpensAt(start, properties);
-        Instant closeAt = online
-                ? StudyTimeline.endsAt(start, study.getDurationMin())
-                : StudyTimeline.checkinClosesAt(start, properties);
+        Instant closeAt = online ? study.getEndsAt() : StudyTimeline.checkinClosesAt(start, properties);
         String title = WaitingNotifier.abbreviate(study.getTitle());
         String when = WHEN.format(start);
 

@@ -5,7 +5,7 @@ export type StudyKind = "OFFLINE" | "ONLINE";
 
 /**
  * `POST /studies` 요청 (API 4장 개설 요청). 지역(권역)은 보내지 않는다. 서버가 장소 주소로 정한다.
- * 대면은 `place`, 비대면은 `meetingUrl` 만 보낸다.
+ * 대면은 `place`·일정·정원, 비대면은 `meetingUrl` 만 보낸다. 비대면은 날짜·정원 없는 상시 공부방이다 (PRD 4.15).
  */
 export type CreateStudyInput = {
   kind: StudyKind;
@@ -21,10 +21,12 @@ export type CreateStudyInput = {
     longitude: number;
   };
   meetingUrl?: string;
-  /** ISO-8601 UTC */
-  startAt: string;
-  durationMin: number;
-  capacity: number;
+  /** ISO-8601 UTC. 대면만 */
+  startAt?: string;
+  /** 대면만 */
+  durationMin?: number;
+  /** 대면만 */
+  capacity?: number;
   minAttendanceRate: number | null;
 };
 
@@ -70,13 +72,20 @@ export type StudySummary = {
   districtCode: string | null;
   /** 비대면의 회의 서비스 코드(예: DISCORD). 대면이면 null */
   meetingService: string | null;
+  /** 시작 시각. 상시 공부방은 연 시각이다 */
   startAt: string;
-  durationMin: number;
-  capacity: number;
+  /** 상시 공부방이면 null */
+  durationMin: number | null;
+  /** 정원. 상시 공부방이면 null(정원 없음) */
+  capacity: number | null;
   memberCount: number;
+  /** 비대면 상시 공부방인가 (PRD 4.15). 날짜·정원 대신 "상시"와 최근 입장 인원을 보인다 */
+  alwaysOpen: boolean;
+  /** 상시 공부방의 최근 입장 인원. 그 밖에는 null */
+  recentEntrantCount: number | null;
   recruiting: boolean;
-  /** 신청·대기 마감. 대면은 체크인 오픈, 비대면은 끝나는 시각 (API 4장, PRD 4.4 v0.35) */
-  joinClosesAt: string;
+  /** 신청·대기 마감. 대면은 체크인 오픈, 비대면은 끝나는 시각 (API 4장, PRD 4.4 v0.35). 상시 공부방은 null */
+  joinClosesAt: string | null;
   targetJobCodes: string[];
   entryCriteria: EntryCriteria;
   host: StudyHost;
@@ -120,6 +129,29 @@ export function fetchStudies(
   params.set("size", String(STUDY_PAGE_SIZE));
   if (cursor) params.set("cursor", cursor);
   return apiFetch<StudyPage>(`/studies?${params}`, { signal });
+}
+
+/** 상시 공부방 목록 조건 (`GET /studies/always-open`). 날짜·지역·마감 조건은 없다 (PRD 4.15) */
+export type AlwaysOpenFilters = {
+  topicCode?: string;
+  jobCode?: string;
+  myJob?: boolean;
+};
+
+/** 목록 위 묶음에 보일 상시 공부방. 최근 입장 인원이 많은 순이고 페이지가 없다 */
+export function fetchAlwaysOpenStudies(
+  filters: AlwaysOpenFilters,
+  signal?: AbortSignal,
+): Promise<StudySummary[]> {
+  const params = new URLSearchParams();
+  if (filters.topicCode) params.set("topicCode", filters.topicCode);
+  if (filters.jobCode) params.set("jobCode", filters.jobCode);
+  if (filters.myJob) params.set("myJob", "true");
+  const query = params.toString();
+  return apiFetch<StudySummary[]>(
+    `/studies/always-open${query ? `?${query}` : ""}`,
+    { signal },
+  );
 }
 
 export type StudyMember = {
@@ -207,6 +239,16 @@ export function kickMember(id: number, userId: number): Promise<void> {
   });
 }
 
+/** 회의방 들어가기를 눌렀다고 남긴다 (PRD 4.15). 링크를 여는 것과 함께 보내고 결과를 기다리지 않는다 */
+export function recordMeetingEntry(id: number): Promise<void> {
+  return apiFetch<void>(`/studies/${id}/meeting-entries`, { method: "POST" });
+}
+
+/** 주최자가 상시 공부방을 닫는다 (PRD 4.15). 참여자가 있어도 된다. 닫은 뒤의 상세를 받는다 */
+export function closeStudy(id: number): Promise<StudyDetail> {
+  return apiFetch<StudyDetail>(`/studies/${id}/close`, { method: "POST" });
+}
+
 export function fetchLeavePreview(id: number): Promise<LeavePreview> {
   return apiFetch<LeavePreview>(`/studies/${id}/leave-preview`);
 }
@@ -215,7 +257,7 @@ export function fetchLeavePreview(id: number): Promise<LeavePreview> {
 export type UpdateStudyInput = {
   title?: string;
   description?: string;
-  /** 비대면 회의 링크. 언제든 바꿀 수 있다 */
+  /** 비대면 회의 링크. 상시 공부방은 언제든, 날짜를 정한 예전 비대면은 주최자 혼자이고 시작 전일 때만 */
   meetingUrl?: string;
   /** 일정·장소는 주최자 혼자이고 시작 전일 때만 보낼 수 있다 */
   startAt?: string;

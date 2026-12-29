@@ -16,17 +16,21 @@ import org.springframework.validation.annotation.Validated;
 /**
  * 비대면 회의 링크로 받는 서비스 (PRD 4.2, ARCHITECTURE 4.9). 링크의 호스트가 이 목록의 호스트이거나 그 하위 도메인이어야 한다.
  *
- * @param meetingServices 화면 순서. 코드는 {@code study.meeting_service} 에 저장된다
- * @param capacityMax     비대면 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 하한은 {@link StudyProperties#capacityMin()}
- * @param openableDays    비대면 개설 가능 범위. 오늘(KST)부터 며칠 뒤까지 (PRD 4.2 v0.38: 6이면 오늘 포함 7일). 회의 초대
- *                        링크가 만료되기 전에 열리게 대면보다 짧다
+ * @param meetingServices     화면 순서. 코드는 {@code study.meeting_service} 에 저장된다
+ * @param capacityMax         v0.40 전에 날짜를 정해 만든 비대면의 정원 상한, 주최자 포함 (PRD 4.14 v0.35). 그 스터디의 정원
+ *                            변경에만 쓴다. 상시 공부방은 정원이 없다 (PRD 4.15)
+ * @param openableDays        v0.40 전 비대면의 일정 수정 범위. 오늘(KST)부터 며칠 뒤까지 (PRD 4.2 v0.38). 새 비대면은 일정이 없다
+ * @param recentEntryDays     상시 공부방의 최근 입장 인원을 며칠 동안 세나 (PRD 4.15)
+ * @param alwaysOpenListLimit 목록 위 상시 공부방 묶음에 몇 개까지 보이나 (PRD 4.15)
  */
 @Validated
 @ConfigurationProperties("everystudy.study.online")
 public record OnlineMeetingProperties(
         @NotEmpty @Valid List<MeetingService> meetingServices,
         @Min(2) @DefaultValue("10") int capacityMax,
-        @Min(0) @DefaultValue("6") int openableDays) {
+        @Min(0) @DefaultValue("6") int openableDays,
+        @Min(1) @DefaultValue("7") int recentEntryDays,
+        @Min(1) @DefaultValue("20") int alwaysOpenListLimit) {
 
     /**
      * 회의 서비스 하나.

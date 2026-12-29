@@ -1,0 +1,122 @@
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.howTo {
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  color: var(--color-ink-sub);
+  white-space: pre-line;
+}
+
+.details {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+/* 기본 삼각형 표시는 숨기고 오른쪽 "접기"·"펼치기"로 대신한다 */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summaryTitle {
+  font-size: var(--text-label-size);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* 지나치지 않게 버튼처럼 보이는 칩. 누르는 곳은 제목 줄 전체다 */
+.toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-chip);
+  font-size: var(--text-label-size);
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.summary:hover .toggle {
+  background: var(--color-primary-tint);
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-card);
+}
+
+.chevron {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stepText {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  color: var(--color-ink);
+}
+
+/* 단계 번호. 목록 기호는 전역 초기화로 숨겨져 있어 글로 쓴다 */
+.stepNo {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-size: var(--text-caption-size);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.imageLink {
+  display: block;
+  max-width: 480px;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}

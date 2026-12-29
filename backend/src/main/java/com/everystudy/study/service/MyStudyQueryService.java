@@ -35,7 +35,11 @@ public class MyStudyQueryService {
     /** @param role {@code null} 이면 주최·참여 모두 */
     public record Query(MyRole role, State state, String cursor, int size) {}
 
-    /** 내 스터디 한 건. {@code role} 은 내 역할({@code HOST}/{@code MEMBER}), {@code status} 는 저장 상태다. */
+    /**
+     * 내 스터디 한 건. {@code role} 은 내 역할({@code HOST}/{@code MEMBER}), {@code status} 는 저장 상태다.
+     * {@code alwaysOpen} 이면 비대면 상시 공부방이라 {@code startAt} 은 연 시각이고 {@code durationMin}·{@code capacity} 가
+     * {@code null} 이다 (PRD 4.15).
+     */
     public record Item(
             long id,
             String title,
@@ -43,9 +47,10 @@ public class MyStudyQueryService {
             String kind,
             String districtCode,
             Instant startAt,
-            int durationMin,
-            int capacity,
+            Integer durationMin,
+            Integer capacity,
             int memberCount,
+            boolean alwaysOpen,
             String status,
             MyRole role) {}
 
@@ -83,6 +88,7 @@ public class MyStudyQueryService {
                         r.durationMin(),
                         r.capacity(),
                         r.memberCount(),
+                        "ONLINE".equals(r.kind()) && r.durationMin() == null,
                         r.status(),
                         r.role()))
                 .toList();

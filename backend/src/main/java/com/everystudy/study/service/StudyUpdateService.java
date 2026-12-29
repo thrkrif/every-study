@@ -10,10 +10,12 @@ import com.everystudy.study.domain.Study;
 import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyMember;
 import com.everystudy.study.domain.StudyStatus;
+import com.everystudy.study.event.MeetingChanged;
 import com.everystudy.study.repository.StudyMemberRepository;
 import com.everystudy.study.repository.StudyRepository;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +33,8 @@ public class StudyUpdateService {
     /**
      * 수정할 값. {@code null} 인 항목은 바꾸지 않는다. 일정·장소 항목({@code startAt}, {@code durationMin}, {@code place})은
      * 하나라도 있으면 일정 수정으로 본다. 회의 링크({@code meetingUrl})는 비대면만이고 일정처럼 주최자 혼자이고 시작 전일 때만
-     * 고친다. 참여자를 서로 다른 방으로 나누지 못하게 하기 위해서다 (PRD 4.2 v0.38).
+     * 고친다. 참여자를 서로 다른 방으로 나누지 못하게 하기 위해서다 (PRD 4.2 v0.38). 상시 공부방은 일정이 없고 링크는
+     * 언제든 고친다. 오래 쓰는 방은 초대 링크가 끊기기 쉽기 때문이다 (PRD 4.15).
      */
     public record Changes(
             String title,
@@ -59,6 +62,7 @@ public class StudyUpdateService {
     private final OnlineMeetingProperties online;
     private final StudyLockProperties lock;
     private final TimeProvider time;
+    private final ApplicationEventPublisher events;
 
     StudyUpdateService(
             StudyRepository studies,
@@ -68,7 +72,8 @@ public class StudyUpdateService {
             StudyProperties properties,
             OnlineMeetingProperties online,
             StudyLockProperties lock,
-            TimeProvider time) {
+            TimeProvider time,
+            ApplicationEventPublisher events) {
         this.studies = studies;
         this.members = members;
         this.waitingNotifier = waitingNotifier;
@@ -77,6 +82,7 @@ public class StudyUpdateService {
         this.online = online;
         this.lock = lock;
         this.time = time;
+        this.events = events;
     }
 
     /**
@@ -85,9 +91,11 @@ public class StudyUpdateService {
      * 일정을 바꾸면 시작 시각의 KST 날짜({@code session_date})도 함께 바꾼다. 바꾸지 않는 일정 항목은 지금 값을 쓰고, 합친
      * 일정이 개설 규칙을 지키는지 다시 검사한다.
      *
+     * 상시 공부방은 일정을 받지 않고, 회의 링크는 참여자가 있어도 고치며 바뀌면 {@link MeetingChanged} 를 발행한다(채팅 안내).
+     *
      * @throws BusinessException 스터디가 없으면 {@code NOT_FOUND}, 주최자가 아니면 {@code FORBIDDEN}, 종료·파투면
      *                           {@code STUDY_CLOSED}, 일정·장소·회의 링크를 못 고치면 {@code SCHEDULE_LOCKED}
-     * @throws InvalidInputException 일정 값이 개설 규칙에 어긋남
+     * @throws InvalidInputException 일정 값이 개설 규칙에 어긋남, 상시 공부방에 일정을 보냄
      * @throws org.springframework.dao.PessimisticLockingFailureException 락 대기 시간 초과 ({@code LOCK_TIMEOUT})
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -96,10 +104,13 @@ public class StudyUpdateService {
         Instant now = time.now();
         Study.Meeting meeting = checkVenueChanges(study, changes);
 
-        if (changes.touchesLocked()) {
+        if (study.isAlwaysOpen()) {
+            if (changes.touchesSchedule()) {
+                throw new InvalidInputException(List.of(new FieldViolation("startAt", "상시 공부방에는 일정이 없습니다")));
+            }
+        } else if (changes.touchesLocked()) {
             long others = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE) - 1;
-            if (!StudyTimeline.isScheduleEditable(
-                    study.getStatus(), study.getStartAt(), Math.toIntExact(others), now)) {
+            if (!StudyTimeline.isScheduleEditable(study, Math.toIntExact(others), now)) {
                 throw new BusinessException(StudyErrorCode.SCHEDULE_LOCKED);
             }
         }
@@ -123,7 +134,11 @@ public class StudyUpdateService {
             scheduleNotifier.reschedule(study, userId);
         }
         if (meeting != null) {
+            boolean changed = !meeting.url().equals(study.getMeeting().url());
             study.changeMeeting(meeting, now);
+            if (changed) {
+                events.publishEvent(new MeetingChanged(studyId));
+            }
         }
         if (changes.title() != null || changes.description() != null) {
             study.editText(
@@ -169,6 +184,9 @@ public class StudyUpdateService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void changeCapacity(long studyId, long userId, int capacity) {
         Study study = lockedHostStudy(studyId, userId);
+        if (study.isAlwaysOpen()) {
+            throw new InvalidInputException(List.of(new FieldViolation("capacity", "상시 공부방에는 정원이 없습니다")));
+        }
         StudyCreationRules.capacityViolation(study.getKind(), capacity, properties, online)
                 .ifPresent(violation -> {
                     throw new InvalidInputException(List.of(violation));
@@ -178,7 +196,7 @@ public class StudyUpdateService {
             throw new BusinessException(StudyErrorCode.CAPACITY_BELOW_MEMBERS);
         }
         Instant now = time.now();
-        boolean wasFull = study.getCapacity() <= active;
+        boolean wasFull = study.isFull(active);
         study.changeCapacity(capacity, now);
         if (wasFull && capacity > active) {
             waitingNotifier.notifySeatOpened(study, "CAPACITY", now);

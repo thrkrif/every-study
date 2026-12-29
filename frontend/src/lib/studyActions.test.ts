@@ -5,6 +5,9 @@ import type { MyState, StudyDetail } from "./api/studies";
 import {
   actionErrorText,
   actionOf,
+  canCancelStudy,
+  canCloseRoom,
+  closeRoomErrorText,
   jobCategoryOf,
   KICKED_TEXT,
   kickErrorText,
@@ -393,5 +396,54 @@ describe("비대면 열린 공부방 (PRD 4.4 항목 6·4.13 v0.35)", () => {
     expect(
       kickErrorText(new ApiError({ status: 409, code: "STUDY_CLOSED" })),
     ).toBe("끝났거나 열리지 않은 스터디예요.");
+  });
+});
+
+describe("비대면 상시 공부방 (PRD 4.15 v0.40)", () => {
+  // 열흘 전에 열었고 진행 시간·정원·신청 마감이 없다
+  const ROOM = {
+    kind: "ONLINE",
+    alwaysOpen: true,
+    startAt: "2026-11-08T01:00:00Z",
+    durationMin: null,
+    capacity: null,
+    memberCount: 30,
+    checkinOpensAt: null,
+    checkinClosesAt: null,
+    joinClosesAt: null,
+  } as Partial<StudyDetail>;
+
+  it("몇 명이 있든 정원·마감 없이 참여할 수 있고 대기는 없다", () => {
+    expect(actionOf(context(ROOM))).toEqual({ kind: "join" });
+  });
+
+  it("참여자는 언제든 나갈 수 있다", () => {
+    expect(actionOf(context({ ...ROOM, myState: "MEMBER" }))).toMatchObject({
+      kind: "leave",
+      host: false,
+    });
+  });
+
+  it("주최자는 스터디 취소 대신 언제든 공부방을 닫는다", () => {
+    const hosted = {
+      ...BASE,
+      ...ROOM,
+      myState: "HOST" as MyState,
+      memberCount: 1,
+    } as StudyDetail;
+    expect(canCancelStudy(hosted, NOW)).toBe(false);
+    expect(canCloseRoom(hosted)).toBe(true);
+    expect(canCloseRoom({ ...hosted, myState: "MEMBER" })).toBe(false);
+    expect(canCloseRoom({ ...hosted, status: "ENDED" })).toBe(false);
+    expect(canCloseRoom({ ...hosted, alwaysOpen: false })).toBe(false);
+  });
+
+  it("닫기 실패를 코드로 알린다", () => {
+    expect(
+      closeRoomErrorText(new ApiError({ status: 409, code: "STUDY_CLOSED" })),
+    ).toBe("이미 닫힌 공부방이에요.");
+    expect(
+      closeRoomErrorText(new ApiError({ status: 403, code: "FORBIDDEN" })),
+    ).toBe("주최자만 닫을 수 있어요.");
   });
 });

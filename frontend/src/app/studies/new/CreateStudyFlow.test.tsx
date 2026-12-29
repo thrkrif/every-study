@@ -255,7 +255,7 @@ describe("CreateStudyFlow", () => {
       "placeholder",
       "https://zoom.us/j/회의번호",
     );
-    expect(screen.getByText(/초대 링크 복사/)).toBeInTheDocument();
+    expect(screen.getByText(/개인 회의실/)).toBeInTheDocument();
     await user.type(
       screen.getByLabelText("회의 링크"),
       "https://example.com/x",
@@ -270,42 +270,48 @@ describe("CreateStudyFlow", () => {
       "https://discord.gg/abc",
     );
     expect(screen.getByRole("radio", { name: "디스코드" })).toBeChecked();
-    // 누구나 들어오는 방이라 회의방의 주최자 권한(차단 포함)을 켜 두라고 안내한다 (PRD 4.2 v0.35)
+    // 계속 열려 있는 방이라 초대 링크를 만료되지 않게 만들라고 안내한다 (PRD 4.15)
+    expect(screen.getAllByText(/만료되지 않음/).length).toBeGreaterThan(0);
+    // 디스코드 화면 그림으로 링크 만드는 세 단계를 펼쳐 볼 수 있다 (톱니바퀴 → 초대·만들기 → 잔여 유효 기간)
+    // 처음부터 펼쳐 두고, 제목 줄 오른쪽의 "접기"로 접고 "펼치기"로 다시 연다
+    expect(screen.getByText("링크 만드는 방법")).toBeInTheDocument();
+    expect(screen.getAllByAltText(/빨간 네모 표시/)).toHaveLength(3);
+    expect(
+      screen.getByText("링크 만드는 방법").closest("details"),
+    ).toHaveAttribute("open");
+    await user.click(screen.getByText("접기"));
+    expect(
+      screen.getByText("링크 만드는 방법").closest("details"),
+    ).not.toHaveAttribute("open");
+    expect(screen.getByText("펼치기")).toBeInTheDocument();
+    // 누구나 들어오는 방이라 회의방의 주최자 권한을 켜 두고, 디스코드는 추방이 아니라 차단을 쓰라고 안내한다
     expect(
       screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),
     ).toBeInTheDocument();
+    expect(screen.getByText(/'추방'하면 링크로 다시/)).toBeInTheDocument();
     await next(user);
-    // 방식을 먼저 골라 일시 단계의 날짜는 비대면 범위(오늘 포함 7일)만 나온다 (PRD 4.2 v0.38)
-    const dateBox = screen.getByRole("combobox", { name: "날짜" });
-    expect(within(dateBox).getAllByRole("option")).toHaveLength(7);
-    await user.selectOptions(dateBox, "2026-11-20");
-    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "2시" });
-    await next(user);
-    // 비대면은 입장 기준이 없고 정원은 10명까지다 (PRD 4.2·4.14 v0.35)
+    // 비대면은 날짜·정원 없는 상시 공부방이라 일시·정원 단계 없이 바로 확인으로 간다 (PRD 4.15)
     expect(
-      screen.queryByRole("radio", { name: "70% 이상" }),
+      screen.queryByRole("combobox", { name: "날짜" }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("비대면은 출석 체크가 없어 입장 기준을 두지 않아요."),
-    ).toBeInTheDocument();
-    for (let i = 0; i < 8; i += 1) {
-      await user.click(
-        screen.getByRole("button", { name: "정원 (나를 포함) 늘리기" }),
-      );
-    }
-    expect(screen.getByText("10명")).toBeInTheDocument();
-    await next(user);
+    expect(screen.getByText("이대로 만들까요?")).toBeInTheDocument();
     expect(screen.getByText("비대면 · 디스코드")).toBeInTheDocument();
+    expect(
+      screen.getByText("날짜 없이 언제든 (상시 공부방)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("정원 없음")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "만들기" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/studies/42"));
     expect(sentBody).toMatchObject({
       kind: "ONLINE",
       meetingUrl: "https://discord.gg/abc",
-      capacity: 10,
       minAttendanceRate: null,
     });
     expect(sentBody).not.toHaveProperty("place");
+    expect(sentBody).not.toHaveProperty("startAt");
+    expect(sentBody).not.toHaveProperty("durationMin");
+    expect(sentBody).not.toHaveProperty("capacity");
   });
 
   it("서버의 VALIDATION_FAILED 필드 오류를 해당 단계의 입력 아래에 보여 준다", async () => {
@@ -416,7 +422,7 @@ describe("CreateStudyFlow", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboarding"));
   });
 
-  it("대면에서 먼 날짜를 고른 뒤 비대면으로 바꾸면 날짜가 비대면 범위 안(오늘)으로 돌아간다 (PRD 4.2 v0.38)", async () => {
+  it("대면에서 날짜를 고른 뒤 비대면으로 바꾸면 일시·정원 단계가 빠져 단계가 4개가 된다 (PRD 4.15)", async () => {
     const user = userEvent.setup();
     renderFlow();
 
@@ -438,8 +444,10 @@ describe("CreateStudyFlow", () => {
       "https://discord.gg/abc",
     );
     await next(user);
-    expect(screen.getByRole("combobox", { name: "날짜" })).toHaveValue(
-      "2026-11-18",
-    );
+    expect(screen.getByText("이대로 만들까요?")).toBeInTheDocument();
+    expect(screen.getByText("4/4")).toBeInTheDocument();
+    // 이전으로 돌아가면 일시가 아니라 진행 방식 단계다
+    await user.click(screen.getByRole("button", { name: "이전" }));
+    expect(screen.getByText("어떻게 만날까요?")).toBeInTheDocument();
   });
 });

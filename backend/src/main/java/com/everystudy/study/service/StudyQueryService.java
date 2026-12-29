@@ -19,6 +19,7 @@ import com.everystudy.study.repository.StudyWaitingRepository;
 import com.everystudy.user.service.PublicUser;
 import com.everystudy.user.service.UserDirectory;
 import com.everystudy.user.service.UserErrorCode;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -39,6 +40,7 @@ public class StudyQueryService {
     private final UserDirectory users;
     private final PersonMetrics metrics;
     private final StudyProperties properties;
+    private final OnlineMeetingProperties online;
     private final TimeProvider time;
 
     StudyQueryService(
@@ -49,6 +51,7 @@ public class StudyQueryService {
             UserDirectory users,
             PersonMetrics metrics,
             StudyProperties properties,
+            OnlineMeetingProperties online,
             TimeProvider time) {
         this.studies = studies;
         this.members = members;
@@ -57,6 +60,7 @@ public class StudyQueryService {
         this.users = users;
         this.metrics = metrics;
         this.properties = properties;
+        this.online = online;
         this.time = time;
     }
 
@@ -128,6 +132,33 @@ public class StudyQueryService {
         return new StudyViews.Page(items, nextCursor);
     }
 
+    /**
+     * 비대면 상시 공부방 목록 (PRD 4.15). 날짜 목록과 따로 목록 위 묶음에 보인다. 최근 입장 인원이 많은 순, 같으면 새로 연
+     * 순이고 설정값 개수까지다. 페이지가 없다.
+     *
+     * @param viewerId 로그인 회원. 비회원이면 {@code null}
+     * @throws BusinessException {@code myJob} 인데 비로그인이면 {@code UNAUTHENTICATED}, 직군이 없으면 {@code ONBOARDING_REQUIRED}
+     */
+    @Transactional(readOnly = true)
+    public List<StudyViews.Summary> alwaysOpen(String topicCode, String jobCode, boolean myJob, Long viewerId) {
+        Instant now = time.now();
+        List<StudySummaryRow> rows = search.searchAlwaysOpen(
+                topicCode,
+                jobCode,
+                myJob ? myJobCategory(viewerId) : null,
+                recentEntrySince(now),
+                online.alwaysOpenListLimit());
+        List<Long> hostIds = rows.stream().map(StudySummaryRow::hostId).toList();
+        Map<Long, PublicUser> hosts = users.findPublic(hostIds);
+        Map<Long, StudyViews.HostStats> hostStats = metrics.hostStatsOf(hostIds);
+        return rows.stream().map(row -> summary(row, hosts, hostStats, now)).toList();
+    }
+
+    /** 최근 입장 인원을 세는 시작 시각 (PRD 4.15, 설정값 일수 전). */
+    private Instant recentEntrySince(Instant now) {
+        return now.minus(Duration.ofDays(online.recentEntryDays()));
+    }
+
     /** 한국 시간 그날 0시부터 다음 날 0시 전까지 */
     private static StudySearchCondition.StartRange startRangeOf(LocalDate date) {
         if (date == null) {
@@ -155,7 +186,7 @@ public class StudyQueryService {
         // 신청이 닫힌 뒤에 남은 대기 행은 무효다. 삭제는 종료 처리에서 한다 (PLAN X-16).
         Instant joinClosesAt = StudyTimeline.joinClosesAt(study, properties);
         boolean online = study.getKind() == StudyKind.ONLINE;
-        boolean waitingValid = study.getStatus() == StudyStatus.ACTIVE && now.isBefore(joinClosesAt);
+        boolean waitingValid = study.getStatus() == StudyStatus.ACTIVE && StudyTimeline.before(now, joinClosesAt);
         StudyViews.MyState myState = myState(study, active, viewerId, waitingValid);
         boolean isHost = myState == StudyViews.MyState.HOST;
         int others = (int) active.stream()
@@ -164,6 +195,12 @@ public class StudyQueryService {
 
         Study.Meeting meeting = study.getMeeting();
         boolean member = myState == StudyViews.MyState.HOST || myState == StudyViews.MyState.MEMBER;
+        Integer recentEntrants = study.isAlwaysOpen()
+                ? (int) active.stream()
+                        .filter(m -> m.getLastEnteredAt() != null
+                                && !m.getLastEnteredAt().isBefore(recentEntrySince(now)))
+                        .count()
+                : null;
         return new StudyViews.Detail(
                 study.getId(),
                 study.getKind().name(),
@@ -183,12 +220,14 @@ public class StudyQueryService {
                 joinClosesAt,
                 study.getCapacity(),
                 active.size(),
+                study.isAlwaysOpen(),
+                recentEntrants,
                 study.getTargetJobCodes().stream().sorted().toList(),
                 study.getEntryCriteria(),
                 host(study.getHostId(), people, hostStats),
                 memberViews(active, people, trusts),
                 myState,
-                StudyTimeline.isScheduleEditable(study.getStatus(), study.getStartAt(), others, now),
+                StudyTimeline.isScheduleEditable(study, others, now),
                 online ? null : StudyTimeline.checkinOpensAt(study.getStartAt(), properties),
                 online ? null : StudyTimeline.checkinClosesAt(study.getStartAt(), properties),
                 isHost ? (waitingValid ? (int) waiting.countByStudyId(studyId) : 0) : null);
@@ -238,6 +277,8 @@ public class StudyQueryService {
                 row.durationMin(),
                 row.capacity(),
                 row.memberCount(),
+                row.durationMin() == null,
+                row.recentEntrantCount(),
                 StudyTimeline.isRecruiting(StudyStatus.ACTIVE, joinClosesAt, row.memberCount(), row.capacity(), now),
                 joinClosesAt,
                 row.targetJobCodes(),

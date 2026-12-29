@@ -146,7 +146,7 @@ function ChatRow({
           )}
         </span>
         <span className={`${styles.meta} num`}>
-          {formatWhen(room.startAt, now)} · {venue}
+          {room.alwaysOpen ? "상시" : formatWhen(room.startAt, now)} · {venue}
         </span>
         <span className={styles.bottom}>
           <span className={styles.preview}>

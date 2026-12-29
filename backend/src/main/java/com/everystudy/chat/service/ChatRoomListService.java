@@ -30,7 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ChatRoomListService {
 
-    /** 방 하나. {@code lastMessage} 는 메시지가 없으면 {@code null}. */
+    /**
+     * 방 하나. {@code lastMessage} 는 메시지가 없으면 {@code null}. {@code alwaysOpen} 이면 비대면 상시 공부방이라
+     * {@code startAt} 은 연 시각이다 (PRD 4.15).
+     */
     public record RoomItem(
             long studyId,
             String title,
@@ -38,6 +41,7 @@ public class ChatRoomListService {
             String topicCode,
             String districtCode,
             Instant startAt,
+            boolean alwaysOpen,
             long unreadCount,
             LastMessage lastMessage) {}
 
@@ -120,6 +124,7 @@ public class ChatRoomListService {
                             study.topicCode(),
                             study.districtCode(),
                             study.startAt(),
+                            study.alwaysOpen(),
                             unread.getOrDefault(room.getId(), 0L),
                             last == null ? null : lastMessage(last, userId, blocked, senders));
                 })

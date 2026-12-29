@@ -25,14 +25,15 @@ final class StudyJoinRules {
      * @param restrictedUntil 참여 신청을 막는 제재가 풀리는 시각. 막혀 있지 않으면 {@code null}
      * @param myJobCategory   신청자 직군의 대분류 코드
      * @param alreadyMember   신청자가 이미 {@code ACTIVE} 참여자다
-     * @param joinClosesAt    신청 마감 ({@link StudyTimeline#joinClosesAt})
+     * @param joinClosesAt    신청 마감 ({@link StudyTimeline#joinClosesAt}). 상시 공부방은 {@code null}(마감 없음)
+     * @param capacity        정원. 상시 공부방은 {@code null}(정원 없음, PRD 4.15)
      * @param kicked          이 스터디의 주최자가 신청자를 내보냈다 (PRD 4.13 v0.35)
      */
     record JoinFacts(
             boolean kicked,
             StudyStatus status,
             Instant joinClosesAt,
-            int capacity,
+            Integer capacity,
             int memberCount,
             Instant restrictedUntil,
             AttendanceStanding standing,
@@ -44,10 +45,10 @@ final class StudyJoinRules {
     /** @throws BusinessException 처음 어긋난 조건의 오류. {@code USER_RESTRICTED} 는 {@code until} 을 함께 담는다 */
     static void check(JoinFacts facts, Instant now) {
         requireNotKicked(facts.kicked());
-        if (facts.status() != StudyStatus.ACTIVE || !now.isBefore(facts.joinClosesAt())) {
+        if (facts.status() != StudyStatus.ACTIVE || !StudyTimeline.before(now, facts.joinClosesAt())) {
             throw new BusinessException(StudyErrorCode.STUDY_NOT_RECRUITING);
         }
-        if (facts.memberCount() >= facts.capacity()) {
+        if (facts.capacity() != null && facts.memberCount() >= facts.capacity()) {
             throw new BusinessException(StudyErrorCode.STUDY_FULL);
         }
         checkApplicant(

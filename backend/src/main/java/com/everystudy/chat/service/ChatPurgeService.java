@@ -7,6 +7,7 @@ import com.everystudy.chat.repository.ChatReadRepository;
 import com.everystudy.chat.repository.ChatRoomRepository;
 import com.everystudy.common.scheduling.SchedulerProperties;
 import com.everystudy.common.time.TimeProvider;
+import com.everystudy.study.service.StudySessions;
 import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
@@ -29,6 +30,8 @@ public class ChatPurgeService {
     private final ChatMessageRepository messages;
     private final ChatNoticeRepository notices;
     private final ChatReadRepository reads;
+    private final StudySessions sessions;
+    private final ChatProperties properties;
     private final SchedulerProperties scheduler;
     private final TimeProvider time;
     private final TransactionTemplate tx;
@@ -38,6 +41,8 @@ public class ChatPurgeService {
             ChatMessageRepository messages,
             ChatNoticeRepository notices,
             ChatReadRepository reads,
+            StudySessions sessions,
+            ChatProperties properties,
             SchedulerProperties scheduler,
             TimeProvider time,
             TransactionTemplate tx) {
@@ -45,6 +50,8 @@ public class ChatPurgeService {
         this.messages = messages;
         this.notices = notices;
         this.reads = reads;
+        this.sessions = sessions;
+        this.properties = properties;
         this.scheduler = scheduler;
         this.time = time;
         this.tx = tx;
@@ -64,6 +71,29 @@ public class ChatPurgeService {
             }
         }
         return processed;
+    }
+
+    /**
+     * 비대면 상시 공부방의 열린 채팅방에서 보낸 지 보관 기간({@code alwaysOpenRetention})이 지난 메시지를 지운다 (PRD 4.15).
+     * 끝이 없는 방이라 메시지가 계속 쌓이지 않게 하기 위해서다. 공지·읽음 위치는 그대로 둔다. 방마다 별도 트랜잭션이고 방마다
+     * {@code batchLimit} 건까지 지운다. 남은 건은 다음 실행이 이어서 지우고, 다시 실행해도 결과가 같다.
+     *
+     * @return 이번에 지운 메시지 수
+     */
+    public int trimAlwaysOpenRooms() {
+        Instant cutoff = time.now().minus(properties.alwaysOpenRetention());
+        int deleted = 0;
+        for (long studyId : sessions.alwaysOpenAmong(rooms.findOpenStudyIds())) {
+            try {
+                Integer count = tx.execute(status -> rooms.findByStudyId(studyId)
+                        .map(room -> messages.deleteSentBefore(room.getId(), cutoff, scheduler.batchLimit()))
+                        .orElse(0));
+                deleted += count == null ? 0 : count;
+            } catch (RuntimeException e) {
+                log.error("스터디 {} 채팅방의 오래된 메시지 삭제 실패. 다음 방을 계속 처리한다", studyId, e);
+            }
+        }
+        return deleted;
     }
 
     private void purgeOne(long roomId, Instant now) {

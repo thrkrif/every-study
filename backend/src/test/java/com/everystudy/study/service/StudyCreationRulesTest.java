@@ -29,7 +29,9 @@ class StudyCreationRulesTest {
                             "DISCORD", "디스코드", List.of("discord.gg", "discord.com"), false),
                     new OnlineMeetingProperties.MeetingService("ZOOM", "줌", List.of("zoom.us"), false)),
             10,
-            6);
+            6,
+            7,
+            20);
 
     private static CreateStudyCommand online(Study.Place place, String meetingUrl) {
         return new CreateStudyCommand(
@@ -112,10 +114,28 @@ class StudyCreationRulesTest {
         }
 
         @Test
-        @DisplayName("비대면은 오늘부터 6일 뒤(17일 KST)까지만 받는다. 초대 링크가 만료되기 전에 열리게 한다")
-        void onlineHasShorterOpenableRange() {
-            assertThat(violatedFields(onlineAt("2026-11-17T14:50:00Z"))).doesNotContain("startAt");
-            assertThat(violatedFields(onlineAt("2026-11-17T15:00:00Z"))).containsExactly("startAt");
+        @DisplayName("비대면은 날짜 없는 상시 공부방이라 일정·정원을 보내도 검사하지 않는다 (PRD 4.15 v0.40)")
+        void onlineIgnoresSchedule() {
+            assertThat(violatedFields(onlineAt("2026-12-31T15:00:00Z"))).isEmpty();
+            assertThat(violatedFields(onlineAt("2026-11-01T00:00:00Z"))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("대면은 시작 시각·진행 시간·정원이 모두 있어야 한다")
+        void offlineRequiresSchedule() {
+            CreateStudyCommand missing = new CreateStudyCommand(
+                    StudyKind.OFFLINE,
+                    "토익 스터디",
+                    "",
+                    "LANGUAGE",
+                    Set.of(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new Study.EntryCriteria(null));
+            assertThat(violatedFields(missing)).contains("startAt", "durationMin", "capacity");
         }
 
         @Test
