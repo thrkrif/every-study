@@ -271,7 +271,10 @@ describe("CreateStudyFlow", () => {
     );
     expect(screen.getByRole("radio", { name: "디스코드" })).toBeChecked();
     // 계속 열려 있는 방이라 초대 링크를 만료되지 않게 만들라고 안내한다 (PRD 4.15)
-    expect(screen.getByText(/만료되지 않음/)).toBeInTheDocument();
+    expect(screen.getAllByText(/만료되지 않음/).length).toBeGreaterThan(0);
+    // 디스코드 화면 그림으로 링크 만드는 세 단계를 펼쳐 볼 수 있다 (톱니바퀴 → 초대·만들기 → 잔여 유효 기간)
+    expect(screen.getByText("링크 만드는 방법 보기")).toBeInTheDocument();
+    expect(screen.getAllByAltText(/빨간 네모 표시/)).toHaveLength(3);
     // 누구나 들어오는 방이라 회의방의 주최자 권한을 켜 두고, 디스코드는 추방이 아니라 차단을 쓰라고 안내한다
     expect(
       screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),

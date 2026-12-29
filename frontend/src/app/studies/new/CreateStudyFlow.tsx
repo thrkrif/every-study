@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { CheckChips } from "@/components/CheckChips";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { PlacePicker } from "@/components/PlacePicker";
+import { MeetingLinkGuide } from "@/components/MeetingLinkGuide";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
@@ -525,9 +526,7 @@ function CreateStudyForm({
                   />
                 )}
                 {pickedServiceInfo && (
-                  <p className={styles.help}>
-                    {meetingGuide(pickedServiceInfo).howTo}
-                  </p>
+                  <MeetingLinkGuide guide={meetingGuide(pickedServiceInfo)} />
                 )}
                 <p className={styles.band}>
                   날짜 없이 닫을 때까지 열려 있는 상시 공부방이에요. 누구나

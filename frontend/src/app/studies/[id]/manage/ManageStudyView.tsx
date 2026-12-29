@@ -1,6 +1,11 @@
 "use client";
 
-import { meetingServiceNames, meetingServiceOf } from "@/lib/meeting";
+import {
+  meetingGuide,
+  meetingServiceNames,
+  meetingServiceOf,
+} from "@/lib/meeting";
+import { MeetingLinkGuide } from "@/components/MeetingLinkGuide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -339,6 +344,12 @@ function MeetingSection({
     onSaved,
     "회의 링크를 바꿨어요.",
   );
+  // 상시 공부방은 링크를 오래 쓰므로 바꿀 때도 만료되지 않는 링크를 만드는 방법을 보인다 (PRD 4.15)
+  const guideService = services.find(
+    (service) =>
+      service.code ===
+      (meetingServiceOf(url, services) ?? study.meetingService),
+  );
   const problem = !url.trim()
     ? "회의 링크를 넣어 주세요."
     : meetingServiceOf(url, services)
@@ -373,6 +384,9 @@ function MeetingSection({
         }
         error={touched ? problem : undefined}
       />
+      {study.alwaysOpen && guideService && (
+        <MeetingLinkGuide guide={meetingGuide(guideService)} />
+      )}
       <ResultLine saved={saved} />
       <Button
         variant="primary"
