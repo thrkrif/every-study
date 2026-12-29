@@ -141,6 +141,9 @@ export function StudyDetailView({
       : data.members.find((member) => member.userId === kickTarget);
   const jobs = data.targetJobCodes.map((code) => names.get(code) ?? code);
   const recentEntryDays = meta.data?.online.recentEntryDays;
+  // 닫힌 상시 공부방(주최자가 닫음·파투·강제 종료)은 "열려 있어요"와 최근 입장 인원을 보이지 않는다
+  const closedRoom = data.alwaysOpen && data.status !== "ACTIVE";
+  const roomWhen = closedRoom ? "닫힌 공부방이에요" : "언제든 열려 있어요";
   // 회의방 들어가기: 새 창으로 링크를 열고, 기다리지 않고 입장을 남긴다. 다시 돌아오면 최근 입장 인원이 바뀌어 있다 (PRD 4.15)
   const enterMeeting = () => {
     recordMeetingEntry(data.id)
@@ -149,7 +152,7 @@ export function StudyDetailView({
       )
       .catch(() => {});
   };
-  const seats = data.alwaysOpen ? (
+  const seats = closedRoom ? null : data.alwaysOpen ? (
     <RecentEntrants
       count={data.recentEntrantCount ?? 0}
       days={recentEntryDays}
@@ -176,9 +179,13 @@ export function StudyDetailView({
             <h1 className={styles.title}>{data.title}</h1>
             {data.alwaysOpen ? (
               <>
-                <p className={`${styles.when} num`}>언제든 열려 있어요</p>
+                <p className={`${styles.when} num`}>{roomWhen}</p>
                 <p className={styles.sub}>
-                  날짜 없이 주최자가 닫을 때까지 열려 있는 비대면 공부방이에요.
+                  {!closedRoom
+                    ? "날짜 없이 주최자가 닫을 때까지 열려 있는 비대면 공부방이에요."
+                    : data.status === "ENDED"
+                      ? "주최자가 공부방을 닫았어요."
+                      : "더 이상 열려 있지 않아요."}
                 </p>
               </>
             ) : (
@@ -194,7 +201,7 @@ export function StudyDetailView({
                 </p>
               </>
             )}
-            <div className={styles.seats}>{seats}</div>
+            {seats && <div className={styles.seats}>{seats}</div>}
           </header>
 
           {data.description && (
@@ -268,7 +275,7 @@ export function StudyDetailView({
                   참여가 확정되면 회의 링크가 보여요.
                 </p>
               )}
-              {data.alwaysOpen && (
+              {data.alwaysOpen && !closedRoom && (
                 <p className={styles.sub}>
                   지금 누가 있는지는 회의방에서 볼 수 있어요.
                 </p>
@@ -388,9 +395,7 @@ export function StudyDetailView({
         <aside className={styles.panel} aria-label="참여">
           <div className={styles.panelSummary}>
             <p className={`${styles.panelWhen} num`}>
-              {data.alwaysOpen
-                ? "언제든 열려 있어요"
-                : formatLongWhen(data.startAt)}
+              {data.alwaysOpen ? roomWhen : formatLongWhen(data.startAt)}
             </p>
             {seats}
           </div>

@@ -192,7 +192,9 @@ function MyStudyCard({
         </span>
         <span className={`${styles.when} num`}>
           {study.alwaysOpen
-            ? "언제든 열려 있어요"
+            ? study.status === "ACTIVE"
+              ? "언제든 열려 있어요"
+              : "닫힌 공부방"
             : formatWhen(study.startAt, now)}
         </span>
         <span className={styles.name}>{study.title}</span>

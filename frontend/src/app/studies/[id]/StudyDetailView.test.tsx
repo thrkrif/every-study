@@ -637,6 +637,23 @@ describe("StudyDetailView", () => {
         expect(screen.queryByText(/자리 남았어요/)).toBeNull();
       });
 
+      it("닫힌 공부방은 열려 있다는 말과 최근 입장 인원 대신 닫혔다고 알린다", async () => {
+        mockMember({ ...ALWAYS_OPEN, status: "ENDED" });
+        renderDetail("1");
+
+        expect(
+          (await screen.findAllByText("닫힌 공부방이에요")).length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.getByText("주최자가 공부방을 닫았어요."),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText("다른 공부방을 둘러보세요."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("언제든 열려 있어요")).toBeNull();
+        expect(screen.queryByText(/회의방에 들어왔어요/)).toBeNull();
+      });
+
       it("주최자에게는 내보내기 옆에 회의방과 막는 곳이 다르다는 안내를 보인다", async () => {
         mockMember({
           ...ALWAYS_OPEN,

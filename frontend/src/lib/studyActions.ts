@@ -87,6 +87,8 @@ export function actionOf(context: ActionContext): StudyAction {
     now.getTime() < new Date(study.joinClosesAt).getTime();
 
   if (study.status !== "ACTIVE") {
+    if (study.alwaysOpen)
+      return { kind: "none", text: "다른 공부방을 둘러보세요." };
     return {
       kind: "none",
       text:
