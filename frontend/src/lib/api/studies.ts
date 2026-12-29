@@ -21,11 +21,16 @@ export type CreateStudyInput = {
     longitude: number;
   };
   meetingUrl?: string;
-  /** ISO-8601 UTC. 대면만 */
+  /**
+   * 비대면만. `true` 면 날짜·정원 없는 상시 공부방, `false` 면 시간을 정해 여는 비대면이다.
+   * 생략하면 상시 공부방 (PRD 4.15 v0.42)
+   */
+  alwaysOpen?: boolean;
+  /** ISO-8601 UTC. 대면과 시간을 정한 비대면만 */
   startAt?: string;
-  /** 대면만 */
+  /** 대면과 시간을 정한 비대면만 */
   durationMin?: number;
-  /** 대면만 */
+  /** 대면과 시간을 정한 비대면만 */
   capacity?: number;
   minAttendanceRate: number | null;
 };
@@ -209,8 +214,9 @@ export function cancelWaiting(id: number): Promise<void> {
   return apiFetch<void>(`/studies/${id}/waiting/me`, { method: "DELETE" });
 }
 
-/** 주최자의 나가기 결과 (API 4장 `outcome`) */
-export type HostOutcome = "TRANSFERRED" | "CANCELLED" | "LEFT_AFTER_START";
+/** 주최자의 나가기 결과 (API 4장 `outcome`). `CLOSED` 는 상시 공부방이라 승계 없이 닫힌 경우 */
+export type HostOutcome =
+  "TRANSFERRED" | "CANCELLED" | "LEFT_AFTER_START" | "CLOSED";
 
 /** 사전 취소(시작 3시간 전까지)·직전 취소 (PRD 4.6) */
 export type CancelType = "EARLY" | "LATE";

@@ -73,7 +73,7 @@ public class StudyCreationService {
         }
 
         Study study = studies.save(
-                command.kind() == StudyKind.ONLINE
+                command.alwaysOpen()
                         ? alwaysOpen(hostId, command, now)
                         : Study.open(
                                 hostId,
@@ -93,7 +93,10 @@ public class StudyCreationService {
         return study.getId();
     }
 
-    /** 비대면은 날짜·정원 없이 지금 여는 상시 공부방이다 (PRD 4.15). 시작 시각은 지금, 세션 날짜는 오늘(KST)이다. */
+    /**
+     * 상시 공부방은 날짜·정원 없이 지금 연다 (PRD 4.15). 시작 시각은 지금, 세션 날짜는 오늘(KST)이다. 시간을 정한 비대면은
+     * 대면처럼 {@link Study#open} 으로 만든다 (v0.42).
+     */
     private Study alwaysOpen(long hostId, CreateStudyCommand command, Instant now) {
         String url = command.meetingUrl();
         return Study.openAlwaysOpen(

@@ -82,7 +82,7 @@ public class OnlineRoomService {
     }
 
     /**
-     * 주최자가 상시 공부방을 닫는다 (PRD 4.15). 참여자가 있어도 언제든 닫을 수 있고 감점이 없다. 상태는 종료이고, 남은 참여자에게
+     * 주최자가 상시 공부방을 닫는다 (PRD 4.15). 참여자가 있어도 언제든 닫을 수 있고 감점이 없다. 주최자의 나가기도 같은 결과다. 상태는 종료이고, 남은 참여자에게
      * 알린다. 채팅방 폐쇄는 {@link StudyEnded} 를 받은 쪽이 같은 트랜잭션에서 한다. 상시 공부방은 정원이 없어 대기 행이 없지만
      * 종료 처리와 같게 지운다 (PLAN X-16).
      *
@@ -104,11 +104,19 @@ public class OnlineRoomService {
         if (study.getStatus() != StudyStatus.ACTIVE) {
             throw new BusinessException(StudyErrorCode.STUDY_CLOSED);
         }
-        Instant now = time.now();
+        closeLocked(study, userId, time.now());
+    }
+
+    /**
+     * 잠근 상시 공부방을 닫는다. 주최자가 나가기를 눌렀을 때도 승계 없이 이 처리를 쓴다 (PRD 4.15 v0.41,
+     * {@link StudyLeaveService#leave}). 호출하는 쪽이 {@code study} 행을 잠그고, 진행 중인 상시 공부방인지와 주최자인지를 이미
+     * 확인했어야 한다.
+     */
+    void closeLocked(Study study, long hostId, Instant now) {
         study.end(now);
-        waiting.deleteByStudyId(studyId);
-        notifyClosed(study, userId, now);
-        events.publishEvent(new StudyEnded(studyId));
+        waiting.deleteByStudyId(study.getId());
+        notifyClosed(study, hostId, now);
+        events.publishEvent(new StudyEnded(study.getId()));
     }
 
     private void notifyClosed(Study study, long hostId, Instant now) {

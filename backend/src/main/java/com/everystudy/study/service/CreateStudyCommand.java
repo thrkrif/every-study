@@ -13,9 +13,10 @@ import java.util.Set;
  * @param targetJobCodes 희망 직군. 비어 있으면 직군 무관
  * @param place          대면의 장소. 비대면이면 {@code null} 이어야 한다
  * @param meetingUrl     비대면의 회의 링크. 대면이면 {@code null} 이어야 한다
- * @param startAt        대면의 시작 시각. 비대면은 쓰지 않는다(상시 공부방, PRD 4.15)
- * @param durationMin    대면의 진행 시간. 비대면은 쓰지 않는다
- * @param capacity       대면의 정원. 비대면은 쓰지 않는다
+ * @param alwaysOpen     날짜·정원 없는 상시 공부방으로 여는가. 비대면만 {@code true} 일 수 있다 (PRD 4.15 v0.42)
+ * @param startAt        대면과 시간을 정한 비대면의 시작 시각. 상시 공부방은 쓰지 않는다
+ * @param durationMin    대면과 시간을 정한 비대면의 진행 시간. 상시 공부방은 쓰지 않는다
+ * @param capacity       대면과 시간을 정한 비대면의 정원. 상시 공부방은 쓰지 않는다
  */
 public record CreateStudyCommand(
         StudyKind kind,
@@ -25,6 +26,7 @@ public record CreateStudyCommand(
         Set<String> targetJobCodes,
         Study.Place place,
         String meetingUrl,
+        boolean alwaysOpen,
         Instant startAt,
         Integer durationMin,
         Integer capacity,

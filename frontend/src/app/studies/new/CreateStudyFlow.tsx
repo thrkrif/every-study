@@ -91,6 +91,8 @@ export function CreateStudyFlow(props: Props) {
       jobs={meta.data.jobs}
       regions={meta.data.regions}
       meetingServices={meta.data.online.meetingServices}
+      onlineCapacityMax={meta.data.online.capacityMax}
+      onlineOpenableDays={meta.data.online.openableDays}
     />
   );
 }
@@ -101,6 +103,10 @@ type FormProps = Props & {
   jobs: { code: string; name: string }[];
   regions: Parameters<typeof districtsOf>[0];
   meetingServices: MeetingService[];
+  /** 시간을 정한 비대면의 정원 상한 (PRD 4.14 v0.35). 대면은 `rules.capacityMax` */
+  onlineCapacityMax: number;
+  /** 시간을 정한 비대면의 개설 범위. 오늘부터 며칠 뒤까지 (PRD 4.2 v0.38) */
+  onlineOpenableDays: number;
 };
 
 type Errors = Partial<Record<string, string>>;
@@ -111,6 +117,8 @@ function CreateStudyForm({
   jobs,
   regions,
   meetingServices,
+  onlineCapacityMax,
+  onlineOpenableDays,
   searchPlaces,
   now = () => new Date(),
 }: FormProps) {
@@ -138,6 +146,8 @@ function CreateStudyForm({
   const [minute, setMinute] = useState<number>(0);
   const [duration, setDuration] = useState(120);
   const [kind, setKind] = useState<StudyKind>("OFFLINE");
+  // 비대면을 열어 두는 시간. 기본은 계속 열어 두는 상시 공부방이다 (PRD 4.15 v0.42)
+  const [alwaysOpen, setAlwaysOpen] = useState(true);
   const [place, setPlace] = useState<PlaceResult>();
   const [meetingUrl, setMeetingUrl] = useState("");
   // 고른 회의 서비스. 고르면 그 서비스의 예시와 링크 받는 방법을 보인다 (DESIGN 6장 개설)
@@ -147,11 +157,16 @@ function CreateStudyForm({
   );
   const [minRate, setMinRate] = useState<number | null>(null);
   const online = kind === "ONLINE";
-  const capacityMax = rules.capacityMax;
-  const dates = allDates;
+  // 상시 공부방: 날짜·정원 없이 닫을 때까지 열린 비대면 (PRD 4.15)
+  const roomOpen = online && alwaysOpen;
+  const capacityMax = online ? onlineCapacityMax : rules.capacityMax;
+  const onlineDates = allDates.slice(0, onlineOpenableDays + 1);
+  // 시간을 정한 비대면은 초대 링크가 만료되기 전에 열리게 개설 범위가 짧다 (PRD 4.2 v0.38)
+  const dates = online ? onlineDates : allDates;
+  // 비대면에서 대면으로 바꾸면 정원이 상한을 넘을 수 있어 보낼 때 맞춘다
   const effectiveCapacity = Math.min(capacity, capacityMax);
-  // 비대면은 날짜·정원 없는 상시 공부방이라 일시·정원 단계를 건너뛴다 (PRD 4.15)
-  const steps = online
+  // 상시 공부방은 날짜·정원이 없어 일시·정원 단계를 건너뛴다 (PRD 4.15)
+  const steps = roomOpen
     ? CREATE_STEPS.filter((item) => item !== "schedule" && item !== "people")
     : CREATE_STEPS;
   // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
@@ -174,6 +189,11 @@ function CreateStudyForm({
 
   const clear = (key: string) =>
     setServerErrors((errors) => ({ ...errors, [key]: undefined }));
+  // 고른 날짜가 범위 밖이면 오늘로 돌린다
+  const keepDateWithin = (options: typeof allDates) => {
+    if (date && !options.some((option) => option.date === date))
+      setDate(allDates[0]?.date);
+  };
 
   // 단계마다 다음으로 넘어가지 못하는 이유. 없으면 undefined
   function problemOf(target: CreateStep): Errors {
@@ -205,7 +225,7 @@ function CreateStudyForm({
             return { meetingUrl: "회의 링크를 넣어 주세요." };
           if (!meetingService)
             return {
-              meetingUrl: `${pickedServiceInfo.name} 링크가 아니에요. ${meetingGuide(pickedServiceInfo).placeholder} 처럼 https 링크를 넣어 주세요.`,
+              meetingUrl: `${pickedServiceInfo.name} 링크가 아니에요.\n${meetingGuide(pickedServiceInfo).placeholder} 처럼 https 링크를 넣어 주세요.`,
             };
           return {};
         }
@@ -233,8 +253,8 @@ function CreateStudyForm({
         description: description.trim(),
         topicCode: topic!,
         targetJobCodes: targetJobs,
-        ...(kind === "ONLINE"
-          ? { meetingUrl: meetingUrl.trim() }
+        ...(online
+          ? { meetingUrl: meetingUrl.trim(), alwaysOpen }
           : {
               place: {
                 name: place!.name,
@@ -242,6 +262,10 @@ function CreateStudyForm({
                 latitude: place!.latitude,
                 longitude: place!.longitude,
               },
+            }),
+        ...(roomOpen
+          ? {}
+          : {
               startAt: toStartAt(date!, minuteOfDay!),
               durationMin: effectiveDuration,
               capacity: effectiveCapacity,
@@ -466,6 +490,8 @@ function CreateStudyForm({
               value={kind}
               onChange={(value) => {
                 setKind(value as StudyKind);
+                // 비대면 범위 밖의 날짜를 골라 두었으면 오늘로 돌린다
+                if (value === "ONLINE") keepDateWithin(onlineDates);
                 setTouched(false);
                 clear("place");
                 clear("meetingUrl");
@@ -489,6 +515,29 @@ function CreateStudyForm({
               </>
             ) : (
               <>
+                <ChoiceChips
+                  legend="스터디를 열어 두는 시간"
+                  choices={[
+                    { value: "ALWAYS", label: "계속 열어 두기" },
+                    { value: "TIMED", label: "정한 시간에만 열기" },
+                  ]}
+                  value={alwaysOpen ? "ALWAYS" : "TIMED"}
+                  onChange={(value) => {
+                    setAlwaysOpen(value === "ALWAYS");
+                    if (value === "TIMED") keepDateWithin(onlineDates);
+                  }}
+                />
+                <p className={styles.help}>
+                  {alwaysOpen
+                    ? "날짜·정원 없이 계속 열어 두고, 원할 때 직접 닫아요."
+                    : "날짜·시간·정원을 정해요.\n그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요."}
+                </p>
+                {/* 닫히는 것은 우리 서비스의 공부방이고 회의방은 남는다 (2026-12-29 사용자 요청) */}
+                <p className={styles.help}>
+                  닫히는 건 모두의 스터디의 공부방이에요.{"\n"}직접 만든
+                  회의방(디스코드 채널 등)은 그대로 남으니, 필요 없으면 직접
+                  지워 주세요.
+                </p>
                 <ChoiceChips
                   legend="회의 서비스"
                   choices={choosableServices.map((service) => ({
@@ -521,7 +570,11 @@ function CreateStudyForm({
                       if (pasted && pasted !== pickedService)
                         setPickedService(pasted);
                     }}
-                    hint="링크는 참여한 사람에게만 보이고, 나중에 관리 화면에서 바꿀 수 있어요."
+                    hint={
+                      alwaysOpen
+                        ? "링크는 참여한 사람에게만 보이고, 나중에 관리 화면에서 바꿀 수 있어요."
+                        : "링크는 참여한 사람에게만 보이고, 참여자가 생기면 바꿀 수 없어요."
+                    }
                     error={errorOf("meetingUrl")}
                   />
                 )}
@@ -529,11 +582,12 @@ function CreateStudyForm({
                   <MeetingLinkGuide guide={meetingGuide(pickedServiceInfo)} />
                 )}
                 <p className={styles.band}>
-                  날짜 없이 닫을 때까지 열려 있는 상시 공부방이에요. 누구나
-                  들어오고 나갈 수 있어요.{"\n"}회의방에서 주최자
-                  권한(내보내기·차단·음소거)을 켜 두세요. 디스코드는
-                  &apos;추방&apos;하면 링크로 다시 들어올 수 있어
-                  &apos;차단&apos;을 써야 해요.
+                  {alwaysOpen
+                    ? "날짜 없이 닫을 때까지 열려 있는 상시 공부방이에요.\n누구나 들어오고 나갈 수 있어요."
+                    : "정한 시간 동안 누구나 들어오고 나갈 수 있는 공부방이에요."}
+                  {"\n"}회의방에서 주최자 권한(내보내기·차단·음소거)을 켜
+                  두세요.{"\n"}디스코드는 &apos;추방&apos;하면 링크로 다시
+                  들어올 수 있어 &apos;차단&apos;을 써야 해요.
                 </p>
               </>
             )}
@@ -618,7 +672,7 @@ function CreateStudyForm({
               <SummaryRow
                 term="일시"
                 value={
-                  online
+                  roomOpen
                     ? "날짜 없이 언제든 (상시 공부방)"
                     : `${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}${endsNextDay(minuteOfDay!, effectiveDuration)}`
                 }
@@ -636,7 +690,7 @@ function CreateStudyForm({
               )}
               <SummaryRow
                 term="정원"
-                value={online ? "정원 없음" : `${effectiveCapacity}명`}
+                value={roomOpen ? "정원 없음" : `${effectiveCapacity}명`}
               />
               <SummaryRow
                 term="입장 기준"
@@ -648,9 +702,11 @@ function CreateStudyForm({
               />
             </dl>
             <p className={styles.band}>
-              {kind === "ONLINE"
+              {roomOpen
                 ? "제목·소개·회의 링크는 언제든 바꿀 수 있어요.\n관리 화면에서 언제든 공부방을 닫을 수 있어요."
-                : "참여자가 생기면 일정과 장소는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."}
+                : online
+                  ? "참여자가 생기면 일정과 회의 링크는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."
+                  : "참여자가 생기면 일정과 장소는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."}
             </p>
           </section>
         )}

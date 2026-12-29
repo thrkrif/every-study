@@ -426,7 +426,7 @@ export function StudyListView({ now = () => new Date() }: ListViewProps) {
           saving={saveRegions.isPending}
           error={
             saveRegions.isError
-              ? "지역을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+              ? "지역을 저장하지 못했어요.\n잠시 뒤 다시 시도해 주세요."
               : undefined
           }
           onClose={() => setSheetOpen(false)}

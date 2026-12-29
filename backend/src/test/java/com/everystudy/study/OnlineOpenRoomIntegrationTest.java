@@ -149,20 +149,52 @@ class OnlineOpenRoomIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("주최자가 시작 뒤에 나가도 끝나기 전이면 남은 사람이 승계하고 감점이 없다")
-        void hostTransfersAfterStart() {
+        @DisplayName("주최자가 시작 뒤에 나가도 끝나기 전이면 참여자가 있어도 승계하지 않고 파투다. 감점이 없다 (PRD 4.13 v0.42)")
+        void hostLeaveCancelsAfterStart() {
             long id = onlineStudy(now.minus(Duration.ofMinutes(30)), 120, 4);
             addMember(id, memberId);
 
-            assertThat(leave(id, host))
-                    .hasStatusOk()
-                    .bodyJson()
-                    .extractingPath("$.outcome")
-                    .isEqualTo("TRANSFERRED");
-            assertThat(jdbc.queryForObject("SELECT host_id FROM study WHERE id = ?", Long.class, id))
-                    .isEqualTo(memberId);
+            assertThat(leave(id, host)).hasStatusOk().bodyJson().isEqualTo("{\"outcome\": \"CANCELLED\"}");
+            assertThat(jdbc.queryForMap("SELECT host_id, status, cancel_reason FROM study WHERE id = ?", id))
+                    .containsEntry("host_id", hostId)
+                    .containsEntry("status", "CANCELLED")
+                    .containsEntry("cancel_reason", "HOST_LEFT");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM host_transfer WHERE study_id = ?", Integer.class, id))
+                    .isZero();
             assertThat(jdbc.queryForObject(
                             "SELECT COUNT(*) FROM host_penalty_event WHERE study_id = ?", Integer.class, id))
+                    .isZero();
+            assertThat(jdbc.queryForList(
+                            "SELECT user_id FROM notification WHERE study_id = ? AND type = 'STUDY_CANCELLED'",
+                            Long.class,
+                            id))
+                    .containsExactly(memberId);
+        }
+
+        @Test
+        @DisplayName("시간을 정해 만든 비대면은 주최자가 시작 전에 나가도 파투다. 남은 참여자의 일정 알림을 지우고 채팅방을 닫는다 (PRD 4.13 v0.42)")
+        void hostLeaveCancelsTimedRoom() {
+            long id = createTimed(now.plus(Duration.ofDays(2)).truncatedTo(ChronoUnit.HOURS));
+            assertThat(join(id, member)).hasStatus(201);
+            assertThat(scheduledReminders(id, memberId)).isPositive();
+
+            assertThat(mvc.get()
+                            .uri("/api/v1/studies/{id}/leave-preview", id)
+                            .cookie(host)
+                            .exchange())
+                    .hasStatusOk()
+                    .bodyJson()
+                    .isEqualTo("{\"hostOutcome\": \"CANCELLED\", \"penaltyApplies\": false}");
+            assertThat(leave(id, host)).hasStatusOk().bodyJson().isEqualTo("{\"outcome\": \"CANCELLED\"}");
+
+            assertThat(detail(id, member)).bodyJson().extractingPath("$.status").isEqualTo("CANCELLED");
+            assertThat(scheduledReminders(id, memberId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT status FROM chat_room WHERE study_id = ?", String.class, id))
+                    .isEqualTo("CLOSED");
+            assertThat(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM notification WHERE study_id = ? AND type = 'HOST_ASSIGNED'",
+                            Integer.class,
+                            id))
                     .isZero();
         }
 
@@ -419,6 +451,31 @@ class OnlineOpenRoomIntegrationTest extends IntegrationTestSupport {
         long id = jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
         addMember(id, hostId);
         return id;
+    }
+
+    /** 시간을 정한 비대면을 개설 API 로 만든다 (PRD 4.15 v0.42). 채팅방과 주최자 몫의 일정 알림이 함께 생긴다. */
+    private long createTimed(Instant startAt) {
+        String body = """
+                {"kind": "ONLINE", "alwaysOpen": false, "title": "온라인 모각코", "topicCode": "DEVELOPMENT",
+                 "meetingUrl": "https://discord.gg/room", "startAt": "%s", "durationMin": 120, "capacity": 4}
+                """.formatted(startAt);
+        assertThat(mvc.post()
+                        .uri("/api/v1/studies")
+                        .cookie(host, csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)
+                        .exchange())
+                .hasStatus(201);
+        return jdbc.queryForObject("SELECT MAX(id) FROM study", Long.class);
+    }
+
+    /** 아직 남아 있는 일정 알림(전날·1시간 전·시작 "지금 열렸어요") 수 */
+    private int scheduledReminders(long studyId, long userId) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM notification WHERE study_id = ? AND user_id = ?
+                    AND type IN ('CHECKIN_REMINDER_DAY', 'CHECKIN_REMINDER_HOUR', 'CHECKIN_OPEN', 'STUDY_OPENED')
+                """, Integer.class, studyId, userId);
     }
 
     private void addMember(long studyId, long userId) {

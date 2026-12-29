@@ -280,23 +280,35 @@ describe("leftNotice", () => {
     expect(leftNotice({ cancelType: "EARLY" })).toBe("참여를 취소했어요.");
     expect(leftNotice({ outcome: "CANCELLED" })).toBe("스터디를 취소했어요.");
     expect(leftNotice({ outcome: "TRANSFERRED" })).toContain("새 주최자");
+    expect(leftNotice({ outcome: "CLOSED" })).toBe("공부방을 닫았어요.");
+  });
+
+  it("상시 공부방 주최자가 나가면 승계 없이 닫힌다고 확인한다 (PRD 4.15 v0.41)", () => {
+    const text = leaveConfirmText(
+      { hostOutcome: "CLOSED", penaltyApplies: false },
+      true,
+    );
+    expect(text.title).toBe("공부방을 닫을까요?");
+    expect(text.confirm).toBe("공부방 닫기");
+    expect(text.lines.join(" ")).toContain("다시 열 수 없어요");
+    expect(text.lines.join(" ")).not.toContain("주최자가 돼요");
   });
 });
 
 describe("진행 방식에 맞춘 문구 (T-090)", () => {
-  it("비대면 주최자가 나갈 때는 승계를 설명하지 않고, 대면은 무작위 승계를 알린다", () => {
-    const preview = {
-      hostOutcome: "TRANSFERRED" as const,
-      penaltyApplies: false,
-    };
-    expect(leaveConfirmText(preview, true)).toEqual({
-      title: "나갈까요?",
-      lines: ["기록이나 감점은 없어요."],
-      confirm: "나가기",
-    });
-    expect(leaveConfirmText(preview).lines[0]).toContain(
-      "남은 사람 중 한 명이 무작위로 주최자가 돼요",
+  it("비대면 주최자가 나가면 참여자가 있어도 취소된다고 알리고, 대면은 무작위 승계를 알린다 (PRD 4.13 v0.42)", () => {
+    const online = leaveConfirmText(
+      { hostOutcome: "CANCELLED", penaltyApplies: false },
+      true,
     );
+    expect(online.title).toBe("스터디를 취소할까요?");
+    expect(online.confirm).toBe("스터디 취소");
+    expect(online.lines.join(" ")).toContain("참여 중인 분들에게 알리고");
+    expect(online.lines.join(" ")).not.toContain("남은 참여자가 없어서");
+    expect(
+      leaveConfirmText({ hostOutcome: "TRANSFERRED", penaltyApplies: false })
+        .lines[0],
+    ).toContain("남은 사람 중 한 명이 무작위로 주최자가 돼요");
   });
 
   it("비대면 일정 잠금 오류에는 장소를 말하지 않는다", () => {
@@ -396,6 +408,37 @@ describe("비대면 열린 공부방 (PRD 4.4 항목 6·4.13 v0.35)", () => {
     expect(
       kickErrorText(new ApiError({ status: 409, code: "STUDY_CLOSED" })),
     ).toBe("끝났거나 열리지 않은 스터디예요.");
+  });
+});
+
+describe("시간을 정한 비대면 (PRD 4.15 v0.42)", () => {
+  // 모레 오후 2시부터 2시간. 신청 마감은 끝나는 시각이다
+  const TIMED = {
+    ...BASE,
+    kind: "ONLINE",
+    alwaysOpen: false,
+    startAt: "2026-11-20T05:00:00Z",
+    durationMin: 120,
+    joinClosesAt: "2026-11-20T07:00:00Z",
+    myState: "HOST",
+    status: "ACTIVE",
+  } as StudyDetail;
+
+  it("주최자는 참여자가 있어도 끝나기 전이면 스터디를 취소할 수 있다. 대면은 혼자일 때만이다", () => {
+    expect(canCancelStudy({ ...TIMED, memberCount: 3 }, NOW)).toBe(true);
+    expect(canCancelStudy({ ...TIMED, memberCount: 1 }, NOW)).toBe(true);
+    expect(
+      canCancelStudy(
+        { ...TIMED, memberCount: 3 },
+        new Date("2026-11-20T07:00:00Z"),
+      ),
+    ).toBe(false);
+    expect(
+      canCancelStudy({ ...TIMED, memberCount: 3, myState: "MEMBER" }, NOW),
+    ).toBe(false);
+    expect(
+      canCancelStudy({ ...TIMED, kind: "OFFLINE", memberCount: 3 }, NOW),
+    ).toBe(false);
   });
 });
 

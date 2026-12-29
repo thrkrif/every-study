@@ -194,7 +194,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("비대면은 입장 기준을 정할 수 없고, 날짜·정원 없는 상시 공부방으로 열린다. 대면 정원은 6명까지다 (PRD 4.2, 4.15)")
+    @DisplayName("비대면은 입장 기준을 정할 수 없고, alwaysOpen 을 생략하면 날짜·정원 없는 상시 공부방으로 열린다. 대면 정원은 6명까지다 (PRD 4.2, 4.15)")
     void onlineCapacityAndNoEntryCriteria() {
         String online = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
                 .replace(
@@ -225,6 +225,62 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .containsEntry("capacity", null)
                 .containsEntry("duration_min", null)
                 .containsEntry("min_attendance_rate", null);
+    }
+
+    @Test
+    @DisplayName("비대면에 alwaysOpen 을 false 로 보내면 시간을 정한 비대면이 된다. 일정·정원을 저장하고, 정원은 10명까지, 날짜는 6일 뒤까지다 (PRD 4.15 v0.42)")
+    void createsTimedOnlineStudy() {
+        ZonedDateTime start = kstAt(2, LocalTime.of(20, 0));
+        String timed = timedOnline(body(start, 90, "[]")).replace("\"capacity\": 4", "\"capacity\": 10");
+        String eleven = timed.replace("\"capacity\": 10", "\"capacity\": 11");
+        String tooFar = timedOnline(body(kstAt(7, LocalTime.of(20, 0)), 90, "[]"));
+        String noSchedule = timed.replace("\"startAt\": \"" + start.toInstant() + "\",", "")
+                .replace("\"durationMin\": 90,", "")
+                .replace("\"capacity\": 10,", "");
+
+        assertThat(create(eleven))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("capacity");
+        assertThat(create(tooFar))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("startAt");
+        assertThat(create(noSchedule))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("startAt", "durationMin", "capacity");
+        assertThat(count("study")).isZero();
+
+        assertThat(create(timed)).hasStatus(201);
+        Map<String, Object> study =
+                jdbc.queryForMap("SELECT kind, capacity, duration_min, session_date, meeting_service FROM study");
+        assertThat(study).containsEntry("kind", "ONLINE").containsEntry("meeting_service", "DISCORD");
+        assertThat(((Number) study.get("capacity")).intValue()).isEqualTo(10);
+        assertThat(((Number) study.get("duration_min")).intValue()).isEqualTo(90);
+        assertThat(study.get("session_date").toString())
+                .isEqualTo(start.toLocalDate().toString());
+    }
+
+    @Test
+    @DisplayName("대면에 alwaysOpen 을 true 로 보내면 400 이다")
+    void offlineCannotBeAlwaysOpen() {
+        String offline =
+                body(kstAt(2, LocalTime.of(20, 0)), 60, "[]").replace("\"title\":", "\"alwaysOpen\": true, \"title\":");
+
+        assertThat(create(offline))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("alwaysOpen");
+        assertThat(count("study")).isZero();
     }
 
     @Test
@@ -372,6 +428,15 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                  "startAt": "%s", "durationMin": %d, "capacity": 4,
                  "minAttendanceRate": 70}
                 """.formatted(targetJobCodes, start.toInstant(), durationMin);
+    }
+
+    /** 대면 요청 본문을 시간을 정한 비대면으로 바꾼다: 장소 대신 회의 링크, 입장 기준 없음. */
+    private static String timedOnline(String offlineBody) {
+        return offlineBody
+                .replace(
+                        "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
+                        "\"kind\": \"ONLINE\", \"alwaysOpen\": false, \"meetingUrl\": \"https://discord.gg/x\",")
+                .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
     }
 
     private long userId() {

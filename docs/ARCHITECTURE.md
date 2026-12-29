@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.37"
+version: "0.39"
 based_on:
-  - docs/PRD.md@0.40
+  - docs/PRD.md@0.42
 covers:
   - backend/src/main/java/com/everystudy/common/**
   - frontend/src/lib/api/**
@@ -95,7 +95,7 @@ covers:
 - **대기 등록도 같은 `study` 행 락** 안에서 한다. "정원이 찼는지"와 "이미 대기 중인지"를 신청·나가기와 같은 기준으로 보기 위해서다. 검사 순서는 스터디 상태 → 이미 참여 → 정원 여유 → 이용 제한 → 입장 기준 → 희망 직군 → 이미 대기이고, 자격 검사는 참여 신청과 같은 코드(`StudyJoinRules.checkApplicant`)를 쓴다 (PRD 4.14, PLAN X-20). 대기 취소는 행 삭제뿐이라 락이 필요 없다.
 - **나가기(참여 취소)도 같은 `study` 행 락** 안에서 한다. 같은 트랜잭션에서 `LEFT` 처리, 사전/직전 판정(`everystudy.study.late-cancel-within-minutes`, PRD 4.6), `attendance_event` 기록(`trust.service`), 그리고 **새로 자리가 났을 때만**(나가기 직전 참여자 수가 정원 이상) 대기자 알림 기록을 한다. 참여자는 시작 후·종료·파투면 `SESSION_STARTED`이고, 주최자의 나가기는 4.3대로 처리한다 (PLAN X-13·X-21). 사전 조회(`leave-preview`)는 같은 판정 코드를 쓰되 락 없이 읽기만 한다.
 - **비대면 열린 공부방 (PRD 4.4 항목 6, v0.35, T-124)**: 신청·대기 마감은 체크인 오픈 대신 **끝나는 시각**(`start_at + duration_min`)이다. 나가기는 끝나기 전이면 시작 뒤에도 되고, `attendance_event`·`cancel_type`을 남기지 않는다(감점 없음). 같은 행을 다시 `ACTIVE`로 되돌려 다시 참여한다(재신청과 같은 경로). 정원 상한은 진행 방식마다 따로 둔다(`everystudy.study.capacity-max` 대면, `everystudy.study.online.capacity-max` 비대면). 입장 기준은 대면만 받는다(비대면 개설에 `minAttendanceRate`가 있으면 `400`). 이용 제한·희망 직군 검사는 비대면도 같다.
-- **비대면 상시 공부방 (PRD 4.15, v0.40, T-136)**: 새 비대면은 날짜 없이 닫힐 때까지 열려 있다. 별도 상태나 표시 열을 두지 않고 `study.start_at`에 연 시각, `duration_min`·`capacity`에 `NULL`을 둔다(`Study.isAlwaysOpen()`). 그래서 시작 시각을 쓰는 다른 모듈(채팅 목록·신고·알림 만료)은 그대로 동작하고, 끝나는 시각(`Study.getEndsAt()`)·신청 마감·나가기 마감이 `null`이면 "마감 없음"으로 읽는다(`StudyTimeline.before`). 종료 작업·일정 알림·채팅방 닫기 작업은 상시 공부방을 건너뛴다. 날짜를 정해 만든 v0.40 전 비대면은 값이 그대로라 위 열린 공부방 규칙대로 끝난다. 주최자의 닫기는 `study` 행 락 안에서 `ENDED`로 바꾸고 `StudyEnded`를 발행한다(채팅방 폐쇄는 종료와 같은 경로). 회의방 입장 기록(`study_member.last_entered_at`)은 내 행 하나만 고쳐 락을 잡지 않는다.
+- **비대면 상시 공부방 (PRD 4.15, v0.40, T-136)**: "계속 열어 두기"로 만든 비대면은 날짜 없이 닫힐 때까지 열려 있다. 별도 상태나 표시 열을 두지 않고 `study.start_at`에 연 시각, `duration_min`·`capacity`에 `NULL`을 둔다(`Study.isAlwaysOpen()`). 그래서 시작 시각을 쓰는 다른 모듈(채팅 목록·신고·알림 만료)은 그대로 동작하고, 끝나는 시각(`Study.getEndsAt()`)·신청 마감·나가기 마감이 `null`이면 "마감 없음"으로 읽는다(`StudyTimeline.before`). 종료 작업·일정 알림·채팅방 닫기 작업은 상시 공부방을 건너뛴다. 시간을 정한 비대면(v0.40 전에 만든 것과 v0.42의 "정한 시간에만 열기")은 값이 차 있어 위 열린 공부방 규칙대로 끝난다. 개설 요청의 `alwaysOpen`이 둘을 가른다(API 4장). 주최자의 닫기는 `study` 행 락 안에서 `ENDED`로 바꾸고 `StudyEnded`를 발행한다(채팅방 폐쇄는 종료와 같은 경로). 회의방 입장 기록(`study_member.last_entered_at`)은 내 행 하나만 고쳐 락을 잡지 않는다.
 - **비대면 주최자의 내보내기 (PRD 4.13, FR-1304)**도 같은 `study` 행 락 안에서 한다. 같은 트랜잭션에서 대상의 `study_member`를 `KICKED`로 바꾸고, 그 사람의 예약 알림 취소, 내보내진 사람에게 `KICKED` 알림, 자리가 새로 났으면 대기자 알림을 기록한다. 커밋 뒤 채팅 구독은 나가기와 같은 경로로 끊는다. `KICKED`는 그 스터디의 참여 신청·대기에서 `403 KICKED_FROM_STUDY`로 막고, 다른 스터디에는 영향이 없다. 감점·출석 이벤트·감사 로그는 남기지 않는다(운영자 조치가 아니다).
 - **정원 변경(증액·감소)도 같은 `study` 행 락** 안에서 한다. 감소는 현재 `ACTIVE` 참여자 수 미만으로 못 내린다.
 - 자리가 생기거나(참여자 나감) 정원이 늘면 대기 중인 사용자 가운데 그 시점에 신청 자격이 남은 사람(`StudyJoinRules.checkApplicant` 재검사, PLAN X-20)에게 보낼 알림을 같은 트랜잭션에서 아웃박스에 기록한다 (3장, 4.6. 자동 참여는 없고 신청은 선착순이라 위 락과 정원 검사가 그대로 경쟁을 정리한다).
@@ -105,7 +105,7 @@ covers:
 - 처리(세션 시작 전까지만. 시작 후에는 승계하지 않음): 남은 `ACTIVE` 참여자가 없으면 스터디를 파투(취소), 있으면 **무작위 1명**을 새 주최자로 지정(수락/거절 없음). 같은 트랜잭션에서 `study.host_id` 변경, 승계 이력, 전 주최자 감점(PRD 4.13B 조건일 때) 이벤트를 기록한다.
 - 무작위 추첨은 서버에서 한다 (테스트에서는 주입 가능한 `RandomSource`로 고정). 인터페이스는 `common.random.RandomSource`, 운영 구현은 `SecureRandom`이다.
 - 시작 후 주최자가 나가면(`LEFT_AFTER_START`) 승계하지 않고 `study_member`만 `LEFT`로 바꾼다. `host_id`·체크인·출석은 그대로이고 취소 이벤트도 만들지 않는다 (PLAN X-13). 파투는 `study.status = CANCELLED`, `cancel_reason = HOST_LEFT`로 바꾸고 같은 트랜잭션에서 `StudyCancelled` 이벤트를 발행한다(채팅방 폐쇄는 `chat`이 받아 처리, T-049).
-- **비대면 (PRD 4.13, v0.35)**: 승계 기준이 "시작 전"이 아니라 **끝나는 시각 전**이다. 끝나기 전이면 시작 뒤에도 남은 참여자 중 무작위 1명이 승계하고, 남은 사람이 없으면 파투다. 끝난 뒤의 나가기는 `LEFT_AFTER_START`와 같다. 비대면 주최자에게는 감점이 없다.
+- **비대면 (PRD 4.13, v0.35)**: 기준이 "시작 전"이 아니라 **끝나는 시각 전**이다. **비대면은 승계하지 않는다**(v0.41·v0.42). 시간을 정한 비대면은 끝나기 전이면 시작 뒤에도, 남은 참여자가 있어도 파투다(`CANCELLED`·`HOST_LEFT`, 남은 참여자·대기자 알림, `StudyCancelled`로 일정 알림 취소와 채팅방 폐쇄. v0.38~v0.41에는 무작위 1명이 승계했다). 끝난 뒤의 나가기는 `LEFT_AFTER_START`와 같다. 비대면 주최자에게는 감점이 없다. **상시 공부방(PRD 4.15, v0.41)**: 주최자가 나가면 같은 락 안에서 공부방 닫기(`OnlineRoomService.closeLocked`: `ENDED`, 대기 행 삭제, 참여자 알림, `StudyEnded`)를 하고 `CLOSED`를 돌려준다. 승계 이력·`HostChanged`는 만들지 않는다.
 - 감점 기준(시작 몇 분 전부터, 몇 점)은 `everystudy.trust.host-leave-window-minutes`(180)·`host-leave-penalty-points`(1) 설정값이다. 감점 이벤트와 감사 로그는 `trust.service.HostPenaltyRecorder`가 호출한 트랜잭션 안에서 기록한다.
 
 ### 4.4 체크인과 출석 판정 (제안)

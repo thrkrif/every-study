@@ -242,6 +242,8 @@ describe("CreateStudyFlow", () => {
     await next(user);
     await user.click(screen.getByRole("radio", { name: "비대면" }));
     expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
+    // 열어 두는 시간의 기본은 계속 열어 두는 상시 공부방이다 (PRD 4.15 v0.42)
+    expect(screen.getByRole("radio", { name: "계속 열어 두기" })).toBeChecked();
     // 서비스를 고르기 전에는 링크 칸이 없고, 넘어가려 하면 서비스를 고르라고 한다
     expect(screen.queryByLabelText("회의 링크")).not.toBeInTheDocument();
     await next(user);
@@ -306,6 +308,7 @@ describe("CreateStudyFlow", () => {
     expect(sentBody).toMatchObject({
       kind: "ONLINE",
       meetingUrl: "https://discord.gg/abc",
+      alwaysOpen: true,
       minAttendanceRate: null,
     });
     expect(sentBody).not.toHaveProperty("place");
@@ -449,5 +452,82 @@ describe("CreateStudyFlow", () => {
     // 이전으로 돌아가면 일시가 아니라 진행 방식 단계다
     await user.click(screen.getByRole("button", { name: "이전" }));
     expect(screen.getByText("어떻게 만날까요?")).toBeInTheDocument();
+
+    // 시간을 정해 열면 일시·정원 단계가 돌아오고, 일주일 밖의 날짜는 오늘로 돌아간다
+    await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
+    await next(user);
+    expect(screen.getByText("4/6")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "날짜" })).toHaveValue(
+      "2026-11-18",
+    );
+  });
+
+  it("비대면에서 정한 시간에만 열기를 고르면 일시·정원을 정한다. 날짜는 일주일 안, 정원은 10명까지, 입장 기준은 없다 (PRD 4.15 v0.42)", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.type(await screen.findByLabelText("제목"), "화상 면접 스터디");
+    await next(user);
+    await user.click(screen.getByRole("radio", { name: "취업준비" }));
+    await next(user);
+    await user.click(screen.getByRole("radio", { name: "비대면" }));
+    await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
+    expect(
+      screen.getByText(
+        "날짜·시간·정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요.",
+      ),
+    ).toBeInTheDocument();
+    // 닫히는 건 이 서비스의 공부방이고, 직접 만든 회의방은 직접 지워야 한다고 알린다
+    expect(
+      screen.getByText(/닫히는 건 모두의 스터디의 공부방이에요/),
+    ).toHaveTextContent("필요 없으면 직접 지워 주세요.");
+    await user.click(screen.getByRole("radio", { name: "디스코드" }));
+    await user.type(
+      screen.getByLabelText("회의 링크"),
+      "https://discord.gg/abc",
+    );
+    // 참여자가 생기면 링크를 바꿀 수 없다고 알린다 (상시 공부방은 언제든 바꾼다)
+    expect(
+      screen.getByText(/참여자가 생기면 바꿀 수 없어요/),
+    ).toBeInTheDocument();
+    await next(user);
+
+    const select = screen.getByRole("combobox", { name: "날짜" });
+    expect(within(select).getAllByRole("option")).toHaveLength(7);
+    await user.selectOptions(select, "2026-11-20");
+    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "8시" });
+    await next(user);
+
+    const more = screen.getByRole("button", {
+      name: "정원 (나를 포함) 늘리기",
+    });
+    for (let i = 0; i < 6; i += 1) await user.click(more);
+    expect(more).toBeDisabled();
+    expect(
+      screen.queryByRole("radio", { name: "70% 이상" }),
+    ).not.toBeInTheDocument();
+    await next(user);
+
+    expect(screen.getByText("6/6")).toBeInTheDocument();
+    expect(
+      screen.getByText("11월 20일 (금) 오후 8:00 · 2시간"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("10명")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "만들기" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/studies/42"));
+    expect(sentBody).toEqual({
+      kind: "ONLINE",
+      title: "화상 면접 스터디",
+      description: "",
+      topicCode: "JOB_PREP",
+      targetJobCodes: [],
+      meetingUrl: "https://discord.gg/abc",
+      alwaysOpen: false,
+      startAt: "2026-11-20T11:00:00Z",
+      durationMin: 120,
+      capacity: 10,
+      minAttendanceRate: null,
+    });
   });
 });

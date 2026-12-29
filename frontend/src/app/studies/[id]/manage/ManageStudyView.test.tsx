@@ -462,6 +462,18 @@ describe("ManageStudyView", () => {
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("회의 링크")).not.toBeInTheDocument();
     expect(screen.getByText("https://discord.gg/old")).toBeInTheDocument();
+    // 시간을 정한 비대면은 승계하지 않아 참여자가 있어도 취소하고 새로 만든다 (PRD 4.13 v0.42)
+    expect(
+      screen.getAllByText(/채팅방에 알린 뒤 아래에서 스터디를 취소하고/),
+    ).toHaveLength(2);
+    expect(
+      screen.getByText(
+        /지금 취소하면 참여 중인 분들에게 알리고 채팅방도 닫혀요/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "스터디 취소하기" }),
+    ).toBeInTheDocument();
   });
 
   it("주최자 혼자이고 시작 전이면 확인 창을 거쳐 스터디를 취소하고 상세로 간다", async () => {
