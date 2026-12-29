@@ -2,7 +2,7 @@
 status: draft
 version: "0.3"
 based_on:
-  - docs/DESIGN.md@0.54
+  - docs/DESIGN.md@0.55
 covers:
   - frontend/src/app/favicon.ico
   - frontend/src/app/icon.svg
