@@ -280,6 +280,18 @@ describe("leftNotice", () => {
     expect(leftNotice({ cancelType: "EARLY" })).toBe("참여를 취소했어요.");
     expect(leftNotice({ outcome: "CANCELLED" })).toBe("스터디를 취소했어요.");
     expect(leftNotice({ outcome: "TRANSFERRED" })).toContain("새 주최자");
+    expect(leftNotice({ outcome: "CLOSED" })).toBe("공부방을 닫았어요.");
+  });
+
+  it("상시 공부방 주최자가 나가면 승계 없이 닫힌다고 확인한다 (PRD 4.15 v0.41)", () => {
+    const text = leaveConfirmText(
+      { hostOutcome: "CLOSED", penaltyApplies: false },
+      true,
+    );
+    expect(text.title).toBe("공부방을 닫을까요?");
+    expect(text.confirm).toBe("공부방 닫기");
+    expect(text.lines.join(" ")).toContain("다시 열 수 없어요");
+    expect(text.lines.join(" ")).not.toContain("주최자가 돼요");
   });
 });
 

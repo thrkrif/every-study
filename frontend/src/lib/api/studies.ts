@@ -209,8 +209,9 @@ export function cancelWaiting(id: number): Promise<void> {
   return apiFetch<void>(`/studies/${id}/waiting/me`, { method: "DELETE" });
 }
 
-/** 주최자의 나가기 결과 (API 4장 `outcome`) */
-export type HostOutcome = "TRANSFERRED" | "CANCELLED" | "LEFT_AFTER_START";
+/** 주최자의 나가기 결과 (API 4장 `outcome`). `CLOSED` 는 상시 공부방이라 승계 없이 닫힌 경우 */
+export type HostOutcome =
+  "TRANSFERRED" | "CANCELLED" | "LEFT_AFTER_START" | "CLOSED";
 
 /** 사전 취소(시작 3시간 전까지)·직전 취소 (PRD 4.6) */
 export type CancelType = "EARLY" | "LATE";

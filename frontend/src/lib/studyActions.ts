@@ -106,7 +106,8 @@ export function actionOf(context: ActionContext): StudyAction {
   if (study.myState === "KICKED") return { kind: "none", text: KICKED_TEXT };
 
   if (study.myState === "HOST") {
-    // 시작 뒤에도 주최자는 나갈 수 있다. 대면은 승계 없이(PLAN X-13), 비대면은 끝나기 전이면 승계한다
+    // 시작 뒤에도 주최자는 나갈 수 있다. 대면은 승계 없이(PLAN X-13), 날짜가 있는 비대면은 끝나기 전이면 승계하고,
+    // 상시 공부방은 나가면 닫힌다 (PRD 4.15 v0.41)
     return {
       kind: "leave",
       host: true,
@@ -309,6 +310,17 @@ function hostLeaveText(
   penaltyApplies: boolean,
   online: boolean,
 ) {
+  if (outcome === "CLOSED") {
+    // 상시 공부방은 승계하지 않고 닫는다. 회의방은 주최자 계정의 것이라 넘겨받아도 관리할 수 없다 (PRD 4.15 v0.41)
+    return {
+      title: "공부방을 닫을까요?",
+      lines: [
+        "주최자가 나가면 공부방이 닫혀요.\n참여 중인 분들에게 알리고 채팅방도 닫혀요.",
+        "닫은 공부방은 다시 열 수 없어요. 기록이나 감점은 없어요.",
+      ],
+      confirm: "공부방 닫기",
+    };
+  }
   if (outcome === "CANCELLED") {
     return {
       title: "스터디를 취소할까요?",
@@ -365,6 +377,8 @@ export function leftNotice(
       return "스터디를 취소했어요.";
     case "LEFT_AFTER_START":
       return "나갔어요.\n모임은 그대로 진행돼요.";
+    case "CLOSED":
+      return "공부방을 닫았어요.";
     default:
       // 비대면 참여자는 취소 구분이 없다 (cancelType 없음)
       return result.cancelType

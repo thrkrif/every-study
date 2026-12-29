@@ -338,9 +338,11 @@ export function StudyActions({ study, now, names }: Props) {
             {action.host
               ? canCancelStudy(study, now)
                 ? "스터디 취소하기"
-                : study.kind === "ONLINE"
-                  ? "나가기"
-                  : "주최 그만두기"
+                : study.alwaysOpen
+                  ? "공부방 닫기"
+                  : study.kind === "ONLINE"
+                    ? "나가기"
+                    : "주최 그만두기"
               : "참여 취소"}
           </Button>
         </>

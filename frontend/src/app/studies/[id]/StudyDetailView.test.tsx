@@ -654,6 +654,47 @@ describe("StudyDetailView", () => {
         expect(screen.queryByText(/회의방에 들어왔어요/)).toBeNull();
       });
 
+      it("주최자의 버튼은 공부방 닫기이고, 나가면 승계 없이 닫힌다고 확인한 뒤에 닫는다 (v0.41)", async () => {
+        mockMember(
+          {
+            ...ALWAYS_OPEN,
+            myState: "HOST",
+            host: { ...DETAIL.host, userId: 9, nickname: "나" },
+          },
+          (path, method) => {
+            if (path === "/studies/1/leave-preview")
+              return json(200, {
+                hostOutcome: "CLOSED",
+                penaltyApplies: false,
+              });
+            if (path === "/studies/1/members/me" && method === "DELETE")
+              return json(200, { outcome: "CLOSED" });
+            return undefined;
+          },
+        );
+        renderDetail("1");
+
+        await userEvent.click(
+          await screen.findByRole("button", { name: "공부방 닫기" }),
+        );
+        const dialog = await screen.findByRole("alertdialog", {
+          name: "공부방을 닫을까요?",
+        });
+        expect(dialog).toHaveTextContent("주최자가 나가면 공부방이 닫혀요");
+        expect(dialog).toHaveTextContent("다시 열 수 없어요");
+        expect(screen.queryByRole("button", { name: "나가기" })).toBeNull();
+        expect(calls("DELETE", "/studies/1/members/me")).toHaveLength(0);
+
+        await userEvent.click(
+          screen.getByRole("button", { name: "공부방 닫기" }),
+        );
+
+        expect(
+          await screen.findByText("공부방을 닫았어요."),
+        ).toBeInTheDocument();
+        expect(calls("DELETE", "/studies/1/members/me")).toHaveLength(1);
+      });
+
       it("주최자에게는 내보내기 옆에 회의방과 막는 곳이 다르다는 안내를 보인다", async () => {
         mockMember({
           ...ALWAYS_OPEN,
