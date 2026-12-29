@@ -16,6 +16,7 @@ import com.everystudy.study.domain.StudyStatus;
 import com.everystudy.study.event.MemberLeft;
 import com.everystudy.study.repository.StudyMemberRepository;
 import com.everystudy.study.repository.StudyRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -81,8 +82,9 @@ public class StudyKickService {
             throw new BusinessException(StudyErrorCode.KICK_NOT_ALLOWED);
         }
         Instant now = time.now();
-        Instant endsAt = StudyTimeline.endsAt(study.getStartAt(), study.getDurationMin());
-        if (study.getStatus() != StudyStatus.ACTIVE || !now.isBefore(endsAt)) {
+        // 상시 공부방은 끝이 없어 진행 중이면 언제든 내보낼 수 있다 (PRD 4.15)
+        Instant endsAt = study.getEndsAt();
+        if (study.getStatus() != StudyStatus.ACTIVE || !StudyTimeline.before(now, endsAt)) {
             throw new BusinessException(StudyErrorCode.STUDY_CLOSED);
         }
         if (targetUserId == hostId) {
@@ -95,8 +97,8 @@ public class StudyKickService {
         long activeBefore = members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE);
         target.kick(now);
         events.publishEvent(new MemberLeft(studyId, targetUserId));
-        notifyKicked(study, targetUserId, now, endsAt);
-        if (activeBefore >= study.getCapacity()) {
+        notifyKicked(study, targetUserId, now, endsAt != null ? endsAt : now.plus(Duration.ofDays(1)));
+        if (study.isFull(activeBefore)) {
             waitingNotifier.notifySeatOpened(study, "KICK-" + targetUserId, now);
         }
     }

@@ -2,10 +2,15 @@ package com.everystudy.study.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.everystudy.study.domain.Study;
 import com.everystudy.study.domain.StudyKind;
 import com.everystudy.study.domain.StudyStatus;
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,12 +23,14 @@ class StudyTimelineTest {
     private static final Instant START = Instant.parse("2026-11-20T10:00:00Z");
 
     @Test
-    @DisplayName("신청 마감은 대면이 체크인 오픈, 비대면이 끝나는 시각이다 (PRD 4.4 v0.35)")
+    @DisplayName("신청 마감은 대면이 체크인 오픈, 비대면이 끝나는 시각이고 상시 공부방은 없다 (PRD 4.4 v0.35, 4.15)")
     void joinClosesAt() {
         assertThat(StudyTimeline.joinClosesAt(StudyKind.OFFLINE, START, 120, PROPERTIES))
                 .isEqualTo(Instant.parse("2026-11-20T09:50:00Z"));
         assertThat(StudyTimeline.joinClosesAt(StudyKind.ONLINE, START, 120, PROPERTIES))
                 .isEqualTo(Instant.parse("2026-11-20T12:00:00Z"));
+        assertThat(StudyTimeline.joinClosesAt(StudyKind.ONLINE, START, null, PROPERTIES))
+                .isNull();
     }
 
     @Test
@@ -57,7 +64,84 @@ class StudyTimelineTest {
     })
     @DisplayName("일정·장소는 진행 중이고 시작 전이며 주최자 혼자일 때만 고칠 수 있다")
     void scheduleEditable(StudyStatus status, int others, String now, boolean expected) {
-        assertThat(StudyTimeline.isScheduleEditable(status, START, others, Instant.parse(now)))
+        Study study = offline();
+        if (status == StudyStatus.ENDED) {
+            study.end(OPENED);
+        }
+        assertThat(StudyTimeline.isScheduleEditable(study, others, Instant.parse(now)))
                 .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("상시 공부방은 신청·나가기 마감이 없고, 정원이 없어 진행 중이면 늘 모집 중이며, 고칠 일정이 없다 (PRD 4.15)")
+    void alwaysOpenHasNoDeadline() {
+        Study room = alwaysOpen();
+        Instant muchLater = OPENED.plus(Duration.ofDays(400));
+
+        assertThat(room.isAlwaysOpen()).isTrue();
+        assertThat(room.getEndsAt()).isNull();
+        assertThat(StudyTimeline.joinClosesAt(room, PROPERTIES)).isNull();
+        assertThat(StudyTimeline.leavableUntil(room)).isNull();
+        assertThat(StudyTimeline.before(muchLater, null)).isTrue();
+        assertThat(StudyTimeline.isRecruiting(StudyStatus.ACTIVE, null, 30, null, muchLater))
+                .isTrue();
+        assertThat(StudyTimeline.isRecruiting(StudyStatus.ENDED, null, 1, null, muchLater))
+                .isFalse();
+        assertThat(StudyTimeline.isScheduleEditable(room, 0, OPENED)).isFalse();
+        assertThat(room.isFull(100)).isFalse();
+    }
+
+    @Test
+    @DisplayName("날짜를 정해 만든 비대면은 상시 공부방이 아니라 끝나는 시각까지 열려 있다 (PRD 4.15 이미 만든 비대면)")
+    void datedOnlineKeepsItsWindow() {
+        Study dated = Study.open(
+                1L,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                Study.Venue.online(new Study.Meeting("https://discord.gg/abc", "DISCORD")),
+                Set.of(),
+                START,
+                120,
+                LocalDate.of(2026, 11, 20),
+                10,
+                new Study.EntryCriteria(null),
+                OPENED);
+
+        assertThat(dated.isAlwaysOpen()).isFalse();
+        assertThat(StudyTimeline.leavableUntil(dated)).isEqualTo(Instant.parse("2026-11-20T12:00:00Z"));
+        assertThat(dated.isFull(10)).isTrue();
+    }
+
+    private static final Instant OPENED = Instant.parse("2026-11-19T10:00:00Z");
+
+    private static Study offline() {
+        return Study.open(
+                1L,
+                "토익 스터디",
+                "",
+                "LANGUAGE",
+                Study.Venue.offline(
+                        "SEOUL",
+                        new Study.Place("카페", "서울 강남구", new BigDecimal("37.500000"), new BigDecimal("127.030000"))),
+                Set.of(),
+                START,
+                120,
+                LocalDate.of(2026, 11, 20),
+                4,
+                new Study.EntryCriteria(null),
+                OPENED);
+    }
+
+    private static Study alwaysOpen() {
+        return Study.openAlwaysOpen(
+                1L,
+                "모각코",
+                "",
+                "DEVELOPMENT",
+                new Study.Meeting("https://discord.gg/abc", "DISCORD"),
+                Set.of(),
+                LocalDate.of(2026, 11, 19),
+                OPENED);
     }
 }

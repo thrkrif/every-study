@@ -57,9 +57,20 @@ public class StudySessions {
     public record JudgementTarget(
             long studyId, String title, boolean cancelled, long hostId, List<Long> activeMemberIds) {}
 
-    /** 스터디 한 건의 요약. 다른 모듈이 목록에 제목·일시를 붙일 때 쓴다 (채팅 목록, PLAN T-106). */
+    /**
+     * 스터디 한 건의 요약. 다른 모듈이 목록에 제목·일시를 붙일 때 쓴다 (채팅 목록, PLAN T-106).
+     *
+     * @param startAt    시작 시각. 상시 공부방은 연 시각이다
+     * @param alwaysOpen 비대면 상시 공부방인가. 화면은 일시 대신 "상시"를 보인다 (PRD 4.15)
+     */
     public record Brief(
-            long studyId, String title, String kind, String topicCode, String districtCode, Instant startAt) {}
+            long studyId,
+            String title,
+            String kind,
+            String topicCode,
+            String districtCode,
+            Instant startAt,
+            boolean alwaysOpen) {}
 
     private final StudyRepository studies;
     private final StudyMemberRepository members;
@@ -124,13 +135,14 @@ public class StudySessions {
                         s.getKind().name(),
                         s.getTopicCode(),
                         s.getDistrictCode(),
-                        s.getStartAt()))
+                        s.getStartAt(),
+                        s.isAlwaysOpen()))
                 .toList();
     }
 
     /**
      * {@code studyIds} 중 진행 시간(시작 + 진행 시간)이 {@code now} 까지 끝난 스터디. 채팅방을 끝나는 시각에 닫을 때 쓴다
-     * (PRD 4.14 v0.34, PLAN T-108). 상태는 보지 않는다(종료·파투는 이미 이벤트로 닫힌다).
+     * (PRD 4.14 v0.34, PLAN T-108). 상태는 보지 않는다(종료·파투는 이미 이벤트로 닫힌다). 상시 공부방은 끝이 없어 빠진다.
      */
     @Transactional(readOnly = true)
     public List<Long> finishedAmong(Collection<Long> studyIds, Instant now) {
@@ -138,8 +150,23 @@ public class StudySessions {
             return List.of();
         }
         return studies.findAllById(studyIds).stream()
-                .filter(s ->
-                        !s.getStartAt().plusSeconds(s.getDurationMin() * 60L).isAfter(now))
+                .filter(s -> s.getEndsAt() != null && !s.getEndsAt().isAfter(now))
+                .map(Study::getId)
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * {@code studyIds} 중 비대면 상시 공부방. 열린 채팅방에서 오래된 메시지를 지울 때 쓴다 (PRD 4.15). 상태는 보지 않는다(닫힌
+     * 방은 채팅방도 닫혀 보관 기간 뒤 모두 지운다).
+     */
+    @Transactional(readOnly = true)
+    public List<Long> alwaysOpenAmong(Collection<Long> studyIds) {
+        if (studyIds.isEmpty()) {
+            return List.of();
+        }
+        return studies.findAllById(studyIds).stream()
+                .filter(Study::isAlwaysOpen)
                 .map(Study::getId)
                 .sorted()
                 .toList();

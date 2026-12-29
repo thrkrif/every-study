@@ -41,7 +41,8 @@ class WaitingNotifier {
      */
     void notifySeatOpened(Study study, String cause, Instant now) {
         Instant applicationsCloseAt = StudyTimeline.joinClosesAt(study, properties);
-        if (!now.isBefore(applicationsCloseAt)) {
+        // 상시 공부방은 정원이 없어 대기도 없다 (PRD 4.15)
+        if (applicationsCloseAt == null || !now.isBefore(applicationsCloseAt)) {
             return;
         }
         String title = "참여하려던 스터디에 자리가 났어요";

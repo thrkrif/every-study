@@ -28,7 +28,11 @@ public class MyStudyRepository {
     /** 직전 페이지의 마지막 항목. */
     public record Cursor(Instant startAt, long id) {}
 
-    /** @param role 이 스터디에서 내 역할 */
+    /**
+     * @param role       이 스터디에서 내 역할
+     * @param durationMin 상시 공부방이면 {@code null}
+     * @param capacity    상시 공부방이면 {@code null}
+     */
     public record Row(
             long id,
             String title,
@@ -36,8 +40,8 @@ public class MyStudyRepository {
             String kind,
             String districtCode,
             Instant startAt,
-            int durationMin,
-            int capacity,
+            Integer durationMin,
+            Integer capacity,
             int memberCount,
             String status,
             MyRole role) {}
@@ -66,8 +70,10 @@ public class MyStudyRepository {
                 .addValue("userId", condition.userId())
                 .addValue("limit", condition.size() + 1);
 
-        // 서버의 종료 처리는 KST 자정이라(PRD 4.14), 진행 시간이 끝난 스터디는 그 전에도 지난 모임으로 본다 (T-104)
-        String finished = "DATE_ADD(s.start_at, INTERVAL s.duration_min MINUTE) <= :now";
+        // 서버의 종료 처리는 KST 자정이라(PRD 4.14), 진행 시간이 끝난 스터디는 그 전에도 지난 모임으로 본다 (T-104).
+        // 상시 공부방은 진행 시간이 없어 닫힐 때까지 다가오는 목록에 있다 (PRD 4.15).
+        String finished =
+                "(s.duration_min IS NOT NULL AND DATE_ADD(s.start_at, INTERVAL s.duration_min MINUTE) <= :now)";
         sql.append(
                 condition.upcoming()
                         ? " AND s.status = 'ACTIVE' AND NOT (" + finished + ")"
@@ -102,11 +108,16 @@ public class MyStudyRepository {
                 rs.getString("kind"),
                 rs.getString("district_code"),
                 rs.getObject("start_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
-                rs.getInt("duration_min"),
-                rs.getInt("capacity"),
+                nullableInt(rs, "duration_min"),
+                nullableInt(rs, "capacity"),
                 rs.getInt("member_count"),
                 rs.getString("status"),
                 MyRole.valueOf(rs.getString("my_role")));
+    }
+
+    private static Integer nullableInt(ResultSet rs, String column) throws SQLException {
+        int value = rs.getInt(column);
+        return rs.wasNull() ? null : value;
     }
 
     private static LocalDateTime utc(Instant instant) {

@@ -4,6 +4,7 @@ import com.everystudy.common.code.JobCategoryCode;
 import com.everystudy.common.code.KnownRegionCode;
 import com.everystudy.common.code.KnownTopicCode;
 import com.everystudy.common.security.LoginUser;
+import com.everystudy.study.service.OnlineRoomService;
 import com.everystudy.study.service.StudyCreationService;
 import com.everystudy.study.service.StudyJoinService;
 import com.everystudy.study.service.StudyKickService;
@@ -48,6 +49,7 @@ class StudyController {
     private final StudyLeaveService leaving;
     private final StudyUpdateService updating;
     private final StudyKickService kicking;
+    private final OnlineRoomService rooms;
 
     StudyController(
             StudyCreationService creation,
@@ -56,8 +58,10 @@ class StudyController {
             StudyWaitingService waiting,
             StudyLeaveService leaving,
             StudyUpdateService updating,
-            StudyKickService kicking) {
+            StudyKickService kicking,
+            OnlineRoomService rooms) {
         this.kicking = kicking;
+        this.rooms = rooms;
         this.updating = updating;
         this.leaving = leaving;
         this.waiting = waiting;
@@ -100,6 +104,19 @@ class StudyController {
                         cursor,
                         size),
                 viewerId(user));
+    }
+
+    /**
+     * 비대면 상시 공부방 목록 (PRD 4.15). 날짜 목록과 따로, 목록 위 묶음에 보인다. 날짜·지역·마감 조건은 받지 않는다.
+     * 비회원도 볼 수 있다.
+     */
+    @GetMapping("/always-open")
+    List<StudyViews.Summary> alwaysOpen(
+            @AuthenticationPrincipal LoginUser user,
+            @RequestParam(required = false) @KnownTopicCode String topicCode,
+            @RequestParam(required = false) @JobCategoryCode String jobCode,
+            @RequestParam(defaultValue = "false") boolean myJob) {
+        return queries.alwaysOpen(topicCode, jobCode, myJob, viewerId(user));
     }
 
     /** 상세. 비회원도 볼 수 있다. */
@@ -159,7 +176,6 @@ class StudyController {
         return leaving.leave(id, user.userId());
     }
 
-    /** 나가기 확인용 사전 조회. 아무것도 바꾸지 않는다. */
     /** 비대면 주최자가 참여자를 내보낸다 (PRD 4.13 v0.35, FR-1304). {@code /members/me}(나가기)가 먼저 맞는다. */
     @DeleteMapping("/{id}/members/{userId}")
     ResponseEntity<Void> kick(
@@ -168,9 +184,27 @@ class StudyController {
         return ResponseEntity.noContent().build();
     }
 
+    /** 나가기 확인용 사전 조회. 아무것도 바꾸지 않는다. */
     @GetMapping("/{id}/leave-preview")
     StudyLeaveService.Preview leavePreview(@AuthenticationPrincipal LoginUser user, @PathVariable long id) {
         return leaving.preview(id, user.userId());
+    }
+
+    /**
+     * 비대면 회의방 들어가기를 눌렀다고 남긴다 (PRD 4.15). 상시 공부방의 최근 입장 인원을 이것으로 센다. 화면은 링크를 여는 것과
+     * 함께 보내고 결과를 기다리지 않는다. {@code 204}.
+     */
+    @PostMapping("/{id}/meeting-entries")
+    ResponseEntity<Void> enterMeeting(@AuthenticationPrincipal LoginUser user, @PathVariable long id) {
+        rooms.enterMeeting(id, user.userId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 주최자가 비대면 상시 공부방을 닫는다 (PRD 4.15). 참여자가 있어도 된다. 닫은 뒤의 상세를 돌려준다. */
+    @PostMapping("/{id}/close")
+    StudyViews.Detail close(@AuthenticationPrincipal LoginUser user, @PathVariable long id) {
+        rooms.close(id, user.userId());
+        return queries.detail(id, user.userId());
     }
 
     /** 대기 등록. 정원이 차 있을 때만 가능하다. {@code 201}, 본문은 없다. */

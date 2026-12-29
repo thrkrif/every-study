@@ -5,6 +5,7 @@ import com.everystudy.chat.repository.ChatMessageRepository;
 import com.everystudy.chat.repository.ChatRoomRepository;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.study.event.HostChanged;
+import com.everystudy.study.event.MeetingChanged;
 import com.everystudy.study.event.MemberJoined;
 import com.everystudy.study.event.MemberLeft;
 import com.everystudy.user.service.PublicUser;
@@ -58,6 +59,12 @@ class ChatSystemMessages {
     @EventListener
     void onHostChanged(HostChanged event) {
         post(event.studyId(), nameOf(event.newHostId()) + "님이 새 주최자가 됐어요");
+    }
+
+    /** 링크 자체는 채팅에 남기지 않는다. 참여자는 스터디 화면에서 새 링크를 본다 (PRD 4.15). */
+    @EventListener
+    void onMeetingChanged(MeetingChanged event) {
+        post(event.studyId(), "회의 링크가 바뀌었어요. 스터디 화면에서 새 링크로 들어가 주세요");
     }
 
     private void post(long studyId, String content) {

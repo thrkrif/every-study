@@ -1,10 +1,10 @@
 ---
 status: draft
-version: "0.61"
+version: "0.62"
 based_on:
-  - docs/PRD.md@0.39
-  - docs/ARCHITECTURE.md@0.36
-  - docs/DATA-MODEL.md@0.52
+  - docs/PRD.md@0.40
+  - docs/ARCHITECTURE.md@0.37
+  - docs/DATA-MODEL.md@0.53
 covers:
   - backend/src/main/java/com/everystudy/auth/web/**
   - backend/src/main/java/com/everystudy/user/web/**
@@ -162,7 +162,7 @@ covers:
 | `GET /api/v1/me` | 회원 | FR-0102, FR-0103, FR-0106 | 프로필, `onboarded` 여부. 이용 제한 현황은 제재 작업(PLAN T-035a)에서 더한다 |
 | `PUT /api/v1/me/profile` | 회원 | FR-0102, FR-0103, FR-0106 | 온보딩·수정: `nickname`, `jobCode`, `regionCodes`. 바뀐 내 정보를 돌려준다 |
 | `DELETE /api/v1/me` | 회원 | FR-0104 | 탈퇴 (PRD 4.1). 진행 중 스터디에 나가기 규칙을 먼저 적용하고(참여 취소·주최자 승계·파투, 대기 삭제) 개인정보 삭제·미발송 알림 취소·토큰 폐기를 한 트랜잭션으로 처리한다. `204`, 로그인 쿠키를 지우고 새 CSRF 토큰을 받게 한다. 이미 탈퇴했어도 `204`(멱등). 이미 시작한 스터디의 참여자는 그대로 두고 출석 판정에 맡긴다. 이미 발급된 액세스 토큰은 만료(최대 15분)까지 일부 API 에서 통과할 수 있고 `GET /me`는 `401`이다 |
-| `GET /api/v1/me/studies?role=host\|member&state=upcoming\|past&cursor&size` | 회원 | FR-1001 | 내 스터디 (마이페이지). 내가 `ACTIVE` 참여자인 스터디만 나온다(나간 스터디·대기 중인 스터디 제외). `role` 생략 시 주최·참여 모두, `host`는 지금 내가 주최자인 것, `member`는 주최자가 아닌 참여. `state` 기본 `upcoming`: 아직 끝나지 않은 진행 중(`ACTIVE`이고 시작 + 진행 시간 전)은 시작이 빠른 순, `past`: 종료·파투(`ENDED`/`CANCELLED`)이거나 **진행 시간이 지난 것**(서버 종료 처리는 KST 자정이라 그 전에도, T-104)은 최근 것부터. `cursor`·`size`(1~50, 기본 20)는 목록과 같고 다른 `state`의 커서는 `400`. 응답 `{ items: [{ id, title, kind, topicCode, districtCode, startAt, durationMin, capacity, memberCount, status, role }], nextCursor }` (`role`은 `HOST`/`MEMBER`). 잘못된 `role`·`state`·`size`는 `400 VALIDATION_FAILED` |
+| `GET /api/v1/me/studies?role=host\|member&state=upcoming\|past&cursor&size` | 회원 | FR-1001 | 내 스터디 (마이페이지). 내가 `ACTIVE` 참여자인 스터디만 나온다(나간 스터디·대기 중인 스터디 제외). `role` 생략 시 주최·참여 모두, `host`는 지금 내가 주최자인 것, `member`는 주최자가 아닌 참여. `state` 기본 `upcoming`: 아직 끝나지 않은 진행 중(`ACTIVE`이고 시작 + 진행 시간 전)은 시작이 빠른 순, `past`: 종료·파투(`ENDED`/`CANCELLED`)이거나 **진행 시간이 지난 것**(서버 종료 처리는 KST 자정이라 그 전에도, T-104)은 최근 것부터. `cursor`·`size`(1~50, 기본 20)는 목록과 같고 다른 `state`의 커서는 `400`. 응답 `{ items: [{ id, title, kind, topicCode, districtCode, startAt, durationMin, capacity, memberCount, alwaysOpen, status, role }], nextCursor }` (`role`은 `HOST`/`MEMBER`). `alwaysOpen: true`는 비대면 상시 공부방이고 `startAt`은 연 시각, `durationMin`·`capacity`는 `null`이며 닫힐 때까지 `upcoming`에 있다(PRD 4.15). 잘못된 `role`·`state`·`size`는 `400 VALIDATION_FAILED` |
 | `GET /api/v1/me/attendance?cursor&size` | 회원 | FR-1002 | 지난 출석 기록. 스터디마다 **현재 판정** 하나씩, 최근에 쌓인 판정부터(커서, `size` 1~50 기본 20). 응답 `{ items: [{ eventId, studyId, studyTitle, type, occurredAt, appealable, appealDueAt, appealId }], nextCursor }`. `type`은 현재 판정(DATA-MODEL 5장). `appealable`은 이의 대상 판정이고 아직 내지 않았고 기한 안일 때만 `true`, `appealDueAt`은 이의 대상 판정에만 값이 있고 `appealId`는 이미 낸 이의가 있을 때만 값이 있다. `eventId`가 이의 신청 경로(5장)의 값이다 |
 | `GET /api/v1/me/notifications` | 회원 | FR-0506 | 알림 센터 (커서). `POST /{id}/read`, `POST /read-all` (아래) |
 | `GET /api/v1/me/notifications/unread-count` | 회원 | FR-0506 | 헤더 배지용 안 읽은 수 `{ "count": 3 }`. 보이는 시각이 지난 내 알림 중 안 읽은 것만 센다(예약 알림 제외) |
@@ -221,11 +221,14 @@ covers:
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
 | `GET /api/v1/meta/options` | 공개 | FR-0102, FR-0106, FR-0201, FR-0203, FR-0301, FR-0303 | 주제·직군·지역 코드 목록, 정원 범위, 개설 가능 일수, 체크인 반경 등 **클라이언트가 알아야 할 설정값** (원본은 PRD/설정). 아래 응답 |
-| `GET /api/v1/studies` | 공개 | FR-0301, FR-0303, FR-1303 | 목록. 기본은 모집 중만. 아래 "목록 조회" |
+| `GET /api/v1/studies` | 공개 | FR-0301, FR-0303, FR-1303 | 목록. 기본은 모집 중만. 아래 "목록 조회". 비대면 상시 공부방은 나오지 않는다(아래 상시 공부방 목록) |
+| `GET /api/v1/studies/always-open?topicCode&jobCode&myJob` | 공개 | FR-0605 | **비대면 상시 공부방 목록** (PRD 4.15). 목록 위 묶음에 쓴다. 진행 중인 상시 공부방을 최근 입장 인원(`recentEntrantCount`)이 많은 순, 같으면 새로 연 순(`id` 역순)으로 `online.alwaysOpenListLimit`(설정값 20)개까지. 페이지·날짜·지역·마감 조건이 없다. `topicCode`·`jobCode`·`myJob`은 날짜 목록과 같다. 응답은 목록 항목의 배열 `[{ ... }]` |
 | `POST /api/v1/studies` | 회원 | FR-0201, FR-0203, FR-0702 | 개설. 채팅방을 함께 만든다. `201`과 `Location`, 본문 `{ "id": 1 }`. 온보딩 전이면 `403 ONBOARDING_REQUIRED`, 개설 제한·이용 정지 중이면 `403 USER_RESTRICTED`(`until` 포함, 온보딩 검사 다음·입력 검증 앞) |
 | `GET /api/v1/studies/{id}` | 공개 | FR-0203, FR-0302, FR-0701 | 상세. 참여자 닉네임·지표 포함(비회원도 열람). 로그인 시 내 상태(`myState`) 포함. 종료·파투된 스터디도 주소로 열면 보인다. 없으면 `404 NOT_FOUND` |
-| `PATCH /api/v1/studies/{id}` | 주최자 | FR-0202, FR-0203 | 본문 `{ title?, description?, meetingUrl?, startAt?, durationMin?, place? }`, 보낸 항목만 바꾸고 고친 **상세**를 `200`으로 돌려준다(`scheduleEditable`로 클라이언트가 입력란을 잠근다). 제목·소개는 진행 중이면 언제든 수정 가능(대면에 `meetingUrl`, 비대면에 `place`를 보내면 `400`). **일정·장소·회의 링크(`startAt`, `durationMin`, `place`, `meetingUrl`)는 주최자 외 `ACTIVE` 참여자가 없고 시작 전일 때만** 수정 가능하고(회의 링크는 PRD 4.2 v0.38), 아니면 `409 SCHEDULE_LOCKED`(같이 보낸 제목·소개도 바뀌지 않는다). 장소를 바꾸면 권역도 새 주소로 다시 정하고, 정할 수 없으면 `400`(`place.address`). 일정은 개설과 같은 규칙으로 검사해(바꾸지 않은 항목은 지금 값과 합쳐서) 어긋나면 `400 VALIDATION_FAILED`. 주최자(`host_id`이고 `ACTIVE`)가 아니면 `403`, 종료·파투면 `409 STUDY_CLOSED` |
-| `PUT /api/v1/studies/{id}/capacity` | 주최자 | FR-1401 | `{ "capacity": 5 }`. 증액·감소하고 고친 **상세**를 `200`으로 돌려준다. 범위(`capacityMin`~`capacityMax`) 밖이면 `400 VALIDATION_FAILED`, 현재 `ACTIVE` 참여자 수(주최자 포함) 미만이면 `409 CAPACITY_BELOW_MEMBERS`. 정원이 찼던 스터디에서 자리가 생기게 늘리면 자격이 남은 대기자에게 알림(PLAN X-20). 권한·종료 처리는 PATCH와 같다 |
+| `PATCH /api/v1/studies/{id}` | 주최자 | FR-0202, FR-0203, FR-0605 | 본문 `{ title?, description?, meetingUrl?, startAt?, durationMin?, place? }`, 보낸 항목만 바꾸고 고친 **상세**를 `200`으로 돌려준다(`scheduleEditable`로 클라이언트가 입력란을 잠근다). 제목·소개는 진행 중이면 언제든 수정 가능(대면에 `meetingUrl`, 비대면에 `place`를 보내면 `400`). **일정·장소·회의 링크(`startAt`, `durationMin`, `place`, `meetingUrl`)는 주최자 외 `ACTIVE` 참여자가 없고 시작 전일 때만** 수정 가능하고(회의 링크는 PRD 4.2 v0.38), 아니면 `409 SCHEDULE_LOCKED`(같이 보낸 제목·소개도 바뀌지 않는다). 장소를 바꾸면 권역도 새 주소로 다시 정하고, 정할 수 없으면 `400`(`place.address`). 일정은 개설과 같은 규칙으로 검사해(바꾸지 않은 항목은 지금 값과 합쳐서) 어긋나면 `400 VALIDATION_FAILED`. 주최자(`host_id`이고 `ACTIVE`)가 아니면 `403`, 종료·파투면 `409 STUDY_CLOSED`. **상시 공부방**(PRD 4.15): 일정(`startAt`·`durationMin`)을 보내면 `400`(필드 `startAt`), `meetingUrl`은 참여자가 있어도 언제든 바꾸고 링크가 달라지면 채팅방에 "회의 링크가 바뀌었어요" 시스템 메시지를 남긴다(링크는 남기지 않는다) |
+| `PUT /api/v1/studies/{id}/capacity` | 주최자 | FR-1401 | `{ "capacity": 5 }`. 증액·감소하고 고친 **상세**를 `200`으로 돌려준다. 범위(`capacityMin`~`capacityMax`) 밖이면 `400 VALIDATION_FAILED`, 현재 `ACTIVE` 참여자 수(주최자 포함) 미만이면 `409 CAPACITY_BELOW_MEMBERS`. 정원이 찼던 스터디에서 자리가 생기게 늘리면 자격이 남은 대기자에게 알림(PLAN X-20). 권한·종료 처리는 PATCH와 같다. 상시 공부방은 정원이 없어 `400`(필드 `capacity`) |
+| `POST /api/v1/studies/{id}/close` | 주최자 | FR-0605 | **상시 공부방 닫기** (PRD 4.15). 참여자가 있어도 언제든 → 상태 `ENDED`, 닫은 뒤의 **상세**를 `200`으로 돌려준다. 남은 참여자에게 `STUDY_CANCELLED` 알림(제목 "공부방이 닫혔어요"), 채팅방 폐쇄. 검사 순서: 없음 `404` → 지금의 주최자가 아니거나 상시 공부방이 아님 `403 FORBIDDEN` → 종료·파투 `409 STUDY_CLOSED`. 락 대기 초과면 `409 LOCK_TIMEOUT` |
+| `POST /api/v1/studies/{id}/meeting-entries` | 참여자 | FR-0605 | **회의방 들어가기 기록** (PRD 4.15). 내 참여 행의 마지막 입장 시각을 지금으로 바꾸고 `204`. 상시 공부방의 `recentEntrantCount`를 이것으로 센다. 화면은 회의 링크를 여는 것과 함께 보내고 결과를 기다리지 않는다. 비대면이 아니거나 `ACTIVE` 참여자가 아니면 `403 FORBIDDEN`, 종료·파투면 `409 STUDY_CLOSED`, 없으면 `404` |
 
 **메타 옵션 응답** (`GET /meta/options`)
 ```json
@@ -240,13 +243,13 @@ covers:
                "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30, "durationMaxMinutes": 720,
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },
   "checkin": { "radiusMeters": 150 },
-  "online":  { "capacityMax": 10, "openableDays": 6,
+  "online":  { "capacityMax": 10, "openableDays": 6, "recentEntryDays": 7,
                "meetingServices": [{ "code": "DISCORD", "name": "디스코드", "hosts": ["discord.gg", "discord.com"], "retired": false },
                                    { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"], "retired": false }] } }
 ```
 - 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
-- `online.openableDays`는 비대면 개설 가능 범위(오늘부터 며칠 뒤까지, PRD 4.2 v0.38)이고 대면은 `study.openableDays`다. 개설과 일정 수정에서 진행 방식에 맞는 값으로 검사한다.
-- `study.capacityMax`는 대면, `online.capacityMax`는 비대면의 정원 상한이다(PRD 4.14, 설정 `everystudy.study.online.capacity-max`). 하한은 둘 다 `study.capacityMin`이다.
+- `online.openableDays`·`online.capacityMax`는 **v0.40 전에 날짜를 정해 만든 비대면**의 일정 수정 범위와 정원 상한이다(PRD 4.2 v0.38, 4.14 v0.35). 새 비대면은 날짜·정원 없는 상시 공부방이라 쓰지 않는다(PRD 4.15). 대면은 `study.openableDays`·`study.capacityMax`이고 정원 하한은 `study.capacityMin`이다.
+- `online.recentEntryDays`는 상시 공부방의 최근 입장 인원을 세는 일수다(PRD 4.15, 설정 `everystudy.study.online.recent-entry-days`). 화면 문구("최근 7일")에 쓴다. 상시 공부방 목록의 최대 개수(`always-open-list-limit`)는 응답에 싣지 않는다.
 - `online.meetingServices`는 회의 서비스(디스코드·줌·ZEP, 그리고 `retired: true`인 구글 미트)와 그 호스트다. **`retired: true`인 서비스는 새 링크로 받지 않는다**(개설·링크 수정 400). 이미 만든 스터디의 이름 표시에만 쓰고, 화면은 개설의 서비스 선택지에서 뺀다(PRD 4.2 v0.37). 호스트 자신 또는 그 하위 도메인(`us02web.zoom.us`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.
 - 수치는 서버 설정값이라 바뀔 수 있다. 클라이언트는 값을 따로 갖지 않고 이 응답을 쓴다. 다른 설정값은 그 기능의 작업에서 더한다.
@@ -271,14 +274,14 @@ covers:
 | `meetingUrl` | 비대면만 필수, 대면이면 보내면 안 된다. 500자 이하 `https` 주소이고 호스트가 `/meta/options`의 `online.meetingServices` 중 하나(하위 도메인 포함). 서버가 이 호스트로 `meetingService`를 정해 저장한다 |
 | `targetJobCodes` | 직군 **대분류** 코드 목록(세부 직무는 거절). 생략하거나 비우면 직군 무관. 고르면 참여 조건이다 (PRD 4.2·4.4) |
 | `place` | 대면만 필수, 비대면이면 보내면 안 된다. `name` 100자, `address` 200자 이하. 좌표는 소수점 6자리로 저장한다 |
-| `startAt` | 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지). `startMinuteUnit`분 단위이고 초가 없다 |
-| `durationMin` | `durationMinMinutes`분 이상 `durationMaxMinutes`분(720, 12시간) 이하, `durationMinuteUnit`분 단위. 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
-| `capacity` | `capacityMin`~`capacityMax`, 비대면은 `capacityMin`~`online.capacityMax` (주최자 포함, PRD 4.2) |
+| `startAt` | **대면만 필수**. 현재 이후. 시작 날짜(KST)가 오늘부터 개설 가능 일수 뒤까지(오늘이 11일이고 14일이면 25일까지). `startMinuteUnit`분 단위이고 초가 없다. 비대면은 날짜 없는 상시 공부방이라(PRD 4.15) `startAt`·`durationMin`·`capacity`를 보내도 쓰지 않고, 서버가 연 시각을 `startAt`으로 둔다 |
+| `durationMin` | 대면만 필수. `durationMinMinutes`분 이상 `durationMaxMinutes`분(720, 12시간) 이하, `durationMinuteUnit`분 단위. 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
+| `capacity` | 대면만 필수. `capacityMin`~`capacityMax` (주최자 포함, PRD 4.2). 비대면은 정원이 없다 (PRD 4.15) |
 | `minAttendanceRate` | `null`(기준 없음) 또는 `minAttendanceRates` 중 하나. 신규는 이 기준과 관계없이 참여할 수 있다 (PRD 4.7). **비대면은 보내면 안 된다**(`400`, 필드 `minAttendanceRate`, PRD 4.2 v0.35) |
 
 개설하면 주최자가 `ACTIVE` 참여자로 들어가고 채팅방이 함께 만들어진다. 셋 중 하나라도 실패하면 아무것도 만들어지지 않는다.
 
-**목록 조회** (`GET /studies`) — 이미 시작했거나 끝난(종료·파투) 스터디는 어떤 조건에도 나오지 않는다 (PRD 4.3). **비대면은 끝나는 시각 전까지 나온다**(시작 뒤에는 "지금 열려 있음", PRD 4.14 v0.35)
+**목록 조회** (`GET /studies`) — 이미 시작했거나 끝난(종료·파투) 스터디는 어떤 조건에도 나오지 않는다 (PRD 4.3). **날짜를 정해 만든 비대면은 끝나는 시각 전까지 나온다**(시작 뒤에는 "지금 열려 있음", PRD 4.14 v0.35). **비대면 상시 공부방은 날짜가 없어 이 목록에 나오지 않고** `GET /studies/always-open`으로 따로 읽는다(PRD 4.15)
 
 | 파라미터 | 뜻 |
 |---|---|
@@ -297,12 +300,15 @@ covers:
 ```json
 { "items": [{ "id": 1, "kind": "OFFLINE", "title": "모각코", "topicCode": "DEVELOPMENT", "districtCode": "GYEONGGI_SOUTH",
               "startAt": "2026-11-25T05:00:00Z", "durationMin": 120, "capacity": 4, "memberCount": 2,
+              "alwaysOpen": false, "recentEntrantCount": null,
               "recruiting": true, "targetJobCodes": ["IT"],
               "entryCriteria": { "minAttendanceRate": 70 },
               "host": { "userId": 7, "nickname": "주최자",
                         "stats": { "hostedCount": 0, "leftWithinWindowCount": 0, "showCountOnly": true } } }],
   "nextCursor": null }
 ```
+
+목록 항목의 `alwaysOpen`·`recentEntrantCount`는 상세와 같다. 상시 공부방 목록의 항목도 같은 모양이다.
 
 **상세 응답 필드** (`GET /studies/{id}`)
 
@@ -312,15 +318,17 @@ covers:
 | `place` | `{ name, address, latitude, longitude }`. 비대면이면 `null` |
 | `meetingService` | 비대면 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`, v0.37 전에 만든 스터디는 `GOOGLE_MEET`도). **누구나(비회원 포함) 본다**. 대면이면 `null` (PRD 4.2) |
 | `meetingUrl` | 비대면 회의 링크. 내가 `ACTIVE` 참여자(주최자 포함)일 때만 값이 있고, 아니면(비회원 포함) `null`. 대면이면 늘 `null` (PRD 4.2) |
-| `startAt`, `durationMin`, `sessionDate` | 일정. `sessionDate`는 KST 날짜 |
+| `startAt`, `durationMin`, `sessionDate` | 일정. `sessionDate`는 KST 날짜. 상시 공부방은 `startAt`이 연 시각, `sessionDate`가 그 KST 날짜이고 `durationMin`이 `null`이다 |
+| `alwaysOpen` | 비대면 상시 공부방인가 (PRD 4.15). `true`면 화면은 날짜·정원 대신 "상시"와 `recentEntrantCount`를 보인다. 날짜를 정해 만든 v0.40 전 비대면과 대면은 `false` |
+| `recentEntrantCount` | 상시 공부방의 **최근 입장 인원**: `ACTIVE` 참여자(주최자 포함) 가운데 최근 `online.recentEntryDays`일 안에 회의방 들어가기(`POST /studies/{id}/meeting-entries`)를 누른 사람 수. 상시 공부방이 아니면 `null` |
 | `status` | `ACTIVE` / `ENDED` / `CANCELLED` |
-| `recruiting` | 모집 중(파생): `ACTIVE`이고 `joinClosesAt` 전이고 정원에 여유가 있음 |
-| `joinClosesAt` | 신청·대기가 닫히는 시각. 대면은 `checkinOpensAt`, 비대면은 끝나는 시각(`startAt + durationMin`) (PRD 4.4, v0.35). 목록 항목에도 있다. 화면은 비대면이 `startAt` 뒤 `joinClosesAt` 전이면 "지금 열려 있음"을 보인다 |
-| `capacity`, `memberCount` | 정원과 `ACTIVE` 참여자 수(주최자 포함) |
+| `recruiting` | 모집 중(파생): `ACTIVE`이고 `joinClosesAt` 전이고 정원에 여유가 있음. 상시 공부방은 마감·정원이 없어 `ACTIVE`면 늘 `true` |
+| `joinClosesAt` | 신청·대기가 닫히는 시각. 대면은 `checkinOpensAt`, 비대면은 끝나는 시각(`startAt + durationMin`) (PRD 4.4, v0.35). 목록 항목에도 있다. 화면은 비대면이 `startAt` 뒤 `joinClosesAt` 전이면 "지금 열려 있음"을 보인다. 상시 공부방은 `null`(마감 없음) |
+| `capacity`, `memberCount` | 정원과 `ACTIVE` 참여자 수(주최자 포함). 상시 공부방은 `capacity`가 `null`(정원 없음) |
 | `host` | `{ userId, nickname, stats }`. 주최 지표 형식은 3장 |
 | `members` | `[{ userId, nickname, trust }]` 참여 순서대로, 주최자 포함. 출석 지표 형식은 3장. `ACTIVE` 참여자만(내보내진 사람은 빠진다) |
 | `myState` | `NONE` / `MEMBER` / `WAITING` / `HOST` / `KICKED`(주최자가 나를 내보냄, 다시 참여 불가, v0.35). 비회원은 `NONE` |
-| `scheduleEditable` | 일정·장소를 고칠 수 있나: `ACTIVE`이고 시작 전이며 주최자 외 참여자가 없음 (PRD 4.2) |
+| `scheduleEditable` | 일정·장소를 고칠 수 있나: `ACTIVE`이고 시작 전이며 주최자 외 참여자가 없음 (PRD 4.2). 상시 공부방은 늘 `false` |
 | `checkinOpensAt`, `checkinClosesAt` | 체크인 시간창 (PRD 4.6). 대면의 신청·대기는 `checkinOpensAt`에 닫힌다. **비대면은 `null`**(출석 체크 없음) |
 | `waitingCount` | **주최자에게만** 있는 필드. 다른 사람의 응답에는 아예 없다 |
 
@@ -334,12 +342,12 @@ covers:
 
 | 메서드 경로 | 권한 | 요구사항 | 설명 |
 |---|---|---|---|
-| `POST /api/v1/studies/{id}/members` | 회원 | FR-0401 | 참여 신청 → 즉시 확정 `201`, 본문 없음(결과는 상세의 `myState`). 오류 `STUDY_NOT_RECRUITING`, `STUDY_FULL`, `USER_RESTRICTED`, `ENTRY_CRITERIA_NOT_MET`, `JOB_NOT_ALLOWED`, `ALREADY_JOINED` (검증 순서는 PRD 4.4). 내보내진 사람은 스터디 상태 검사 전에 `403 KICKED_FROM_STUDY`(v0.35). 비대면은 끝나는 시각 전까지 받고, 나갔던 사람은 같은 호출로 다시 참여한다. 그 밖에 온보딩 전이면 `403 ONBOARDING_REQUIRED`(검증보다 먼저, PLAN X-19), 스터디가 없으면 `404 NOT_FOUND`, 락 대기 초과면 `409 LOCK_TIMEOUT`(재시도) |
-| `DELETE /api/v1/studies/{id}/members/me` | 참여자 | FR-0402, FR-1301 | 나가기 = 참여 취소 → `200 { cancelType }`(`EARLY`/`LATE`). 오류 `FORBIDDEN`(참여 중이 아님), `SESSION_STARTED`(참여자: 시작 후·종료·파투, 주최자: 종료·파투), `NOT_FOUND`, `LOCK_TIMEOUT`. **주최자가 호출하면 주최 포기**로 `200 { outcome }`을 돌려주고 `cancelType`은 없다: 시작 전 남은 참여자가 있으면 `TRANSFERRED`(무작위 1명 승계, 시작 3시간 이내면 감점 PRD 4.13B), 주최자만 남았으면 `CANCELLED`(파투, 감점 없음), 시작 후면 `LEFT_AFTER_START`(승계 없음, PLAN X-13). **비대면** (v0.35): 참여자는 끝나는 시각 전이면 시작 뒤에도 나갈 수 있고 응답은 `200 {}`(`cancelType` 생략, 기록·감점 없음). 주최자는 끝나는 시각 전이면 시작 뒤에도 `TRANSFERRED`/`CANCELLED`이고 감점이 없으며, 끝난 뒤는 `SESSION_STARTED`(참여자)·`LEFT_AFTER_START`(주최자) |
-| `DELETE /api/v1/studies/{id}/members/{userId}` | 주최자 | FR-1304 | **비대면 주최자의 내보내기** (PRD 4.13, v0.35) → `204`. 검사 순서: 스터디 없음 `404` → 주최자가 아님 `403 FORBIDDEN` → 대면 `422 KICK_NOT_ALLOWED` → 종료·파투·끝나는 시각 이후 `409 STUDY_CLOSED` → 자기 자신 `400 VALIDATION_FAILED` → 대상이 `ACTIVE` 참여자가 아님 `404`. 락 대기 초과면 `409 LOCK_TIMEOUT`. 대상은 `KICKED`가 되어 회의 링크·채팅방이 막히고 그 스터디에 다시 참여·대기할 수 없다. 대상에게 `KICKED` 알림, 자리가 새로 났으면 대기자 알림(8장) |
+| `POST /api/v1/studies/{id}/members` | 회원 | FR-0401 | 참여 신청 → 즉시 확정 `201`, 본문 없음(결과는 상세의 `myState`). 오류 `STUDY_NOT_RECRUITING`, `STUDY_FULL`, `USER_RESTRICTED`, `ENTRY_CRITERIA_NOT_MET`, `JOB_NOT_ALLOWED`, `ALREADY_JOINED` (검증 순서는 PRD 4.4). 내보내진 사람은 스터디 상태 검사 전에 `403 KICKED_FROM_STUDY`(v0.35). 비대면은 끝나는 시각 전까지(상시 공부방은 닫힐 때까지, 정원 없음) 받고, 나갔던 사람은 같은 호출로 다시 참여한다. 그 밖에 온보딩 전이면 `403 ONBOARDING_REQUIRED`(검증보다 먼저, PLAN X-19), 스터디가 없으면 `404 NOT_FOUND`, 락 대기 초과면 `409 LOCK_TIMEOUT`(재시도) |
+| `DELETE /api/v1/studies/{id}/members/me` | 참여자 | FR-0402, FR-1301 | 나가기 = 참여 취소 → `200 { cancelType }`(`EARLY`/`LATE`). 오류 `FORBIDDEN`(참여 중이 아님), `SESSION_STARTED`(참여자: 시작 후·종료·파투, 주최자: 종료·파투), `NOT_FOUND`, `LOCK_TIMEOUT`. **주최자가 호출하면 주최 포기**로 `200 { outcome }`을 돌려주고 `cancelType`은 없다: 시작 전 남은 참여자가 있으면 `TRANSFERRED`(무작위 1명 승계, 시작 3시간 이내면 감점 PRD 4.13B), 주최자만 남았으면 `CANCELLED`(파투, 감점 없음), 시작 후면 `LEFT_AFTER_START`(승계 없음, PLAN X-13). **비대면** (v0.35): 참여자는 끝나는 시각 전이면 시작 뒤에도 나갈 수 있고 응답은 `200 {}`(`cancelType` 생략, 기록·감점 없음). 주최자는 끝나는 시각 전이면 시작 뒤에도 `TRANSFERRED`/`CANCELLED`이고 감점이 없으며, 끝난 뒤는 `SESSION_STARTED`(참여자)·`LEFT_AFTER_START`(주최자). 상시 공부방은 끝나는 시각이 없어 닫힐 때까지 이 규칙의 "끝나기 전"이다 |
+| `DELETE /api/v1/studies/{id}/members/{userId}` | 주최자 | FR-1304 | **비대면 주최자의 내보내기** (PRD 4.13, v0.35) → `204`. 검사 순서: 스터디 없음 `404` → 주최자가 아님 `403 FORBIDDEN` → 대면 `422 KICK_NOT_ALLOWED` → 종료·파투·끝나는 시각 이후(상시 공부방은 끝나는 시각이 없다) `409 STUDY_CLOSED` → 자기 자신 `400 VALIDATION_FAILED` → 대상이 `ACTIVE` 참여자가 아님 `404`. 락 대기 초과면 `409 LOCK_TIMEOUT`. 대상은 `KICKED`가 되어 회의 링크·채팅방이 막히고 그 스터디에 다시 참여·대기할 수 없다. 대상에게 `KICKED` 알림, 자리가 새로 났으면 대기자 알림(8장) |
 | `GET /api/v1/studies/{id}/leave-preview` | 참여자 | FR-0402, FR-1301 | 나가기 확인용 사전 조회 (아래) |
 | `GET /api/v1/studies/{id}/members` | 참여자 | 없음: 화면은 상세(`GET /studies/{id}`)의 `members`를 쓴다 | 참여자 목록과 지표(상세의 `members`와 같은 형식). 그 스터디의 `ACTIVE` 참여자(주최자 포함)가 아니면 `403 FORBIDDEN` |
-| `POST /api/v1/studies/{id}/waiting` | 회원 | FR-1402 | 대기 등록 → `201`, 본문 없음. 정원이 차 있을 때만 가능하다. 오류 `KICKED_FROM_STUDY`(v0.35), `STUDY_NOT_RECRUITING`, `ALREADY_JOINED`, `STUDY_NOT_FULL`(여유 있음 → 신청 안내), `USER_RESTRICTED`, `ENTRY_CRITERIA_NOT_MET`, `JOB_NOT_ALLOWED`(참여 신청과 같은 자격 검사, PRD 4.14), `ALREADY_WAITING` (이 순서로 검사). 그 밖에 `ONBOARDING_REQUIRED`, `NOT_FOUND`, `LOCK_TIMEOUT` |
+| `POST /api/v1/studies/{id}/waiting` | 회원 | FR-1402 | 대기 등록 → `201`, 본문 없음. 정원이 차 있을 때만 가능하다(정원 없는 상시 공부방은 늘 `STUDY_NOT_FULL`). 오류 `KICKED_FROM_STUDY`(v0.35), `STUDY_NOT_RECRUITING`, `ALREADY_JOINED`, `STUDY_NOT_FULL`(여유 있음 → 신청 안내), `USER_RESTRICTED`, `ENTRY_CRITERIA_NOT_MET`, `JOB_NOT_ALLOWED`(참여 신청과 같은 자격 검사, PRD 4.14), `ALREADY_WAITING` (이 순서로 검사). 그 밖에 `ONBOARDING_REQUIRED`, `NOT_FOUND`, `LOCK_TIMEOUT` |
 | `DELETE /api/v1/studies/{id}/waiting/me` | 회원 | FR-1402 | 대기 취소 → `204`. 대기 중이 아니어도 `204`(멱등) |
 
 - 나가기 확인용 사전 조회: `GET /api/v1/studies/{id}/leave-preview` → `{ cancelType, hostOutcome, penaltyApplies }`(주최자는 `hostOutcome`(`TRANSFERRED`/`CANCELLED`/`LEFT_AFTER_START`)만, 참여자는 `cancelType`만 담기고 없는 쪽은 생략한다. 주최자의 `penaltyApplies`는 주최자 감점이 붙는지다. 비참여자는 `403`, 참여자의 시작 후·종료·파투와 주최자의 종료·파투는 `409 SESSION_STARTED`). 클라이언트가 "직전 취소는 기록에 반영됩니다" 같은 안내를 띄우는 데 쓴다. 비대면은 참여자가 `{ penaltyApplies: false }`(`cancelType` 생략), 주최자의 `penaltyApplies`가 늘 `false`다.
@@ -389,7 +397,7 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 - **방 상태** 응답: `{ status, notice: { content, updatedAt } | null, unreadCount }`. 참여자(`ACTIVE`)만 쓴다: 스터디 없음 `404`, 참여자 아님·나간 사람 `403`. 닫힌 방도 상태는 준다(`status: "CLOSED"`).
 - **이전 대화**: `before`(메시지 id, 1 이상, 없으면 맨 끝)보다 앞선 메시지를 **최근 것부터** `size`(1~100, 기본 30)건. 응답 `{ items: [{ id, kind, senderId, senderNickname, content, hidden, deleted, createdAt }], nextCursor }`이고 `nextCursor`는 다음 요청의 `before`로 넘길 문자열(더 없으면 `null`). `kind`는 `TEXT`/`SYSTEM`(시스템 메시지는 `senderId`가 `null`). 내가 차단한 사람의 메시지는 `hidden: true`, 운영자가 지운 메시지는 `deleted: true`이고 둘 다 `content`가 `null`이다. 닫힌 방은 `409 CHAT_CLOSED`.
 - **공지**: `{ "content": "..." }`(공백 제외 1~500자)를 보내면 고정하고, 다시 보내면 고쳐 쓴다(지우는 API는 없다). 응답 `{ content, updatedAt }`. 현재 주최자이면서 `ACTIVE` 참여자일 때만 되고, 시작 후 나간 주최자는 `403`이다 (PLAN X-13). 닫힌 방은 `409 CHAT_CLOSED`.
-- **채팅 목록** (`GET /me/chat-rooms`, PRD 4.12 v0.33): 내가 `ACTIVE` 참여자(주최 포함)이고 방이 `OPEN`인 것만. 응답 `{ "totalUnread": 4, "items": [ { "studyId", "title", "kind", "topicCode", "districtCode", "startAt", "unreadCount", "lastMessage": { "id", "kind", "senderNickname", "mine", "content", "hidden", "deleted", "createdAt" } | null } ] }`. `lastMessage`는 그 방의 가장 최근 메시지이고 모양은 이전 대화와 같다(차단한 사람의 메시지는 `hidden: true`이고 `content`는 비운다, 지워진 메시지는 `deleted: true`). 탈퇴한 보낸 사람은 `senderNickname: null`. 정렬은 `lastMessage.createdAt` 최근 순, 메시지가 없는 방은 그 뒤에 `startAt` 빠른 순. `unreadCount`는 방 상태의 것과 같은 규칙(DATA-MODEL `chat_read_state`), `totalUnread`는 그 합이다. 방이 없으면 `{ "totalUnread": 0, "items": [] }`.
+- **채팅 목록** (`GET /me/chat-rooms`, PRD 4.12 v0.33): 내가 `ACTIVE` 참여자(주최 포함)이고 방이 `OPEN`인 것만. 응답 `{ "totalUnread": 4, "items": [ { "studyId", "title", "kind", "topicCode", "districtCode", "startAt", "alwaysOpen", "unreadCount", "lastMessage": { "id", "kind", "senderNickname", "mine", "content", "hidden", "deleted", "createdAt" } | null } ] }`. `lastMessage`는 그 방의 가장 최근 메시지이고 모양은 이전 대화와 같다(차단한 사람의 메시지는 `hidden: true`이고 `content`는 비운다, 지워진 메시지는 `deleted: true`). 탈퇴한 보낸 사람은 `senderNickname: null`. 정렬은 `lastMessage.createdAt` 최근 순, 메시지가 없는 방은 그 뒤에 `startAt` 빠른 순. `unreadCount`는 방 상태의 것과 같은 규칙(DATA-MODEL `chat_read_state`), `totalUnread`는 그 합이다. 방이 없으면 `{ "totalUnread": 0, "items": [] }`. `alwaysOpen: true`면 비대면 상시 공부방이고 `startAt`은 연 시각이다(화면은 일시 대신 "상시", PRD 4.15).
 - **읽음**: `lastReadMessageId`(0 이상)를 올리기만 하고 방의 마지막 메시지 번호를 넘으면 그 번호로 맞춘다. `204`. 닫힌 방은 `409 CHAT_CLOSED`.
 - **차단**(7장 `blocks`): `PUT`·`DELETE` 모두 `204`이고 멱등이다. 자기 자신은 `400 VALIDATION_FAILED`, 없는 사용자는 `404`.
 
@@ -404,7 +412,7 @@ REST는 이력 조회와 부가 기능, 실시간 송수신은 STOMP이다 (ADR-
 - 전송과 구독마다 서버가 `ACTIVE` 참여 여부를 검사하고, 거부는 STOMP `ERROR`로 보낸다. 방이 `CLOSED`면 전송을 거부한다 (PRD 4.14).
 - **연결**: `/ws`의 핸드셰이크는 쿠키로 인증한다. 쿠키가 없거나 토큰이 틀리면 `401`, `Origin`이 프론트 오리진이 아니면 `403`이고 연결되지 않는다. 연결된 STOMP 세션의 사용자는 쿠키의 회원이며 STOMP 헤더의 계정 정보는 쓰지 않는다 (ADR-0002 결정 5). 목적지는 이 장의 표에 있는 것만 쓸 수 있고 그 밖의 구독·전송은 거부한다.
 - **`ERROR` 프레임**: `message` 헤더에 오류 코드가 실린다: 참여자가 아님·나감 `FORBIDDEN`, 없는 스터디 `NOT_FOUND`, 닫힌 방에 전송 `CHAT_CLOSED`, 허용되지 않은 목적지 `FORBIDDEN`.
-- **방 주제 이벤트**(`/topic/studies/{id}/chat`): `{ "type": "MESSAGE", "message": { ...이전 대화의 메시지와 같은 모양 } }`, `{ "type": "NOTICE", "notice": { content, updatedAt } }`(공지 변경). `{ "type": "ROOM_CLOSED" }`(방 폐쇄: 스터디가 끝나는 시각(시작 + 진행 시간, 최대 1분 늦게)·종료·파투, PRD 4.14 v0.34). 이 이벤트를 보낸 뒤 서버가 방의 구독을 모두 끊는다. 서버는 DB에 저장해 커밋한 뒤에 보낸다. 주제는 모든 구독자가 같아서 차단 숨김은 서버가 가릴 수 없으니 클라이언트가 `senderId`로 가리고, 다시 불러오면 REST가 가려서 준다.
+- **방 주제 이벤트**(`/topic/studies/{id}/chat`): `{ "type": "MESSAGE", "message": { ...이전 대화의 메시지와 같은 모양 } }`, `{ "type": "NOTICE", "notice": { content, updatedAt } }`(공지 변경). `{ "type": "ROOM_CLOSED" }`(방 폐쇄: 스터디가 끝나는 시각(시작 + 진행 시간, 최대 1분 늦게)·종료·파투, PRD 4.14 v0.34. 상시 공부방은 주최자가 닫기·파투·강제 종료로 닫힐 때). 이 이벤트를 보낸 뒤 서버가 방의 구독을 모두 끊는다. 서버는 DB에 저장해 커밋한 뒤에 보낸다. 주제는 모든 구독자가 같아서 차단 숨김은 서버가 가릴 수 없으니 클라이언트가 `senderId`로 가리고, 다시 불러오면 REST가 가려서 준다.
 - **시스템 메시지**: 참여 확정("OO님이 입장했어요"), 나가기("OO님이 나갔어요", 주최자·시작 후 나간 주최자 포함), 승계("OO님이 새 주최자가 됐어요")는 `kind: SYSTEM`(`senderId` `null`) 메시지로 저장되어 방 주제로 전달된다. 변경과 같은 트랜잭션에서 저장하므로 롤백되면 남지 않는다 (PLAN X-8).
 - **구독 종료**: 나가면 서버가 그 사용자의 방 구독을 끊고 본인의 `/user/queue/events`로 `{ "type": "SUBSCRIPTION_ENDED", "studyId": 1, "reason": "LEFT" }`를 보낸다. 이후 전송은 `FORBIDDEN`으로 거부된다. 서버 1대의 내장 브로커 기준이다.
 - **전송 본문**: 앞뒤 공백을 자르고 1~1000자. 어긋나면 저장하지 않고 보낸 사람의 `/user/queue/events`에만 `{ "type": "SEND_REJECTED", "code": "VALIDATION_FAILED" }`를 보낸다(연결은 유지).
