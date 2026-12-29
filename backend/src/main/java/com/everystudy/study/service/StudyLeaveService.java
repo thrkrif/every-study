@@ -26,7 +26,6 @@ import com.everystudy.study.repository.StudyWaitingRepository;
 import com.everystudy.trust.service.AttendanceEventRecorder;
 import com.everystudy.trust.service.HostPenaltyRecorder;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -36,7 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 나가기와 사전 조회 (PRD 4.4·4.6·4.13, API 4장). 참여자의 나가기는 참여 취소이고, 주최자의 나가기는 주최 포기라
- * 승계·파투·감점 규칙을 적용한다 (T-020, ADR-0004 결정 4). 둘 다 {@code study} 행을 잠근 안에서 처리한다.
+ * 승계·파투·감점 규칙을 적용한다 (T-020, ADR-0004 결정 4). 상시 공부방의 주최자가 나가면 승계 없이 공부방이 닫힌다 (PRD 4.15
+ * v0.41). 모두 {@code study} 행을 잠근 안에서 처리한다.
  */
 @Service
 public class StudyLeaveService {
@@ -48,7 +48,9 @@ public class StudyLeaveService {
         /** 주최자만 남아 있어 스터디가 파투됐다. */
         CANCELLED,
         /** 시작한 뒤라 승계 없이 나갔다. 세션은 그대로 진행된다 (PLAN X-13). */
-        LEFT_AFTER_START
+        LEFT_AFTER_START,
+        /** 상시 공부방이라 승계 없이 공부방이 닫혔다. "공부방 닫기"와 같은 결과다 (PRD 4.15 v0.41). */
+        CLOSED
     }
 
     /**
@@ -74,6 +76,7 @@ public class StudyLeaveService {
     private final HostPenaltyRecorder penalties;
     private final NotificationRecorder notifications;
     private final WaitingNotifier waitingNotifier;
+    private final OnlineRoomService onlineRooms;
     private final StudyProperties properties;
     private final StudyLockProperties lock;
     private final TimeProvider time;
@@ -89,6 +92,7 @@ public class StudyLeaveService {
             HostPenaltyRecorder penalties,
             NotificationRecorder notifications,
             WaitingNotifier waitingNotifier,
+            OnlineRoomService onlineRooms,
             StudyProperties properties,
             StudyLockProperties lock,
             TimeProvider time,
@@ -102,6 +106,7 @@ public class StudyLeaveService {
         this.penalties = penalties;
         this.notifications = notifications;
         this.waitingNotifier = waitingNotifier;
+        this.onlineRooms = onlineRooms;
         this.properties = properties;
         this.lock = lock;
         this.time = time;
@@ -111,7 +116,7 @@ public class StudyLeaveService {
 
     /**
      * {@code study} 행을 잠근 뒤 {@code LEFT} 로 바꾼다. 참여자는 사전/직전 취소를 {@code attendance_event} 에 남기고,
-     * 주최자는 승계·파투·시작 후 나가기 중 하나로 처리한다({@link #leaveAsHost}). 정원이 찼던 스터디에서 나가 자리가 나면
+     * 주최자는 승계·파투·시작 후 나가기·공부방 닫기 중 하나로 처리한다({@link #leaveAsHost}). 정원이 찼던 스터디에서 나가 자리가 나면
      * 대기자에게 알림을 같은 트랜잭션에서 아웃박스에 기록한다. 격리 수준은 참여 신청과 같은 이유로 {@code READ COMMITTED}
      * 다 ({@link StudyJoinService#join}).
      *
@@ -165,13 +170,18 @@ public class StudyLeaveService {
      * </ul>
      *
      * <p>비대면은 "시작" 대신 끝나는 시각을 기준으로 삼고({@link StudyTimeline#leavableUntil}) 주최자 감점이 없다 (PRD
-     * 4.13 v0.35). 회의 링크를 고칠 사람이 남도록 열린 동안은 승계한다. 상시 공부방은 끝이 없어 닫힐 때까지 승계한다 (PRD 4.15).
+     * 4.13 v0.35). 날짜가 있는 비대면(v0.40 이전에 만든 것)은 열린 동안 승계한다. 상시 공부방은 승계하지 않고 닫는다. 회의방은
+     * 주최자 계정의 것이라 새 주최자가 내보내기·차단이나 새 초대 링크를 만들 수 없기 때문이다 (PRD 4.15 v0.41, 사용자 결정).
      */
     private Left leaveAsHost(Study study, long hostId, Instant now) {
         StudyMember hostMember = members.findByStudyIdAndUserId(study.getId(), hostId)
                 .filter(StudyMember::isActive)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
         requireOngoing(study);
+        if (study.isAlwaysOpen()) {
+            onlineRooms.closeLocked(study, hostId, now);
+            return new Left(null, HostOutcome.CLOSED);
+        }
         long activeBefore = members.countByStudyIdAndStatus(study.getId(), MemberStatus.ACTIVE);
 
         if (!StudyTimeline.before(now, StudyTimeline.leavableUntil(study))) {
@@ -226,6 +236,9 @@ public class StudyLeaveService {
                 .filter(StudyMember::isActive)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
         requireOngoing(study);
+        if (study.isAlwaysOpen()) {
+            return new Preview(null, HostOutcome.CLOSED, false);
+        }
         if (!StudyTimeline.before(now, StudyTimeline.leavableUntil(study))) {
             return new Preview(null, HostOutcome.LEFT_AFTER_START, false);
         }
@@ -264,21 +277,19 @@ public class StudyLeaveService {
 
     /**
      * 새 주최자에게 알린다. 수락·거절 없이 자동 배정이라 알림만 보낸다 (PRD 4.13A). 일정이 끝나면 의미가 없다. 상시 공부방은
-     * 끝이 없어 하루 동안 유효하다.
+     * 승계하지 않으므로 끝나는 시각이 늘 있다.
      */
     private void notifyNewHost(Study study, long newHostId, Instant now) {
-        Instant endsAt = study.getEndsAt();
         String key = "HOST_ASSIGNED:" + study.getId() + ":" + newHostId + ":" + now.toEpochMilli();
-        String rest = study.isAlwaysOpen() ? "회의 링크와 공부방 닫기는 관리 화면에서 할 수 있어요." : "일정과 장소는 그대로예요.";
         notifications.record(NotificationRequest.allChannels(
                 newHostId,
                 NotificationType.HOST_ASSIGNED,
                 study.getId(),
                 "새 주최자가 되었어요",
-                "'" + abbreviate(study.getTitle()) + "' 의 주최자가 나가 새 주최자로 배정되었어요. " + rest,
+                "'" + abbreviate(study.getTitle()) + "' 의 주최자가 나가 새 주최자로 배정되었어요. 일정과 장소는 그대로예요.",
                 key,
                 now,
-                endsAt != null ? endsAt : now.plus(Duration.ofDays(1))));
+                study.getEndsAt()));
     }
 
     /** 파투를 대기자에게 알린다. 참여자는 주최자뿐이었으므로 알릴 사람은 대기자뿐이다. 시작 시각이 지나면 의미가 없다. */

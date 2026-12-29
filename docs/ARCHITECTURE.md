@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.37"
+version: "0.38"
 based_on:
-  - docs/PRD.md@0.40
+  - docs/PRD.md@0.41
 covers:
   - backend/src/main/java/com/everystudy/common/**
   - frontend/src/lib/api/**
@@ -105,7 +105,7 @@ covers:
 - 처리(세션 시작 전까지만. 시작 후에는 승계하지 않음): 남은 `ACTIVE` 참여자가 없으면 스터디를 파투(취소), 있으면 **무작위 1명**을 새 주최자로 지정(수락/거절 없음). 같은 트랜잭션에서 `study.host_id` 변경, 승계 이력, 전 주최자 감점(PRD 4.13B 조건일 때) 이벤트를 기록한다.
 - 무작위 추첨은 서버에서 한다 (테스트에서는 주입 가능한 `RandomSource`로 고정). 인터페이스는 `common.random.RandomSource`, 운영 구현은 `SecureRandom`이다.
 - 시작 후 주최자가 나가면(`LEFT_AFTER_START`) 승계하지 않고 `study_member`만 `LEFT`로 바꾼다. `host_id`·체크인·출석은 그대로이고 취소 이벤트도 만들지 않는다 (PLAN X-13). 파투는 `study.status = CANCELLED`, `cancel_reason = HOST_LEFT`로 바꾸고 같은 트랜잭션에서 `StudyCancelled` 이벤트를 발행한다(채팅방 폐쇄는 `chat`이 받아 처리, T-049).
-- **비대면 (PRD 4.13, v0.35)**: 승계 기준이 "시작 전"이 아니라 **끝나는 시각 전**이다. 끝나기 전이면 시작 뒤에도 남은 참여자 중 무작위 1명이 승계하고, 남은 사람이 없으면 파투다. 끝난 뒤의 나가기는 `LEFT_AFTER_START`와 같다. 비대면 주최자에게는 감점이 없다.
+- **비대면 (PRD 4.13, v0.35)**: 승계 기준이 "시작 전"이 아니라 **끝나는 시각 전**이다. 끝나기 전이면 시작 뒤에도 남은 참여자 중 무작위 1명이 승계하고, 남은 사람이 없으면 파투다. 끝난 뒤의 나가기는 `LEFT_AFTER_START`와 같다. 비대면 주최자에게는 감점이 없다. **상시 공부방(PRD 4.15, v0.41)은 승계하지 않는다**: 주최자가 나가면 같은 락 안에서 공부방 닫기(`OnlineRoomService.closeLocked`: `ENDED`, 대기 행 삭제, 참여자 알림, `StudyEnded`)를 하고 `CLOSED`를 돌려준다. 승계 이력·`HostChanged`는 만들지 않는다.
 - 감점 기준(시작 몇 분 전부터, 몇 점)은 `everystudy.trust.host-leave-window-minutes`(180)·`host-leave-penalty-points`(1) 설정값이다. 감점 이벤트와 감사 로그는 `trust.service.HostPenaltyRecorder`가 호출한 트랜잭션 안에서 기록한다.
 
 ### 4.4 체크인과 출석 판정 (제안)

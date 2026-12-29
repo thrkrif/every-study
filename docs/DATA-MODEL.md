@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.53"
+version: "0.54"
 based_on:
-  - docs/PRD.md@0.40
-  - docs/ARCHITECTURE.md@0.37
+  - docs/PRD.md@0.41
+  - docs/ARCHITECTURE.md@0.38
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -71,7 +71,7 @@ user ── social_account, refresh_token, user_activity_day, notification_setti
 - **온보딩 전 회원** (확정, 2026-11-17, 2026-12-14 내 지역 반영): 소셜 로그인으로 처음 들어오면 `nickname`·`job_code`·`region_codes`가 `NULL`인 행을 만든다. 셋이 모두 채워져야 온보딩을 마친 것으로 본다(별도 컬럼을 두지 않는다).
 - **내 지역을 열 하나에 두는 이유** (에이전트 결정, PLAN T-082): 서버는 회원의 지역으로 검색하지 않는다(목록의 "내 지역만"은 클라이언트가 코드를 보낸다). 별도 테이블은 조인과 테스트 준비만 늘린다. 회원 지역으로 찾는 기능이 생기면 테이블로 나눈다.
 - **이메일** (확정, PLAN D-9): 구글은 `email_verified`가 참인 이메일, 카카오는 선택 동의 항목(`account_email`)으로 받은 이메일 중 유효·인증된 것만 저장한다. 동의하지 않았거나 확인되지 않은 이메일이면 `NULL`로 가입된다. 다시 로그인할 때 공급자가 확인된 이메일을 주면 그 값으로 맞추고, 주지 않으면 기존 값을 둔다.
-- 탈퇴(T-062): 개인정보 컬럼(닉네임·이메일·직군·지역)만 비우고 행과 `id`는 남기며 `status=WITHDRAWN`, `withdrawn_at`을 채운다. 다른 테이블의 `user_id`는 그대로 둔다 (PRD 4.1, ARCHITECTURE 5장). 한 트랜잭션에서 진행 중 스터디에 나가기 규칙을 적용하고(참여자 취소 기록, 주최자 승계·파투, 대기 행 삭제. 이미 시작한 스터디의 참여자는 출석 판정에 맡기고 그대로 둔다), 미발송 아웃박스를 모든 채널에서 취소하고, `social_account`를 지우고, 리프레시 토큰을 모두 폐기한다. 탈퇴 뒤에 다른 기능이 만든 알림도 발송 단계에서 `CANCELLED`로 걸러진다. 같은 소셜 계정으로 다시 로그인하면 새 회원이다.
+- 탈퇴(T-062): 개인정보 컬럼(닉네임·이메일·직군·지역)만 비우고 행과 `id`는 남기며 `status=WITHDRAWN`, `withdrawn_at`을 채운다. 다른 테이블의 `user_id`는 그대로 둔다 (PRD 4.1, ARCHITECTURE 5장). 한 트랜잭션에서 진행 중 스터디에 나가기 규칙을 적용하고(참여자 취소 기록, 주최자 승계·파투(상시 공부방은 닫기, PRD 4.15 v0.41), 대기 행 삭제. 이미 시작한 스터디의 참여자는 출석 판정에 맡기고 그대로 둔다), 미발송 아웃박스를 모든 채널에서 취소하고, `social_account`를 지우고, 리프레시 토큰을 모두 폐기한다. 탈퇴 뒤에 다른 기능이 만든 알림도 발송 단계에서 `CANCELLED`로 걸러진다. 같은 소셜 계정으로 다시 로그인하면 새 회원이다.
 
 ### `social_account`
 | 컬럼 | 타입 | 설명 |
