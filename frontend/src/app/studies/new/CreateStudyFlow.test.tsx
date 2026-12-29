@@ -273,8 +273,17 @@ describe("CreateStudyFlow", () => {
     // 계속 열려 있는 방이라 초대 링크를 만료되지 않게 만들라고 안내한다 (PRD 4.15)
     expect(screen.getAllByText(/만료되지 않음/).length).toBeGreaterThan(0);
     // 디스코드 화면 그림으로 링크 만드는 세 단계를 펼쳐 볼 수 있다 (톱니바퀴 → 초대·만들기 → 잔여 유효 기간)
-    expect(screen.getByText("링크 만드는 방법 보기")).toBeInTheDocument();
+    // 처음부터 펼쳐 두고, 제목 줄 오른쪽의 "접기"로 접고 "펼치기"로 다시 연다
+    expect(screen.getByText("링크 만드는 방법")).toBeInTheDocument();
     expect(screen.getAllByAltText(/빨간 네모 표시/)).toHaveLength(3);
+    expect(
+      screen.getByText("링크 만드는 방법").closest("details"),
+    ).toHaveAttribute("open");
+    await user.click(screen.getByText("접기"));
+    expect(
+      screen.getByText("링크 만드는 방법").closest("details"),
+    ).not.toHaveAttribute("open");
+    expect(screen.getByText("펼치기")).toBeInTheDocument();
     // 누구나 들어오는 방이라 회의방의 주최자 권한을 켜 두고, 디스코드는 추방이 아니라 차단을 쓰라고 안내한다
     expect(
       screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),
