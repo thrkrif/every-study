@@ -56,7 +56,8 @@ public class StudyWithdrawalCleanup {
                 continue;
             }
             boolean host = study.getHostId().equals(userId);
-            if (!host && !now.isBefore(study.getStartAt())) {
+            // 나갈 수 있는 때가 지난 참여자는 그대로 둔다(대면은 시작 뒤 출석 판정). 상시 공부방은 언제든 나간다 (PRD 4.15)
+            if (!host && !StudyTimeline.before(now, StudyTimeline.leavableUntil(study))) {
                 continue;
             }
             leaving.leave(studyId, userId);

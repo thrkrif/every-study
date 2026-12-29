@@ -25,6 +25,9 @@ import java.util.List;
  * @param kind           진행 방식. 생략하면 대면 (PRD 4.2)
  * @param place          대면만. 비대면이면 보내지 않는다
  * @param meetingUrl     비대면만. 대면이면 보내지 않는다
+ * @param startAt        대면만 필수. 비대면은 날짜 없는 상시 공부방이라 보내도 쓰지 않는다 (PRD 4.15)
+ * @param durationMin    대면만 필수. 비대면은 쓰지 않는다
+ * @param capacity       대면만 필수. 비대면은 정원이 없어 쓰지 않는다
  * @param targetJobCodes 희망 직군 대분류. 생략하거나 비우면 직군 무관. 세부 직무 코드는 받지 않는다 (PRD 4.2)
  */
 record CreateStudyRequest(
@@ -39,9 +42,9 @@ record CreateStudyRequest(
         List<@NotBlank(message = "필수 값입니다") @JobCategoryCode String> targetJobCodes,
         @Valid PlaceRequest place,
         @Size(max = 500, message = "500자 이하여야 합니다") String meetingUrl,
-        @NotNull(message = "필수 값입니다") Instant startAt,
-        @NotNull(message = "필수 값입니다") Integer durationMin,
-        @NotNull(message = "필수 값입니다") Integer capacity,
+        Instant startAt,
+        Integer durationMin,
+        Integer capacity,
         Integer minAttendanceRate) {
 
     CreateStudyRequest {

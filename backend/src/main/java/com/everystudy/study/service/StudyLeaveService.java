@@ -26,6 +26,7 @@ import com.everystudy.study.repository.StudyWaitingRepository;
 import com.everystudy.trust.service.AttendanceEventRecorder;
 import com.everystudy.trust.service.HostPenaltyRecorder;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -132,7 +133,7 @@ public class StudyLeaveService {
             // 비대면은 출석이 없어 언제 나가도 기록·감점이 없다 (PRD 4.4 항목 6, v0.35)
             member.leaveWithoutRecord(now);
             eventPublisher.publishEvent(new MemberLeft(studyId, userId));
-            if (activeBefore >= study.getCapacity()) {
+            if (study.isFull(activeBefore)) {
                 waitingNotifier.notifySeatOpened(study, String.valueOf(userId), now);
             }
             return new Left(null, null);
@@ -146,7 +147,7 @@ public class StudyLeaveService {
         } else {
             events.recordLateCancel(studyId, userId, now);
         }
-        if (activeBefore >= study.getCapacity()) {
+        if (study.isFull(activeBefore)) {
             waitingNotifier.notifySeatOpened(study, String.valueOf(userId), now);
         }
         return new Left(type, null);
@@ -164,7 +165,7 @@ public class StudyLeaveService {
      * </ul>
      *
      * <p>비대면은 "시작" 대신 끝나는 시각을 기준으로 삼고({@link StudyTimeline#leavableUntil}) 주최자 감점이 없다 (PRD
-     * 4.13 v0.35). 회의 링크를 고칠 사람이 남도록 열린 동안은 승계한다.
+     * 4.13 v0.35). 회의 링크를 고칠 사람이 남도록 열린 동안은 승계한다. 상시 공부방은 끝이 없어 닫힐 때까지 승계한다 (PRD 4.15).
      */
     private Left leaveAsHost(Study study, long hostId, Instant now) {
         StudyMember hostMember = members.findByStudyIdAndUserId(study.getId(), hostId)
@@ -173,7 +174,7 @@ public class StudyLeaveService {
         requireOngoing(study);
         long activeBefore = members.countByStudyIdAndStatus(study.getId(), MemberStatus.ACTIVE);
 
-        if (!now.isBefore(StudyTimeline.leavableUntil(study))) {
+        if (!StudyTimeline.before(now, StudyTimeline.leavableUntil(study))) {
             hostMember.leaveAsHost(now);
             eventPublisher.publishEvent(new MemberLeft(study.getId(), hostId));
             return new Left(null, HostOutcome.LEFT_AFTER_START);
@@ -198,7 +199,7 @@ public class StudyLeaveService {
             penalties.recordLeftWithinWindow(study.getId(), hostId, now);
         }
         notifyNewHost(study, newHostId, now);
-        if (activeBefore >= study.getCapacity()) {
+        if (study.isFull(activeBefore)) {
             waitingNotifier.notifySeatOpened(study, String.valueOf(hostId), now);
         }
         return new Left(null, HostOutcome.TRANSFERRED);
@@ -225,7 +226,7 @@ public class StudyLeaveService {
                 .filter(StudyMember::isActive)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
         requireOngoing(study);
-        if (!now.isBefore(StudyTimeline.leavableUntil(study))) {
+        if (!StudyTimeline.before(now, StudyTimeline.leavableUntil(study))) {
             return new Preview(null, HostOutcome.LEFT_AFTER_START, false);
         }
         if (otherActiveMembers(study.getId(), hostId).isEmpty()) {
@@ -261,19 +262,23 @@ public class StudyLeaveService {
         return member;
     }
 
-    /** 새 주최자에게 알린다. 수락·거절 없이 자동 배정이라 알림만 보낸다 (PRD 4.13A). 일정이 끝나면 의미가 없다. */
+    /**
+     * 새 주최자에게 알린다. 수락·거절 없이 자동 배정이라 알림만 보낸다 (PRD 4.13A). 일정이 끝나면 의미가 없다. 상시 공부방은
+     * 끝이 없어 하루 동안 유효하다.
+     */
     private void notifyNewHost(Study study, long newHostId, Instant now) {
-        Instant endsAt = study.getStartAt().plusSeconds(study.getDurationMin() * 60L);
+        Instant endsAt = study.getEndsAt();
         String key = "HOST_ASSIGNED:" + study.getId() + ":" + newHostId + ":" + now.toEpochMilli();
+        String rest = study.isAlwaysOpen() ? "회의 링크와 공부방 닫기는 관리 화면에서 할 수 있어요." : "일정과 장소는 그대로예요.";
         notifications.record(NotificationRequest.allChannels(
                 newHostId,
                 NotificationType.HOST_ASSIGNED,
                 study.getId(),
                 "새 주최자가 되었어요",
-                "'" + abbreviate(study.getTitle()) + "' 의 주최자가 나가 새 주최자로 배정되었어요. 일정과 장소는 그대로예요.",
+                "'" + abbreviate(study.getTitle()) + "' 의 주최자가 나가 새 주최자로 배정되었어요. " + rest,
                 key,
                 now,
-                endsAt));
+                endsAt != null ? endsAt : now.plus(Duration.ofDays(1))));
     }
 
     /** 파투를 대기자에게 알린다. 참여자는 주최자뿐이었으므로 알릴 사람은 대기자뿐이다. 시작 시각이 지나면 의미가 없다. */

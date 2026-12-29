@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { CheckChips } from "@/components/CheckChips";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { PlacePicker } from "@/components/PlacePicker";
+import { MeetingLinkGuide } from "@/components/MeetingLinkGuide";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import { DateSelect } from "@/components/DateSelect";
 import { TimeSelect } from "@/components/TimeSelect";
@@ -90,8 +91,6 @@ export function CreateStudyFlow(props: Props) {
       jobs={meta.data.jobs}
       regions={meta.data.regions}
       meetingServices={meta.data.online.meetingServices}
-      onlineCapacityMax={meta.data.online.capacityMax}
-      onlineOpenableDays={meta.data.online.openableDays}
     />
   );
 }
@@ -102,9 +101,6 @@ type FormProps = Props & {
   jobs: { code: string; name: string }[];
   regions: Parameters<typeof districtsOf>[0];
   meetingServices: MeetingService[];
-  /** 비대면 정원 상한 (PRD 4.14 v0.35). 대면은 `rules.capacityMax` */
-  onlineCapacityMax: number;
-  onlineOpenableDays: number;
 };
 
 type Errors = Partial<Record<string, string>>;
@@ -115,8 +111,6 @@ function CreateStudyForm({
   jobs,
   regions,
   meetingServices,
-  onlineCapacityMax,
-  onlineOpenableDays,
   searchPlaces,
   now = () => new Date(),
 }: FormProps) {
@@ -153,11 +147,13 @@ function CreateStudyForm({
   );
   const [minRate, setMinRate] = useState<number | null>(null);
   const online = kind === "ONLINE";
-  const capacityMax = online ? onlineCapacityMax : rules.capacityMax;
-  // 비대면은 초대 링크가 만료되기 전에 열리게 개설 범위가 짧다 (PRD 4.2 v0.38)
-  const dates = online ? allDates.slice(0, onlineOpenableDays + 1) : allDates;
-  // 비대면에서 대면으로 바꾸면 정원이 상한을 넘을 수 있어 보낼 때 맞춘다
+  const capacityMax = rules.capacityMax;
+  const dates = allDates;
   const effectiveCapacity = Math.min(capacity, capacityMax);
+  // 비대면은 날짜·정원 없는 상시 공부방이라 일시·정원 단계를 건너뛴다 (PRD 4.15)
+  const steps = online
+    ? CREATE_STEPS.filter((item) => item !== "schedule" && item !== "people")
+    : CREATE_STEPS;
   // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
   const effectiveMinRate = online ? null : minRate;
 
@@ -246,10 +242,10 @@ function CreateStudyForm({
                 latitude: place!.latitude,
                 longitude: place!.longitude,
               },
+              startAt: toStartAt(date!, minuteOfDay!),
+              durationMin: effectiveDuration,
+              capacity: effectiveCapacity,
             }),
-        startAt: toStartAt(date!, minuteOfDay!),
-        durationMin: effectiveDuration,
-        capacity: effectiveCapacity,
         minAttendanceRate: effectiveMinRate,
       }),
     onSuccess: ({ id }) => router.push(`/studies/${id}`),
@@ -269,9 +265,10 @@ function CreateStudyForm({
           const target = fieldTarget(fieldError.field);
           if (!target) continue;
           errors[target.key] ??= fieldError.message;
+          if (!steps.includes(target.step)) continue;
           if (
             first === undefined ||
-            CREATE_STEPS.indexOf(target.step) < CREATE_STEPS.indexOf(first)
+            steps.indexOf(target.step) < steps.indexOf(first)
           )
             first = target.step;
         }
@@ -283,7 +280,7 @@ function CreateStudyForm({
     },
   });
 
-  const index = CREATE_STEPS.indexOf(step);
+  const index = steps.indexOf(step);
   const isLast = step === "review";
   const saveFailed =
     save.isError &&
@@ -298,7 +295,7 @@ function CreateStudyForm({
     }
     setTouched(false);
     if (isLast) save.mutate();
-    else setStep(CREATE_STEPS[index + 1]);
+    else setStep(steps[index + 1]);
   }
 
   const topicName = topics.find((item) => item.code === topic)?.name;
@@ -306,7 +303,7 @@ function CreateStudyForm({
 
   return (
     <main className={styles.page}>
-      <ProgressSteps current={index + 1} total={CREATE_STEPS.length} />
+      <ProgressSteps current={index + 1} total={steps.length} />
       <form
         className={styles.form}
         noValidate
@@ -469,15 +466,6 @@ function CreateStudyForm({
               value={kind}
               onChange={(value) => {
                 setKind(value as StudyKind);
-                // 비대면 범위 밖의 날짜를 골라 두었으면 오늘로 돌린다
-                if (
-                  value === "ONLINE" &&
-                  date &&
-                  !allDates
-                    .slice(0, onlineOpenableDays + 1)
-                    .some((option) => option.date === date)
-                )
-                  setDate(allDates[0]?.date);
                 setTouched(false);
                 clear("place");
                 clear("meetingUrl");
@@ -533,19 +521,19 @@ function CreateStudyForm({
                       if (pasted && pasted !== pickedService)
                         setPickedService(pasted);
                     }}
-                    hint="링크는 참여한 사람에게만 보이고, 참여자가 생기면 바꿀 수 없어요."
+                    hint="링크는 참여한 사람에게만 보이고, 나중에 관리 화면에서 바꿀 수 있어요."
                     error={errorOf("meetingUrl")}
                   />
                 )}
                 {pickedServiceInfo && (
-                  <p className={styles.help}>
-                    {meetingGuide(pickedServiceInfo).howTo}
-                  </p>
+                  <MeetingLinkGuide guide={meetingGuide(pickedServiceInfo)} />
                 )}
                 <p className={styles.band}>
-                  누구나 들어오고 나가는 열린 공부방이에요. 회의방에서 주최자
-                  권한(내보내기·차단·음소거)을 켜 두세요.{"\n"}방해하는 분은
-                  스터디 화면에서도 내보낼 수 있어요.
+                  날짜 없이 닫을 때까지 열려 있는 상시 공부방이에요. 누구나
+                  들어오고 나갈 수 있어요.{"\n"}회의방에서 주최자
+                  권한(내보내기·차단·음소거)을 켜 두세요. 디스코드는
+                  &apos;추방&apos;하면 링크로 다시 들어올 수 있어
+                  &apos;차단&apos;을 써야 해요.
                 </p>
               </>
             )}
@@ -629,7 +617,11 @@ function CreateStudyForm({
               />
               <SummaryRow
                 term="일시"
-                value={`${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}${endsNextDay(minuteOfDay!, effectiveDuration)}`}
+                value={
+                  online
+                    ? "날짜 없이 언제든 (상시 공부방)"
+                    : `${pickedDateLabel(dates, date!)} ${formatClock(minuteOfDay!)} · ${formatDuration(effectiveDuration)}${endsNextDay(minuteOfDay!, effectiveDuration)}`
+                }
               />
               {kind === "ONLINE" ? (
                 <SummaryRow
@@ -642,7 +634,10 @@ function CreateStudyForm({
                   value={`${place!.name} (${districtLabel})`}
                 />
               )}
-              <SummaryRow term="정원" value={`${effectiveCapacity}명`} />
+              <SummaryRow
+                term="정원"
+                value={online ? "정원 없음" : `${effectiveCapacity}명`}
+              />
               <SummaryRow
                 term="입장 기준"
                 value={
@@ -654,7 +649,7 @@ function CreateStudyForm({
             </dl>
             <p className={styles.band}>
               {kind === "ONLINE"
-                ? "참여자가 생기면 일정과 회의 링크는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."
+                ? "제목·소개·회의 링크는 언제든 바꿀 수 있어요.\n관리 화면에서 언제든 공부방을 닫을 수 있어요."
                 : "참여자가 생기면 일정과 장소는 바꿀 수 없어요.\n제목·소개·정원은 언제든 바꿀 수 있어요."}
             </p>
           </section>
@@ -674,7 +669,7 @@ function CreateStudyForm({
               variant="secondary"
               onClick={() => {
                 setTouched(false);
-                setStep(CREATE_STEPS[index - 1]);
+                setStep(steps[index - 1]);
               }}
               disabled={save.isPending}
             >

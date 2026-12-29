@@ -21,6 +21,9 @@ import java.util.Optional;
  *   <li>진행 시간은 최소값 이상 최대값(12시간) 이하이고 분 단위에 맞는다. 자정을 넘겨도 된다 (PRD 4.2 v0.36).</li>
  *   <li>정원은 하한~상한, 최소 출석률은 고를 수 있는 값 중 하나 또는 없음.</li>
  * </ul>
+ *
+ * <p>비대면은 날짜·정원 없는 상시 공부방이라(PRD 4.15) 회의 링크와 입장 기준(없어야 함)만 본다. 일정·정원은 보내도 쓰지
+ * 않는다.
  */
 final class StudyCreationRules {
 
@@ -28,13 +31,18 @@ final class StudyCreationRules {
 
     static List<FieldViolation> check(
             CreateStudyCommand command, Instant now, StudyProperties properties, OnlineMeetingProperties online) {
-        int openableDays = command.kind() == StudyKind.ONLINE ? online.openableDays() : properties.openableDays();
-        List<FieldViolation> violations =
-                checkSchedule(command.startAt(), command.durationMin(), now, properties, openableDays);
+        List<FieldViolation> violations = new ArrayList<>();
+        if (command.kind() == StudyKind.OFFLINE) {
+            requireOfflineSchedule(command, violations);
+            if (violations.isEmpty()) {
+                violations.addAll(checkSchedule(
+                        command.startAt(), command.durationMin(), now, properties, properties.openableDays()));
+                capacityViolation(command.kind(), command.capacity(), properties, online)
+                        .ifPresent(violations::add);
+            }
+        }
         checkVenue(command, online, violations);
 
-        capacityViolation(command.kind(), command.capacity(), properties, online)
-                .ifPresent(violations::add);
         Integer rate = command.entryCriteria().minAttendanceRate();
         if (rate != null && command.kind() == StudyKind.ONLINE) {
             // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
@@ -57,6 +65,19 @@ final class StudyCreationRules {
         checkStart(startAt, now, properties, openableDays, violations);
         checkDuration(startAt, durationMin, properties, violations);
         return violations;
+    }
+
+    /** 대면은 시작 시각·진행 시간·정원이 모두 있어야 한다 (PRD 4.2). */
+    private static void requireOfflineSchedule(CreateStudyCommand command, List<FieldViolation> violations) {
+        if (command.startAt() == null) {
+            violations.add(new FieldViolation("startAt", "필수 값입니다"));
+        }
+        if (command.durationMin() == null) {
+            violations.add(new FieldViolation("durationMin", "필수 값입니다"));
+        }
+        if (command.capacity() == null) {
+            violations.add(new FieldViolation("capacity", "필수 값입니다"));
+        }
     }
 
     /** 진행 방식에 맞는 항목만 있어야 한다: 대면은 장소(권역을 정할 수 있는 주소), 비대면은 받는 회의 링크 (PRD 4.2). */

@@ -71,13 +71,15 @@ public class StudyWaitingService {
         var existing = members.findByStudyIdAndUserId(studyId, userId);
 
         StudyJoinRules.requireNotKicked(existing.filter(StudyMember::isKicked).isPresent());
-        if (study.getStatus() != StudyStatus.ACTIVE || !now.isBefore(StudyTimeline.joinClosesAt(study, properties))) {
+        if (study.getStatus() != StudyStatus.ACTIVE
+                || !StudyTimeline.before(now, StudyTimeline.joinClosesAt(study, properties))) {
             throw new BusinessException(StudyErrorCode.STUDY_NOT_RECRUITING);
         }
         if (existing.filter(StudyMember::isActive).isPresent()) {
             throw new BusinessException(StudyErrorCode.ALREADY_JOINED);
         }
-        if (members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE) < study.getCapacity()) {
+        // 정원이 없는 상시 공부방은 차지 않아 대기할 일이 없다 (PRD 4.15)
+        if (!study.isFull(members.countByStudyIdAndStatus(studyId, MemberStatus.ACTIVE))) {
             throw new BusinessException(StudyErrorCode.STUDY_NOT_FULL);
         }
         eligibility.verify(study, userId, now);

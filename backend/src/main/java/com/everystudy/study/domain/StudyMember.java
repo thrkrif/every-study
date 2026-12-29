@@ -46,6 +46,10 @@ public class StudyMember {
     @Column(name = "cancel_type", length = 10)
     private CancelType cancelType;
 
+    /** 마지막으로 회의방 들어가기를 누른 시각 (PRD 4.15). 상시 공부방의 최근 입장 인원을 셀 때만 쓴다. 대면이면 늘 비어 있다. */
+    @Column(name = "last_entered_at")
+    private Instant lastEnteredAt;
+
     protected StudyMember() {}
 
     public Long getUserId() {
@@ -81,6 +85,18 @@ public class StudyMember {
         status = MemberStatus.LEFT;
         leftAt = now;
         cancelType = null;
+    }
+
+    /** 회의방에 들어갔다고 남긴다 (PRD 4.15). 들어갈 때마다 쌓지 않고 마지막 시각 하나만 둔다. */
+    public void enterMeeting(Instant now) {
+        if (!isActive()) {
+            throw new IllegalStateException("참여 중이 아닌 행은 회의방 입장을 남길 수 없습니다");
+        }
+        lastEnteredAt = now;
+    }
+
+    public Instant getLastEnteredAt() {
+        return lastEnteredAt;
     }
 
     public boolean isKicked() {

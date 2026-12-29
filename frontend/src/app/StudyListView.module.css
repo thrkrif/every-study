@@ -66,6 +66,36 @@
   color: var(--color-ink-sub);
 }
 
+/* 상시 공부방 묶음 (PRD 4.15). 날짜 목록과 같은 행을 쓰고 제목으로만 나눈다 */
+.alwaysOpen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.sectionTitle {
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: var(--text-heading-weight);
+}
+
+.alwaysOpen > .sectionTitle {
+  margin-top: var(--space-4);
+}
+
+.sectionNote {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  color: var(--color-ink-sub);
+}
+
 .empty {
   display: flex;
   flex-direction: column;

@@ -21,6 +21,8 @@ import org.hibernate.type.SqlTypes;
 
 /**
  * 스터디 = 하루 한 번의 모임 (DATA-MODEL 4장, PRD 4.2). 일정과 장소를 이 행에 둔다.
+ * 비대면 상시 공부방(PRD 4.15 v0.40)은 날짜 없이 닫힐 때까지 열려 있다. 시작 시각에는 연 시각을 두고, 진행 시간과 정원은
+ * 비운다({@link #isAlwaysOpen}).
  * 입력 검증(범위·단위·시각)은 만들기 전에 끝낸다. 이 클래스는 받은 값을 그대로 담는다.
  */
 @Entity
@@ -73,19 +75,22 @@ public class Study {
     @Column(name = "meeting_service", length = 20)
     private String meetingService;
 
+    /** 시작 시각. 상시 공부방은 연 시각이다. */
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
 
+    /** 진행 시간(분). 상시 공부방이면 {@code null} 이다. */
     @JdbcTypeCode(SqlTypes.SMALLINT)
-    @Column(name = "duration_min", nullable = false)
-    private int durationMin;
+    @Column(name = "duration_min")
+    private Integer durationMin;
 
     @Column(name = "session_date", nullable = false)
     private LocalDate sessionDate;
 
+    /** 정원(주최자 포함). 상시 공부방이면 {@code null} 이고 정원이 없다. */
     @JdbcTypeCode(SqlTypes.TINYINT)
-    @Column(nullable = false)
-    private int capacity;
+    @Column
+    private Integer capacity;
 
     @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "min_attendance_rate")
@@ -195,6 +200,53 @@ public class Study {
     }
 
     /**
+     * 비대면 상시 공부방을 연다 (PRD 4.15). 시작 시각은 지금, 세션 날짜는 그 KST 날짜이고, 진행 시간·정원·입장 기준은 없다.
+     * 주최자를 참여자로 넣는 것은 호출한 쪽이 한다.
+     *
+     * @param sessionDate {@code now} 의 KST 날짜
+     */
+    public static Study openAlwaysOpen(
+            long hostId,
+            String title,
+            String description,
+            String topicCode,
+            Meeting meeting,
+            Set<String> targetJobCodes,
+            LocalDate sessionDate,
+            Instant now) {
+        Study study = new Study();
+        study.hostId = hostId;
+        study.kind = StudyKind.ONLINE;
+        study.title = title;
+        study.description = description;
+        study.topicCode = topicCode;
+        study.targetJobCodes = new LinkedHashSet<>(targetJobCodes);
+        study.meetingUrl = meeting.url();
+        study.meetingService = meeting.service();
+        study.startAt = now;
+        study.sessionDate = sessionDate;
+        study.status = StudyStatus.ACTIVE;
+        study.createdAt = now;
+        study.updatedAt = now;
+        return study;
+    }
+
+    /** 비대면 상시 공부방인가 (PRD 4.15). 날짜를 정해 만든 v0.40 전 비대면은 아니다. */
+    public boolean isAlwaysOpen() {
+        return kind == StudyKind.ONLINE && durationMin == null;
+    }
+
+    /** 끝나는 시각(시작 + 진행 시간). 상시 공부방은 끝이 없어 {@code null} 이다. */
+    public Instant getEndsAt() {
+        return durationMin == null ? null : startAt.plusSeconds(durationMin * 60L);
+    }
+
+    /** {@code activeCount} 명(주최자 포함)이 참여 중일 때 정원이 찼는가. 정원이 없는 상시 공부방은 차지 않는다. */
+    public boolean isFull(long activeCount) {
+        return capacity != null && activeCount >= capacity;
+    }
+
+    /**
      * 주최자를 바꾼다 (승계). 일정·장소·입장 기준 등 설정은 그대로 둔다 (PRD 4.13A). 참여자 행과 이력은 호출한 쪽이
      * 정리한다.
      */
@@ -226,7 +278,7 @@ public class Study {
         this.updatedAt = now;
     }
 
-    /** 비대면 회의 링크를 바꾼다 (PRD 4.2: 언제든). 대면인지 검사는 호출한 쪽이 끝냈다. */
+    /** 비대면 회의 링크를 바꾼다 (PRD 4.2·4.15). 언제 바꿀 수 있는지와 대면인지 검사는 호출한 쪽이 끝냈다. */
     public void changeMeeting(Meeting meeting, Instant now) {
         this.meetingUrl = meeting.url();
         this.meetingService = meeting.service();
@@ -256,7 +308,7 @@ public class Study {
         updatedAt = now;
     }
 
-    /** 종료한다 (PRD 4.14, 세션 날짜 다음날 00:00 KST). 진행 중인 스터디만 종료할 수 있다. */
+    /** 종료한다 (PRD 4.14 세션 날짜 다음날 00:00 KST, 상시 공부방은 주최자가 닫을 때 4.15). 진행 중인 스터디만 종료할 수 있다. */
     public void end(Instant now) {
         if (status != StudyStatus.ACTIVE) {
             throw new IllegalStateException("진행 중인 스터디만 종료할 수 있습니다");
@@ -322,7 +374,8 @@ public class Study {
         return startAt;
     }
 
-    public int getDurationMin() {
+    /** 상시 공부방이면 {@code null}. */
+    public Integer getDurationMin() {
         return durationMin;
     }
 
@@ -330,7 +383,8 @@ public class Study {
         return sessionDate;
     }
 
-    public int getCapacity() {
+    /** 상시 공부방이면 {@code null}. */
+    public Integer getCapacity() {
         return capacity;
     }
 

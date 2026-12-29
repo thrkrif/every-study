@@ -15,7 +15,11 @@ const REVALIDATE_SECONDS = 60;
 const SITE_NAME = "모두의 스터디";
 const FALLBACK: Metadata = { title: `스터디 | ${SITE_NAME}` };
 
-type PreviewSource = Pick<StudyDetail, "title" | "kind" | "startAt" | "status">;
+type PreviewSource = Pick<
+  StudyDetail,
+  "title" | "kind" | "startAt" | "status"
+> &
+  Partial<Pick<StudyDetail, "alwaysOpen">>;
 
 export function previewMetadata(study: PreviewSource): Metadata {
   const venue = study.kind === "ONLINE" ? "비대면" : "대면";
@@ -25,7 +29,11 @@ export function previewMetadata(study: PreviewSource): Metadata {
       : study.status === "ENDED"
         ? " · 끝남"
         : "";
-  const description = `${formatLongWhen(study.startAt)} · ${venue}${state}`;
+  // 상시 공부방은 날짜가 없어 "언제든 열려 있음"을 쓴다 (PRD 4.15)
+  const when = study.alwaysOpen
+    ? "언제든 열려 있음"
+    : formatLongWhen(study.startAt);
+  const description = `${when} · ${venue}${state}`;
   return {
     title: `${study.title} | ${SITE_NAME}`,
     description,

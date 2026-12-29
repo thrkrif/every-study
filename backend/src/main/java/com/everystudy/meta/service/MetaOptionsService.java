@@ -56,7 +56,8 @@ public class MetaOptionsService {
                                         List.copyOf(service.hosts()),
                                         service.retired()))
                                 .toList(),
-                        online.openableDays()));
+                        online.openableDays(),
+                        online.recentEntryDays()));
     }
 
     /** 권역을 화면 순서로 두되, 묶음이 있는 권역은 그 묶음이 처음 나온 자리에 묶음의 {@code children} 으로 모은다. */

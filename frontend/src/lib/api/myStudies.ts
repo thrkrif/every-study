@@ -11,10 +11,15 @@ export type MyStudy = {
   kind: "OFFLINE" | "ONLINE";
   /** 권역. 비대면이면 null */
   districtCode: string | null;
+  /** 상시 공부방은 연 시각 */
   startAt: string;
-  durationMin: number;
-  capacity: number;
+  /** 상시 공부방이면 null */
+  durationMin: number | null;
+  /** 상시 공부방이면 null */
+  capacity: number | null;
   memberCount: number;
+  /** 비대면 상시 공부방인가 (PRD 4.15). 닫힐 때까지 다가오는 목록에 있다 */
+  alwaysOpen: boolean;
   status: "ACTIVE" | "ENDED" | "CANCELLED";
   role: MyRole;
 };

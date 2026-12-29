@@ -103,7 +103,8 @@ class StudyQueryIntegrationTest extends IntegrationTestSupport {
                             String.format("""
                     {"nextCursor": null, "items": [{"id": %d, "kind": "OFFLINE", "title": "모각코", "topicCode": "DEVELOPMENT",
                      "districtCode": "BUSAN", "meetingService": null,
-                     "startAt": "%s", "durationMin": 120, "capacity": 4, "memberCount": 2, "recruiting": true,
+                     "startAt": "%s", "durationMin": 120, "capacity": 4, "memberCount": 2,
+                     "alwaysOpen": false, "recentEntrantCount": null, "recruiting": true,
                      "joinClosesAt": "%s",
                      "targetJobCodes": ["IT", "PUBLIC"],
                      "entryCriteria": {"minAttendanceRate": 70},

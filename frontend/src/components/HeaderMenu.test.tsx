@@ -103,6 +103,13 @@ describe("HeaderMenu", () => {
     expect(push).toHaveBeenCalledWith("/");
   });
 
+  it("회원에게 건의하기 링크를 보여 준다", async () => {
+    renderMenu();
+    expect(
+      await screen.findByRole("link", { name: "건의하기" }),
+    ).toHaveAttribute("href", "/me/feedback");
+  });
+
   it("운영자에게만 운영 링크를 보여 준다", async () => {
     const first = renderMenu();
     await screen.findByRole("link", { name: "마이페이지" });

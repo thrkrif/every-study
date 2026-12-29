@@ -20,7 +20,9 @@ class OnlineMeetingPropertiesTest {
                     new OnlineMeetingProperties.MeetingService(
                             "GOOGLE_MEET", "구글 미트", List.of("meet.google.com"), true)),
             10,
-            6);
+            6,
+            7,
+            20);
 
     @ParameterizedTest(name = "{0} → {1}")
     @CsvSource({

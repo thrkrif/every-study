@@ -51,9 +51,12 @@ class SecurityConfig {
         "/error",
     };
 
-    /** 비회원에게도 여는 조회 경로 (API 권한 표의 "공개"). 하나씩 적는다. */
+    /**
+     * 비회원에게도 여는 조회 경로 (API 권한 표의 "공개"). 하나씩 적는다. 상시 공부방 목록({@code /studies/always-open},
+     * PRD 4.15)은 {@code {id}} 자리에도 맞지만 따로 적어 둔다.
+     */
     private static final String[] PUBLIC_READ_PATHS = {
-        "/api/v1/studies", "/api/v1/studies/{id}", "/api/v1/users/{id}",
+        "/api/v1/studies", "/api/v1/studies/always-open", "/api/v1/studies/{id}", "/api/v1/users/{id}",
     };
 
     @Bean

@@ -1,9 +1,9 @@
 ---
 status: draft
-version: "0.51"
+version: "0.53"
 based_on:
-  - docs/PRD.md@0.38
-  - docs/ARCHITECTURE.md@0.35
+  - docs/PRD.md@0.40
+  - docs/ARCHITECTURE.md@0.37
 covers:
   - backend/src/main/java/com/everystudy/user/**
   - backend/src/main/java/com/everystudy/auth/**
@@ -12,6 +12,7 @@ covers:
   - backend/src/main/java/com/everystudy/notification/**
   - backend/src/main/java/com/everystudy/trust/**
   - backend/src/main/java/com/everystudy/attendance/**
+  - backend/src/main/java/com/everystudy/feedback/**
   - backend/src/main/java/com/everystudy/common/audit/**
   - backend/src/main/resources/db/migration/**
 ---
@@ -49,7 +50,7 @@ user ── social_account, refresh_token, user_activity_day, notification_setti
  │     └─ checkin, attendance_event ── appeal
  │
  ├─ user_trust_summary, host_penalty_event, user_sanction
- └─ report, block, notification_outbox, audit_log
+ └─ report, block, feedback, notification_outbox, audit_log
 ```
 
 ## 3. 회원
@@ -120,7 +121,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 ## 4. 스터디
 
 ### `study`
-하루 한 번의 모임이므로 일정과 장소를 이 테이블에 둔다 (ARCHITECTURE 5장).
+하루 한 번의 모임이므로 일정과 장소를 이 테이블에 둔다 (ARCHITECTURE 5장). 비대면 상시 공부방(PRD 4.15 v0.40)은 날짜 없이 닫힐 때까지 열려 있어 `duration_min`·`capacity`가 `NULL`이다. 둘이 `NULL`이면 상시 공부방이다(따로 표시 열을 두지 않는다).
 
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
@@ -136,10 +137,10 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 | latitude, longitude | DECIMAL(9,6) NULL | 체크인 거리 계산 기준. 비대면은 `NULL` |
 | meeting_url | VARCHAR(500) NULL | 비대면 회의 링크. 대면은 `NULL`. 참여자에게만 내준다 (API 4장) |
 | meeting_service | VARCHAR(20) NULL | 회의 서비스 코드(`DISCORD`/`ZOOM`/`ZEP`. `GOOGLE_MEET`은 PRD v0.37 전에 만든 스터디에만 있다). 개설·링크 수정 때 링크의 호스트로 정해 저장한다(나중에 허용 호스트 설정이 바뀌어도 표시가 흔들리지 않게). 누구나 본다. 대면은 `NULL` |
-| start_at | DATETIME(6) | 시작 시각 (UTC) |
-| duration_min | SMALLINT | 진행 시간(분). 최대 720(12시간)이고 자정을 넘겨도 된다 (PRD 4.2 v0.36) |
-| session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다 |
-| capacity | TINYINT | 정원 (주최자 포함). 범위는 PRD 4.14(대면 2~6, 비대면 2~10, 상한은 설정값) |
+| start_at | DATETIME(6) | 시작 시각 (UTC). 상시 공부방은 연 시각이다. 그래서 "시작한 스터디"를 보는 조건(신고 대상 검사 등)은 상시 공부방을 연 때부터 시작한 것으로 본다 (PRD 4.15) |
+| duration_min | SMALLINT NULL | 진행 시간(분). 최대 720(12시간)이고 자정을 넘겨도 된다 (PRD 4.2 v0.36). 상시 공부방은 `NULL` (V31) |
+| session_date | DATE | `start_at`의 **KST 날짜**. 종료 처리와 목록 조회에 쓴다. 일정을 수정하면(PRD 4.2, 주최자 혼자일 때만) 같은 트랜잭션에서 다시 계산한다. 상시 공부방은 연 날이다 |
+| capacity | TINYINT NULL | 정원 (주최자 포함). 범위는 PRD 4.14(대면 2~6, v0.40 전 비대면 2~10, 상한은 설정값). 상시 공부방은 `NULL`(정원 없음, V31) |
 | min_attendance_rate | TINYINT NULL | 입장 기준: 최소 출석률(%). `NULL`이면 기준 없음. 비대면은 늘 `NULL`(PRD 4.2, v0.35) |
 | status | VARCHAR(10) | `ACTIVE` / `ENDED` / `CANCELLED` (PRD 4.14) |
 | cancel_reason | VARCHAR(20) NULL | `HOST_LEFT`(주최자만 남고 포기), `OPERATOR`(강제 종료, T-054) |
@@ -148,15 +149,17 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 | ended_at | DATETIME(6) NULL | 종료 처리 시각 |
 | created_at, updated_at | DATETIME(6) | |
 
-- "모집 중 / 마감"은 저장하지 않는다. `status='ACTIVE'`, 체크인 오픈 전(비대면은 끝나는 시각 전), 현재 참여자 수 < `capacity`로 **계산**한다 (ARCHITECTURE 4.2, PRD 4.14).
+- "모집 중 / 마감"은 저장하지 않는다. `status='ACTIVE'`, 체크인 오픈 전(비대면은 끝나는 시각 전), 현재 참여자 수 < `capacity`로 **계산**한다 (ARCHITECTURE 4.2, PRD 4.14). 상시 공부방은 `ACTIVE`면 늘 모집 중이다.
 - 인덱스
-  - `(status, district_code, start_at)` 목록 탐색. 목록은 늘 `status = ACTIVE AND start_at > 현재`(비대면은 끝나는 시각 > 현재, 열려 있는 동안 보이게, PRD 4.14 v0.35)로 시작하고 지역은 권역 코드로 거른다 (API 4장). 진행 방식을 고르지 않으면 비대면을 함께 넣으려고 `kind = 'ONLINE' OR district_code IN (…)`로 묶는다(T-086). 이 OR 때문에 지역 조건은 인덱스 범위가 아니라 거르기로 쓰이지만, 시작 전 `ACTIVE` 스터디만 보므로 소규모(ARCHITECTURE 1장)에서는 충분하다. 느려지면 진행 방식별 두 질의의 합으로 나눈다 날짜 조건(`date`)도 `session_date` 대신 `start_at` 구간(그날 KST 0시 이상, 다음 날 0시 미만)으로 걸어 이 인덱스를 그대로 쓴다
+  - `(status, district_code, start_at)` 목록 탐색. 날짜 목록은 상시 공부방을 빼고(`duration_min IS NOT NULL`) 늘 `status = ACTIVE AND start_at > 현재`(비대면은 끝나는 시각 > 현재, 열려 있는 동안 보이게, PRD 4.14 v0.35)로 시작하고 지역은 권역 코드로 거른다 (API 4장). 진행 방식을 고르지 않으면 비대면을 함께 넣으려고 `kind = 'ONLINE' OR district_code IN (…)`로 묶는다(T-086). 이 OR 때문에 지역 조건은 인덱스 범위가 아니라 거르기로 쓰이지만, 시작 전 `ACTIVE` 스터디만 보므로 소규모(ARCHITECTURE 1장)에서는 충분하다. 느려지면 진행 방식별 두 질의의 합으로 나눈다 날짜 조건(`date`)도 `session_date` 대신 `start_at` 구간(그날 KST 0시 이상, 다음 날 0시 미만)으로 걸어 이 인덱스를 그대로 쓴다
+  - 상시 공부방 목록(`GET /studies/always-open`)은 `status = 'ACTIVE' AND kind = 'ONLINE' AND duration_min IS NULL`을 읽고 최근 입장 인원(`study_member.last_entered_at`)으로 정렬한다. 상한 개수(설정값)까지라 따로 인덱스를 두지 않는다
   - `(host_id, status)` 주최 스터디 조회. 내 스터디 목록(`GET /me/studies`)은 `study_member (user_id, status)`에서 시작해 `study`로 조인한다
   - `(status, session_date)` 종료 처리 작업 (`ACTIVE`이고 `session_date`가 오늘(KST) 이전)
   - `(status, judged_at, start_at)` 출석 판정 작업
 - `CHECK` (진행 방식, PLAN T-084): `kind = 'OFFLINE'`이면 `district_code`·장소 열이 모두 있고 `meeting_url`·`meeting_service`가 없다. `kind = 'ONLINE'`이면 그 반대다.
 - `CHECK` (v0.35, V29 `ck_study_online_no_entry_criteria`): `kind = 'ONLINE'`이면 `min_attendance_rate IS NULL`. V29가 이전 비대면의 값을 비웠다.
-- `CHECK`: `capacity BETWEEN 2 AND 6`은 쓰지 않는다. 상한이 설정값이라 DB 제약이 아니라 애플리케이션에서 검사한다 (PRD 4.14). 하한 2만 `CHECK (capacity >= 2)`로 둔다.
+- `CHECK`: `capacity BETWEEN 2 AND 6`은 쓰지 않는다. 상한이 설정값이라 DB 제약이 아니라 애플리케이션에서 검사한다 (PRD 4.14). 하한 2만 `CHECK (capacity >= 2)`로 둔다(`NULL`이면 통과).
+- `CHECK` (v0.40, V31 `ck_study_always_open`): `duration_min`과 `capacity`는 함께 비거나 함께 차고, 비우는 것은 `kind = 'ONLINE'`뿐이다. 이미 날짜를 정해 만든 비대면은 값이 그대로라 원래 규칙대로 끝난다.
 
 ### `study_target_job`
 | 컬럼 | 타입 | 설명 |
@@ -176,6 +179,7 @@ WHERE activity_date > DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00')) - IN
 | joined_at | DATETIME(6) | 참여 확정 시각 |
 | left_at | DATETIME(6) NULL | |
 | cancel_type | VARCHAR(10) NULL | 나갈 때 판정: `EARLY`(사전) / `LATE`(직전). 기준 시간은 PRD 4.6. 비대면과 `KICKED`는 `NULL` |
+| last_entered_at | DATETIME(6) NULL | 마지막으로 회의방 들어가기를 누른 시각 (PRD 4.15, V31). 상시 공부방의 최근 입장 인원 = `status = 'ACTIVE' AND last_entered_at >= 지금 - 설정 일수`인 행 수. 들어갈 때마다 쌓지 않고 마지막 시각만 둔다(개인정보를 적게). 대면은 늘 `NULL` |
 
 - `UNIQUE (study_id, user_id)` (ADR-0004 이중 방어선). **주최자도 `study_member`에 `ACTIVE`로 들어간다.** 정원 계산과 채팅 권한을 한 규칙으로 처리하기 위해서다. 주최자 여부는 `study.host_id`로 판단한다.
 - 나간 뒤 다시 신청하면 같은 행을 `ACTIVE`로 되돌린다 (재신청 허용, 확정). 나간 이력은 `attendance_event`에 남아 있다(대면만. 비대면은 남기지 않는다).
@@ -405,6 +409,7 @@ PK `(user_id, channel)`, `enabled BOOLEAN`, `updated_at DATETIME(6)`. 행이 없
 | created_at | DATETIME(6) | |
 
 - 방을 닫을 때(스터디가 끝나는 시각이 지나 닫기 작업이 닫을 때(T-108), 또는 `StudyEnded`·`StudyCancelled`) `status=CLOSED`, `closed_at`, `purge_after = closed_at + 보관 기간`을 같은 트랜잭션에서 기록하고, 이미 닫힌 방은 그대로 둔다. 삭제 작업은 방 하나에서 한 번에 상한 건수만 지우고, 메시지가 없어지면 공지·읽음 위치도 지운 뒤 `purged_at`을 남긴다 (T-049).
+- 비대면 상시 공부방은 끝이 없어 방이 열려 있는 동안에도 **보낸 지 보관 기간(PRD 4.15, 설정 `everystudy.chat.always-open-retention`)이 지난 메시지**를 같은 삭제 작업이 방마다 상한 건수씩 지운다. 공지·읽음 위치는 그대로 둔다. 읽음 위치는 메시지 `id`라 앞쪽 메시지가 지워져도 안 읽은 수 계산이 맞다.
 - 인덱스 `(room_id, id)`. 이전 대화 조회는 `id < before`를 최근 순으로 읽는다. 삭제 작업은 `chat_room.purge_after <= now AND purged_at IS NULL`인 방의 메시지를 상한 건수씩 지운다.
 
 ### `chat_notice`
@@ -433,6 +438,18 @@ PK `(room_id, user_id)`, `last_read_message_id BIGINT`. "읽지 않음" 개수�
 - **강제 종료 (T-054)**: 운영자 강제 종료는 `study`를 `CANCELLED`(`cancel_reason=OPERATOR`)로 바꾸고 대기 행을 지우며 참여자·대기자에게 `STUDY_CANCELLED` 알림을 보낸다. 참여자의 `VOIDED`는 여기서 남기지 않고 체크인 마감 뒤 판정 작업(T-031)이 남긴다. 예약 알림 취소와 채팅방 폐쇄는 `StudyCancelled`를 받은 쪽이 한다. 이미 운영자가 강제 종료한 스터디에 다시 부르면 아무것도 하지 않는다.
 - 메시지 신고 시점에 내용 사본을 남기지는 않는다. 보관 기간 안에 처리한다 (PRD 4.14 "신고 대응용 보관"). 인덱스 `(status, created_at)`.
 
+### `feedback` (PLAN T-134, PRD 4.10 v0.39)
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| id | BIGINT PK | |
+| user_id | BIGINT FK | 보낸 회원 |
+| content | VARCHAR(1000) | 의견 내용. 앞뒤 공백을 지우고 줄바꿈을 `\n`으로 맞춰 저장한다 |
+| created_at | DATETIME(6) | |
+
+- 소속 모듈은 `feedback`이다. 회원이 최근 24시간에 남긴 행이 `everystudy.feedback.daily-limit`(5)개면 거부한다(`429 RATE_LIMITED`). 그래서 인덱스 `(user_id, created_at)`.
+- 바꾸거나 지우지 않는다. 탈퇴해도 행은 둔다(회원 번호와 내용뿐이고 서비스 개선 기록이다). 내용에 개인정보가 있을 수 있어 로그에 남기지 않는다.
+- 저장이 커밋되면 운영자에게 디스코드로 알린다(ARCHITECTURE 3장 `AFTER_COMMIT`). 알림이 빠져도 행은 남는다.
+
 ### `block`
 PK `(blocker_id, blocked_id)`, `created_at`. 채팅 메시지 숨김용 최소 기능 (PRD 4.12). 소속 모듈은 `chat`이고 차단·해제는 멱등이다 (T-046).
 
@@ -460,8 +477,9 @@ PK `(blocker_id, blocked_id)`, `created_at`. 채팅 메시지 숨김용 최소 �
 | 알림 워커 | `notification_outbox.status='PENDING' AND next_attempt_at <= now`. `expires_at < now`인 건은 발송하지 않고 취소 |
 | 출석 판정 (주최자 미도착 무효 + 노쇼 후보, PLAN X-30) | `study.kind = 'OFFLINE' AND study.judged_at IS NULL AND start_at + (체크인 마감) < now`(상태 무관, 비대면은 대상 아님 v0.35). 파투면 참여자 `VOIDED`, 주최자 `checkin`이 없으면 `voided_at` 기록과 참여자 `VOIDED`, 있으면 미체크인 참여자 `NO_SHOW_CANDIDATE`. 끝나면 `judged_at` 기록 |
 | 이의 기간 경과 확정 | `NO_SHOW_CANDIDATE`이고 이의 없는 채 기간 경과 |
-| 스터디 종료 처리 | `study.status='ACTIVE' AND session_date < 오늘(KST) AND start_at + duration_min분 <= 지금` (세션 날짜 다음날 00:00, 자정을 넘겨 진행 중이면 끝나는 시각 뒤) |
+| 스터디 종료 처리 | `study.status='ACTIVE' AND session_date < 오늘(KST) AND start_at + duration_min분 <= 지금` (세션 날짜 다음날 00:00, 자정을 넘겨 진행 중이면 끝나는 시각 뒤). 상시 공부방은 `duration_min`이 `NULL`이라 대상이 아니다 |
 | 채팅 보관 만료 삭제 | `chat_room.purge_after <= now AND purged_at IS NULL` |
+| 상시 공부방 채팅 정리 | `chat_room.status = 'OPEN'`이고 스터디가 상시 공부방인 방의 `chat_message.created_at < now - 보관 기간` (PRD 4.15) |
 | 토큰 정리 | `refresh_token.expires_at < now` |
 | 하루 활동 기록 정리 | `user_activity_day.activity_date < 오늘(KST) - 보관 일수` |
 

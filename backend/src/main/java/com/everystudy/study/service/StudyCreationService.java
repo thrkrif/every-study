@@ -72,22 +72,39 @@ public class StudyCreationService {
             throw new InvalidInputException(violations);
         }
 
-        Study study = studies.save(Study.open(
+        Study study = studies.save(
+                command.kind() == StudyKind.ONLINE
+                        ? alwaysOpen(hostId, command, now)
+                        : Study.open(
+                                hostId,
+                                command.title(),
+                                command.description(),
+                                command.topicCode(),
+                                venueOf(command),
+                                command.targetJobCodes(),
+                                command.startAt(),
+                                command.durationMin(),
+                                StudyCreationRules.sessionDate(command.startAt()),
+                                command.capacity(),
+                                command.entryCriteria(),
+                                now));
+        members.save(StudyMember.join(study.getId(), hostId, now));
+        events.publishEvent(new StudyCreated(study.getId(), hostId));
+        return study.getId();
+    }
+
+    /** 비대면은 날짜·정원 없이 지금 여는 상시 공부방이다 (PRD 4.15). 시작 시각은 지금, 세션 날짜는 오늘(KST)이다. */
+    private Study alwaysOpen(long hostId, CreateStudyCommand command, Instant now) {
+        String url = command.meetingUrl();
+        return Study.openAlwaysOpen(
                 hostId,
                 command.title(),
                 command.description(),
                 command.topicCode(),
-                venueOf(command),
+                new Study.Meeting(url, online.serviceOf(url).orElseThrow()),
                 command.targetJobCodes(),
-                command.startAt(),
-                command.durationMin(),
-                StudyCreationRules.sessionDate(command.startAt()),
-                command.capacity(),
-                command.entryCriteria(),
-                now));
-        members.save(StudyMember.join(study.getId(), hostId, now));
-        events.publishEvent(new StudyCreated(study.getId(), hostId));
-        return study.getId();
+                StudyCreationRules.sessionDate(now),
+                now);
     }
 
     private Study.Venue venueOf(CreateStudyCommand command) {

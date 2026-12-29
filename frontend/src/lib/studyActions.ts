@@ -76,15 +76,19 @@ export const KICKED_TEXT =
  * 버튼 결정. `myState` 와 시각으로 정한다. 모집 중 여부는 서버가 준 `recruiting` 을 따른다
  * (신청 마감 `joinClosesAt` 전 + 정원 여유). 대기는 신청 마감 전의 정원이 찬 스터디에서만 된다 (PRD 4.14).
  * 비대면은 열린 공부방이라 시작 뒤에도 끝나기 전이면 참여·나가기가 된다 (PRD 4.4 항목 6, v0.35).
+ * 상시 공부방은 신청 마감(`joinClosesAt`)과 정원이 없어(null) 닫힐 때까지 늘 참여할 수 있고 대기가 없다 (PRD 4.15).
  */
 export function actionOf(context: ActionContext): StudyAction {
   const { study, now } = context;
   const online = study.kind === "ONLINE";
   const started = new Date(study.startAt).getTime() <= now.getTime();
   const applicationOpen =
+    study.joinClosesAt === null ||
     now.getTime() < new Date(study.joinClosesAt).getTime();
 
   if (study.status !== "ACTIVE") {
+    if (study.alwaysOpen)
+      return { kind: "none", text: "다른 공부방을 둘러보세요." };
     return {
       kind: "none",
       text:
@@ -140,7 +144,7 @@ export function actionOf(context: ActionContext): StudyAction {
   }
 
   // myState NONE
-  const full = study.memberCount >= study.capacity;
+  const full = study.capacity !== null && study.memberCount >= study.capacity;
   if (!applicationOpen) return { kind: "none", text: "신청이 마감됐어요." };
   if (full) {
     return { kind: "wait", note: "정원이 찼어요.\n자리가 나면 알려 드려요." };
@@ -425,16 +429,50 @@ export function kickErrorText(error: unknown): string {
 /**
  * 주최자가 스터디를 취소할 수 있는가: 나 말고 참여자가 없고, 나가면 파투되는 때(대면은 시작 전, 비대면은 끝나기 전).
  * 서버는 주최자 나가기로 처리한다 (PRD 4.13A, API 4장). 관리 화면의 "스터디 취소"와 상세의 버튼 이름에 쓴다.
+ * 상시 공부방은 참여자가 있어도 "공부방 닫기"로 닫으므로 여기서는 늘 `false` 다 (PRD 4.15, `canCloseRoom`).
  */
 export function canCancelStudy(
   study: Pick<
     StudyDetail,
-    "myState" | "memberCount" | "status" | "kind" | "joinClosesAt" | "startAt"
+    | "myState"
+    | "memberCount"
+    | "status"
+    | "kind"
+    | "joinClosesAt"
+    | "startAt"
+    | "alwaysOpen"
   >,
   now: Date,
 ): boolean {
+  if (study.alwaysOpen) return false;
   if (study.myState !== "HOST" || study.memberCount > 1) return false;
   if (study.status !== "ACTIVE") return false;
   const until = study.kind === "ONLINE" ? study.joinClosesAt : study.startAt;
-  return now.getTime() < new Date(until).getTime();
+  return until !== null && now.getTime() < new Date(until).getTime();
+}
+
+/** 주최자가 상시 공부방을 닫을 수 있는가: 진행 중이면 참여자가 있어도 언제든 (PRD 4.15) */
+export function canCloseRoom(
+  study: Pick<StudyDetail, "myState" | "status" | "alwaysOpen">,
+): boolean {
+  return (
+    study.alwaysOpen && study.myState === "HOST" && study.status === "ACTIVE"
+  );
+}
+
+/** 공부방 닫기 실패를 한 문장으로 (API 4장 `POST /studies/{id}/close`) */
+export function closeRoomErrorText(error: unknown): string {
+  if (!(error instanceof ApiError)) return "잠시 뒤 다시 시도해 주세요.";
+  switch (error.code) {
+    case "STUDY_CLOSED":
+      return "이미 닫힌 공부방이에요.";
+    case "FORBIDDEN":
+      return "주최자만 닫을 수 있어요.";
+    case "LOCK_TIMEOUT":
+      return "요청이 몰렸어요.\n한 번 더 눌러 주세요.";
+    case "NETWORK_ERROR":
+      return "연결이 불안정해요.\n잠시 뒤 다시 시도해 주세요.";
+    default:
+      return "잠시 뒤 다시 시도해 주세요.";
+  }
 }

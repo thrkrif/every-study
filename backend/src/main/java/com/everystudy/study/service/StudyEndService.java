@@ -19,7 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 스터디 종료 처리 (PRD 4.14, ARCHITECTURE 4.7, PLAN T-030). 세션 날짜(KST) 다음날 00:00 이 지나고 끝나는 시각(시작 +
- * 진행 시간)도 지난 {@code ACTIVE} 스터디를
+ * 진행 시간)도 지난 {@code ACTIVE} 스터디를 (상시 공부방은 끝이 없어 빠진다, PRD 4.15)
  * {@code ENDED} 로 바꾸고, 남은 대기 행을 지우고(PLAN X-16), {@link StudyEnded} 를 발행한다.
  *
  * <p>스터디마다 별도 트랜잭션에서 {@code study} 행 락을 잡고 조건을 다시 확인한다(ADR-0004 결정 1). 그래서 재실행·동시 실행에
@@ -79,7 +79,8 @@ public class StudyEndService {
         if (study == null
                 || study.getStatus() != StudyStatus.ACTIVE
                 || !study.getSessionDate().isBefore(today)
-                || now.isBefore(StudyTimeline.endsAt(study.getStartAt(), study.getDurationMin()))) {
+                || study.isAlwaysOpen()
+                || now.isBefore(study.getEndsAt())) {
             return false;
         }
         study.end(time.now());

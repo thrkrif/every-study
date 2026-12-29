@@ -20,6 +20,7 @@ const META = {
   online: {
     capacityMax: 10,
     openableDays: 6,
+    recentEntryDays: 7,
     meetingServices: [
       {
         code: "DISCORD",
@@ -235,7 +236,7 @@ describe("StudyDetailView", () => {
       "online",
     );
     expect(
-      screen.queryByRole("link", { name: "회의 들어가기" }),
+      screen.queryByRole("link", { name: "회의방 들어가기" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "카카오맵에서 보기" }),
@@ -261,7 +262,7 @@ describe("StudyDetailView", () => {
     });
     renderDetail("1");
 
-    const link = await screen.findByRole("link", { name: "회의 들어가기" });
+    const link = await screen.findByRole("link", { name: "회의방 들어가기" });
     expect(link).toHaveAttribute("href", "https://zoom.us/j/1");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -563,6 +564,117 @@ describe("StudyDetailView", () => {
       ).not.toBeInTheDocument();
     });
 
+    describe("비대면 상시 공부방 (PRD 4.15 v0.40)", () => {
+      // 어제 열었고 정원·진행 시간·신청 마감이 없다
+      const ALWAYS_OPEN = {
+        ...DETAIL,
+        kind: "ONLINE",
+        place: null,
+        districtCode: null,
+        meetingService: "DISCORD",
+        meetingUrl: "https://discord.gg/room",
+        startAt: "2026-11-17T03:00:00Z",
+        durationMin: null,
+        sessionDate: "2026-11-17",
+        capacity: null,
+        alwaysOpen: true,
+        recentEntrantCount: 3,
+        checkinOpensAt: null,
+        checkinClosesAt: null,
+        joinClosesAt: null,
+        myState: "MEMBER",
+        members: [
+          { userId: 7, nickname: "주최자", trust: newcomer },
+          { userId: 9, nickname: "나", trust: newcomer },
+        ],
+      };
+
+      it("일시·정원 막대 대신 언제든 열려 있다는 것과 최근 입장 인원을 보인다", async () => {
+        mockMember(ALWAYS_OPEN);
+        renderDetail("1");
+
+        expect(
+          (await screen.findAllByText("언제든 열려 있어요")).length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.getAllByText("최근 7일 동안 3명이 회의방에 들어왔어요").length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.getByText("지금 누가 있는지는 회의방에서 볼 수 있어요."),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole("img", { name: /정원/ })).toBeNull();
+      });
+
+      it("회의방 들어가기를 누르면 링크를 열면서 입장을 남긴다", async () => {
+        mockMember(ALWAYS_OPEN, (path, method) =>
+          path === "/studies/1/meeting-entries" && method === "POST"
+            ? new Response(null, { status: 204 })
+            : undefined,
+        );
+        renderDetail("1");
+
+        const links = await screen.findAllByRole("link", {
+          name: "회의방 들어가기",
+        });
+        expect(links[0]).toHaveAttribute("href", "https://discord.gg/room");
+        await userEvent.click(links[0]);
+
+        await waitFor(() =>
+          expect(calls("POST", "/studies/1/meeting-entries")).toHaveLength(1),
+        );
+      });
+
+      it("모르는 사람에게는 자리 수 대신 언제든 들어오고 나갈 수 있다고 안내한다", async () => {
+        mockMember({ ...ALWAYS_OPEN, myState: "NONE", meetingUrl: null });
+        renderDetail("1");
+
+        expect(
+          await screen.findByRole("button", { name: "참여하기" }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText("언제든 들어오고 나갈 수 있어요."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/자리 남았어요/)).toBeNull();
+      });
+
+      it("닫힌 공부방은 열려 있다는 말과 최근 입장 인원 대신 닫혔다고 알린다", async () => {
+        mockMember({ ...ALWAYS_OPEN, status: "ENDED" });
+        renderDetail("1");
+
+        expect(
+          (await screen.findAllByText("닫힌 공부방이에요")).length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.getByText("주최자가 공부방을 닫았어요."),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText("다른 공부방을 둘러보세요."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("언제든 열려 있어요")).toBeNull();
+        expect(screen.queryByText(/회의방에 들어왔어요/)).toBeNull();
+      });
+
+      it("주최자에게는 내보내기 옆에 회의방과 막는 곳이 다르다는 안내를 보인다", async () => {
+        mockMember({
+          ...ALWAYS_OPEN,
+          myState: "HOST",
+          host: { ...DETAIL.host, userId: 9, nickname: "나" },
+          members: [
+            { userId: 9, nickname: "나", trust: newcomer },
+            { userId: 10, nickname: "방해꾼", trust: newcomer },
+          ],
+        });
+        renderDetail("1");
+
+        expect(
+          await screen.findByRole("button", { name: "방해꾼 내보내기" }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText(/회의방에서 방해하면 회의방에서 내보내 주세요/),
+        ).toBeInTheDocument();
+      });
+    });
+
     describe("비대면 열린 공부방 (PRD 4.13·4.14 v0.35)", () => {
       // 00:30 에 시작해 02:30 에 끝난다. 지금(NOW)은 01:00
       const OPEN_ONLINE = {
@@ -585,12 +697,12 @@ describe("StudyDetailView", () => {
         ],
       };
 
-      it("열려 있으면 참여자에게 회의 들어가기가 주요 버튼이고, 주최자 이탈 지표는 보이지 않는다", async () => {
+      it("열려 있으면 참여자에게 회의방 들어가기가 주요 버튼이고, 주최자 이탈 지표는 보이지 않는다", async () => {
         mockMember(OPEN_ONLINE);
         renderDetail("1");
 
         const meeting = await screen.findAllByRole("link", {
-          name: "회의 들어가기",
+          name: "회의방 들어가기",
         });
         expect(
           meeting.some(
@@ -645,8 +757,10 @@ describe("StudyDetailView", () => {
 
         expect(await screen.findByText(/내보냈어요/)).toBeInTheDocument();
         expect(
-          screen.getByText(/회의방에서도 차단해 주세요/),
+          screen.getByText(/회의방에서도 막아 주세요/),
         ).toBeInTheDocument();
+        // 디스코드는 추방하면 같은 링크로 다시 들어올 수 있어 차단을 쓰라고 한다 (PRD 4.13 v0.40)
+        expect(screen.getByText(/'차단'을/)).toBeInTheDocument();
         expect(screen.queryByText(/초대 링크를 새로/)).not.toBeInTheDocument();
         expect(calls("DELETE", "/studies/1/members/10")).toHaveLength(1);
       });

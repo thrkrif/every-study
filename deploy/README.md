@@ -63,7 +63,7 @@ nano .env      # 아래 키를 채운다
 chmod 600 .env
 ```
 
-필요한 키: `APP_DOMAIN`, `ACME_EMAIL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 선택 키는 `BACKEND_HEAP`, `BACKEND_MEM_LIMIT`과 모니터링 키(아래 "모니터링"). 빠진 키가 있으면 `docker compose`가 키 이름을 알려 주고 멈춘다. 로컬과 다른 값(특히 `JWT_SECRET`, `MYSQL_PASSWORD`)을 새로 만들어 쓴다.
+필요한 키: `APP_DOMAIN`, `ACME_EMAIL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `JWT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 선택 키는 `BACKEND_HEAP`, `BACKEND_MEM_LIMIT`, 의견 알림 웹훅 `FEEDBACK_DISCORD_WEBHOOK_URL`(디스코드 의견 채널의 웹후크 주소, 비우면 의견은 저장만 된다)과 모니터링 키(아래 "모니터링"). 빠진 키가 있으면 `docker compose`가 키 이름을 알려 주고 멈춘다. 로컬과 다른 값(특히 `JWT_SECRET`, `MYSQL_PASSWORD`)을 새로 만들어 쓴다.
 
 ## 배포 (내 컴퓨터에서, 저장소 루트)
 

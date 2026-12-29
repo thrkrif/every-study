@@ -33,22 +33,67 @@ export function acceptingServices(
   return services.filter((service) => !service.retired);
 }
 
-/** 서비스를 고르면 회의 링크 칸에 보이는 예시와 링크 받는 방법 (DESIGN 6장 개설) */
-export type MeetingGuide = { placeholder: string; howTo: string };
+/** 그림으로 보여 주는 링크 만들기 한 단계. 그림은 `public/` 아래에 있고 누를 곳을 빨간 네모로 표시했다 */
+export type MeetingGuideStep = {
+  text: string;
+  image: { src: string; width: number; height: number; alt: string };
+};
+
+/**
+ * 서비스를 고르면 회의 링크 칸에 보이는 예시와 링크 받는 방법 (DESIGN 6장 개설).
+ * `steps` 가 있으면 "링크 만드는 방법"을 그림으로 펼쳐 볼 수 있다.
+ */
+export type MeetingGuide = {
+  placeholder: string;
+  howTo: string;
+  steps?: MeetingGuideStep[];
+};
 
 const GUIDES: Record<string, MeetingGuide> = {
   DISCORD: {
     placeholder: "https://discord.gg/초대코드",
     howTo:
-      "디스코드 서버에서 '초대하기'를 눌러 링크를 복사해 주세요. 만료 기간은 '만료되지 않음'으로 두면 좋아요.",
+      "공부방으로 쓸 채널의 초대 링크를 잔여 유효 기간 '만료되지 않음'으로 만들어 넣어 주세요. 그대로 두면 정해진 기간(지금은 30일)이 지나 링크가 만료되고, 그 뒤로는 아무도 들어오지 못해요.",
+    // 디스코드 화면 이름을 그대로 쓴다 (2026-12-29 사용자가 보낸 화면)
+    steps: [
+      {
+        text: "공부방으로 쓸 채널 이름 옆 톱니바퀴(채널 편집)를 눌러요.",
+        image: {
+          src: "/guides/discord/1-channel-settings.webp",
+          width: 644,
+          height: 222,
+          alt: "디스코드 채널 목록에서 공부방 채널 옆 톱니바퀴 아이콘에 빨간 네모 표시",
+        },
+      },
+      {
+        text: "왼쪽에서 '초대'를 누르고, 오른쪽 문장의 '만들기'를 눌러요.",
+        image: {
+          src: "/guides/discord/2-invites.webp",
+          width: 960,
+          height: 214,
+          alt: "채널 설정의 왼쪽 메뉴 '초대'와 오른쪽 문장의 '만들기'에 빨간 네모 표시",
+        },
+      },
+      {
+        text: "'잔여 유효 기간'을 '만료되지 않음'으로 바꾸고 '새 링크 만들기'를 눌러 나온 링크를 복사해요.",
+        image: {
+          src: "/guides/discord/3-expiry.webp",
+          width: 960,
+          height: 972,
+          alt: "서버 초대 링크 설정 창의 '잔여 유효 기간' 칸에 빨간 네모 표시",
+        },
+      },
+    ],
   },
   ZOOM: {
     placeholder: "https://zoom.us/j/회의번호",
-    howTo: "줌에서 회의를 예약하고 '초대 링크 복사'로 받은 링크를 넣어 주세요.",
+    howTo:
+      "줌의 개인 회의실(PMI) 초대 링크를 넣으면 계속 같은 방을 쓸 수 있어요. 예약한 회의 링크는 나중에 만료될 수 있어요.",
   },
   ZEP: {
     placeholder: "https://zep.us/play/스페이스코드",
-    howTo: "ZEP 스페이스에서 '초대 링크 복사'로 받은 링크를 넣어 주세요.",
+    howTo:
+      "ZEP 스페이스에서 '초대 링크 복사'로 받은 링크를 넣어 주세요. 스페이스 주소는 계속 그대로예요.",
   },
 };
 

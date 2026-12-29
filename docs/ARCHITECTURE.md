@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.35"
+version: "0.37"
 based_on:
-  - docs/PRD.md@0.38
+  - docs/PRD.md@0.40
 covers:
   - backend/src/main/java/com/everystudy/common/**
   - frontend/src/lib/api/**
@@ -38,7 +38,8 @@ covers:
         │                    │
         ▼                    ├─ 카카오/구글 OAuth2 (로그인)
    [MySQL 8]                 ├─ 웹 푸시 (VAPID, 출시 뒤) — 이메일은 쓰지 않음(D-28)
- (Flyway, utf8mb4)           └─ (브라우저가 직접) 카카오맵 JS SDK · 장소 검색
+ (Flyway, utf8mb4)           ├─ 디스코드 웹훅 (새 의견을 운영자에게, PLAN D-37)
+                             └─ (브라우저가 직접) 카카오맵 JS SDK · 장소 검색
 ```
 
 - 프론트와 백엔드는 **별도 배포 단위**다 (PRD 확정). 백엔드 API는 앱 확장을 고려해 프론트에 종속되지 않게 둔다.
@@ -59,6 +60,7 @@ covers:
 | `notification` | 알림 생성·발송(웹 푸시. 이메일은 쓰지 않음), 알림 센터·안 읽은 수, 수신 설정 | 4.5 |
 | `chat` | 채팅방·메시지·읽음·공지·신고/차단, 스터디 종료 시 폐쇄와 메시지 삭제 | 4.12, 4.14 |
 | `admin` | 이의·신고 큐, 신고 조치(스터디 강제 종료, 메시지 삭제, 이용 정지), 제재 해제 (간단한 어드민) | 4.11 |
+| `feedback` | 의견 보내기: 저장, 하루 보낼 수 있는 횟수, 커밋 뒤 운영자에게 디스코드로 알림(`FeedbackNotifier`). 다른 모듈을 참조하지 않는다 | 4.10 |
 | `meta` | 클라이언트용 코드 목록과 설정값(`GET /meta/options`). 다른 모듈의 설정 객체를 읽기만 하고, 다른 모듈은 `meta`를 참조하지 않는다 | 4.1~4.3 |
 | `common` | 시간(`Clock`), 예외·오류 응답, 설정 속성, 로그 마스킹, 요청 추적(traceId), 호출 제한(`ratelimit`, 서버 1대 메모리 고정 시간 창, 한도는 설정 `everystudy.rate-limit.*`), 감사 로그 기록(여러 모듈이 기록하므로 `admin`이 아니라 여기에 둔다). 기능 모듈과 달리 `web/service/domain/repository`로 나누지 않고 역할별 하위 패키지(`time`, `error`, `logging`, `web`, `security`, `code`, `ratelimit`)를 둔다. `security`에는 모든 모듈의 컨트롤러가 받는 로그인 회원 주체(`LoginUser`)가, `code`에는 여러 모듈이 함께 쓰는 고정 목록(직군·지역·주제, DATA-MODEL 1장)과 그 검증 애너테이션이 있다 | |
 
@@ -69,8 +71,8 @@ covers:
 - `common`은 어느 모듈에서나 쓸 수 있고, `common`은 기능 모듈에 의존하지 않는다.
 - 의존이 순환하지 않는다. 방향: `study/attendance → trust`, `* → notification`(공개 서비스 호출), `chat → study`(참여 여부 조회, 이벤트 수신). **`study`는 `chat`을 참조하지 않는다.**
 - 모듈 간 결합은 **도메인 이벤트**로 푼다. 이벤트를 받는 방식은 결과가 함께 커밋돼야 하는지로 나눈다.
-  - **같은 트랜잭션(동기 리스너)**: 비즈니스 변경과 함께 커밋되거나 함께 롤백돼야 하는 반응. `chat`은 `StudyCreated`·`StudyEnded`·`StudyCancelled`를 동기 리스너로 받아 채팅방을 만들고 닫는다. 또 `MemberJoined`·`MemberLeft`·`HostChanged`를 같은 방식으로 받아 입장·나감·새 주최자 시스템 메시지를 남기고, 나가면 커밋 뒤 그 사용자의 방 구독을 끊는다 (T-048).
-  - **`AFTER_COMMIT`**: 유실돼도 되는 반응에만 쓴다 (STOMP 전달, 구독 종료). 커밋 뒤에 실패하면 되돌릴 수 없기 때문이다.
+  - **같은 트랜잭션(동기 리스너)**: 비즈니스 변경과 함께 커밋되거나 함께 롤백돼야 하는 반응. `chat`은 `StudyCreated`·`StudyEnded`·`StudyCancelled`를 동기 리스너로 받아 채팅방을 만들고 닫는다. 또 `MemberJoined`·`MemberLeft`·`HostChanged`·`MeetingChanged`(상시 공부방의 회의 링크 변경, PRD 4.15)를 같은 방식으로 받아 입장·나감·새 주최자·링크 변경 시스템 메시지를 남기고, 나가면 커밋 뒤 그 사용자의 방 구독을 끊는다 (T-048).
+  - **`AFTER_COMMIT`**: 유실돼도 되는 반응에만 쓴다 (STOMP 전달, 구독 종료, 새 의견의 디스코드 알림: 의견은 DB 에 남아 있다). 커밋 뒤에 실패하면 되돌릴 수 없기 때문이다.
   - **알림**은 유실되면 안 되므로 `AFTER_COMMIT`에서 만들지 않는다. 변경을 일으킨 모듈이 같은 트랜잭션에서 `notification` 공개 서비스를 호출해 아웃박스에 기록한다 (4.6).
 - 루트 패키지명은 **`com.everystudy`**(임시, 확정). 도메인이 정해지면 IDE 리팩터링으로 바꾼다.
 - 위 규칙은 아키텍처 테스트(ArchUnit, `backend/src/test/java/com/everystudy/architecture/`)가 `./gradlew test`에서 검사한다. 규칙을 바꾸면 이 절과 테스트를 함께 고친다.
@@ -93,6 +95,7 @@ covers:
 - **대기 등록도 같은 `study` 행 락** 안에서 한다. "정원이 찼는지"와 "이미 대기 중인지"를 신청·나가기와 같은 기준으로 보기 위해서다. 검사 순서는 스터디 상태 → 이미 참여 → 정원 여유 → 이용 제한 → 입장 기준 → 희망 직군 → 이미 대기이고, 자격 검사는 참여 신청과 같은 코드(`StudyJoinRules.checkApplicant`)를 쓴다 (PRD 4.14, PLAN X-20). 대기 취소는 행 삭제뿐이라 락이 필요 없다.
 - **나가기(참여 취소)도 같은 `study` 행 락** 안에서 한다. 같은 트랜잭션에서 `LEFT` 처리, 사전/직전 판정(`everystudy.study.late-cancel-within-minutes`, PRD 4.6), `attendance_event` 기록(`trust.service`), 그리고 **새로 자리가 났을 때만**(나가기 직전 참여자 수가 정원 이상) 대기자 알림 기록을 한다. 참여자는 시작 후·종료·파투면 `SESSION_STARTED`이고, 주최자의 나가기는 4.3대로 처리한다 (PLAN X-13·X-21). 사전 조회(`leave-preview`)는 같은 판정 코드를 쓰되 락 없이 읽기만 한다.
 - **비대면 열린 공부방 (PRD 4.4 항목 6, v0.35, T-124)**: 신청·대기 마감은 체크인 오픈 대신 **끝나는 시각**(`start_at + duration_min`)이다. 나가기는 끝나기 전이면 시작 뒤에도 되고, `attendance_event`·`cancel_type`을 남기지 않는다(감점 없음). 같은 행을 다시 `ACTIVE`로 되돌려 다시 참여한다(재신청과 같은 경로). 정원 상한은 진행 방식마다 따로 둔다(`everystudy.study.capacity-max` 대면, `everystudy.study.online.capacity-max` 비대면). 입장 기준은 대면만 받는다(비대면 개설에 `minAttendanceRate`가 있으면 `400`). 이용 제한·희망 직군 검사는 비대면도 같다.
+- **비대면 상시 공부방 (PRD 4.15, v0.40, T-136)**: 새 비대면은 날짜 없이 닫힐 때까지 열려 있다. 별도 상태나 표시 열을 두지 않고 `study.start_at`에 연 시각, `duration_min`·`capacity`에 `NULL`을 둔다(`Study.isAlwaysOpen()`). 그래서 시작 시각을 쓰는 다른 모듈(채팅 목록·신고·알림 만료)은 그대로 동작하고, 끝나는 시각(`Study.getEndsAt()`)·신청 마감·나가기 마감이 `null`이면 "마감 없음"으로 읽는다(`StudyTimeline.before`). 종료 작업·일정 알림·채팅방 닫기 작업은 상시 공부방을 건너뛴다. 날짜를 정해 만든 v0.40 전 비대면은 값이 그대로라 위 열린 공부방 규칙대로 끝난다. 주최자의 닫기는 `study` 행 락 안에서 `ENDED`로 바꾸고 `StudyEnded`를 발행한다(채팅방 폐쇄는 종료와 같은 경로). 회의방 입장 기록(`study_member.last_entered_at`)은 내 행 하나만 고쳐 락을 잡지 않는다.
 - **비대면 주최자의 내보내기 (PRD 4.13, FR-1304)**도 같은 `study` 행 락 안에서 한다. 같은 트랜잭션에서 대상의 `study_member`를 `KICKED`로 바꾸고, 그 사람의 예약 알림 취소, 내보내진 사람에게 `KICKED` 알림, 자리가 새로 났으면 대기자 알림을 기록한다. 커밋 뒤 채팅 구독은 나가기와 같은 경로로 끊는다. `KICKED`는 그 스터디의 참여 신청·대기에서 `403 KICKED_FROM_STUDY`로 막고, 다른 스터디에는 영향이 없다. 감점·출석 이벤트·감사 로그는 남기지 않는다(운영자 조치가 아니다).
 - **정원 변경(증액·감소)도 같은 `study` 행 락** 안에서 한다. 감소는 현재 `ACTIVE` 참여자 수 미만으로 못 내린다.
 - 자리가 생기거나(참여자 나감) 정원이 늘면 대기 중인 사용자 가운데 그 시점에 신청 자격이 남은 사람(`StudyJoinRules.checkApplicant` 재검사, PLAN X-20)에게 보낼 알림을 같은 트랜잭션에서 아웃박스에 기록한다 (3장, 4.6. 자동 참여는 없고 신청은 선착순이라 위 락과 정원 검사가 그대로 경쟁을 정리한다).
@@ -145,7 +148,7 @@ covers:
 - 인증은 `/ws` 핸드셰이크의 쿠키(HTTP 보안 필터)가 하고, `Origin`은 프론트 오리진 하나만 허용한다. 구독·전송 시마다 STOMP 채널 인터셉터(`chat.web.ChatSocketInterceptor`)가 **참여 여부(`ACTIVE`)를 서버에서 검사**하고 거부는 `ERROR` 프레임이다 (T-047).
 - 전달은 저장이 커밋된 뒤(`AFTER_COMMIT`) `/topic/studies/{id}/chat`으로 보낸다. 이 전달은 유실돼도 REST 조회로 복구되기 때문에 `AFTER_COMMIT`이 맞다 (3장).
 - 나가기 시 해당 사용자의 구독을 끊고 이후 접근을 막는다. 비대면 주최자의 내보내기(4.2)도 같다. 대면에는 강퇴가 없다.
-- **스터디 종료·파투 시 채팅방을 폐쇄**(상태 `CLOSED`, 전체 구독 종료·전송 거부)하고, 메시지는 보관 기간(PRD 4.14, 설정 `everystudy.chat.retention`)이 지나면 스케줄러가 **영구 삭제**한다 (T-049, PLAN D-16). 폐쇄는 `chat`이 `StudyEnded`·`StudyCancelled`를 동기 리스너로 받아 하고, 커밋 뒤 방 주제로 `ROOM_CLOSED`를 보내고 구독을 모두 끊는다. 삭제는 한 번에 처리하는 건수에 상한을 둔다.
+- **스터디 종료·파투 시 채팅방을 폐쇄**(상태 `CLOSED`, 전체 구독 종료·전송 거부)하고, 메시지는 보관 기간(PRD 4.14, 설정 `everystudy.chat.retention`)이 지나면 스케줄러가 **영구 삭제**한다 (T-049, PLAN D-16). 폐쇄는 `chat`이 `StudyEnded`·`StudyCancelled`를 동기 리스너로 받아 하고, 커밋 뒤 방 주제로 `ROOM_CLOSED`를 보내고 구독을 모두 끊는다. 삭제는 한 번에 처리하는 건수에 상한을 둔다. 비대면 상시 공부방은 끝이 없어, 같은 삭제 작업이 열린 방에서도 보낸 지 보관 기간(PRD 4.15, 설정 `everystudy.chat.always-open-retention`)이 지난 메시지를 지운다. 어떤 방이 상시 공부방인지는 `study.service.StudySessions.alwaysOpenAmong`으로 묻는다.
 - 서버 증설 시: Spring의 STOMP 브로커 릴레이는 **RabbitMQ/ActiveMQ 같은 STOMP 브로커**와 연결한다. PRD 4.12의 "Redis pub/sub"은 별도 브리지를 직접 구현해야 하므로, 증설 시점에 **RabbitMQ 릴레이를 우선 검토**한다 (ADR-0005).
 
 ### 4.9 정책 설정값 (제안)
@@ -215,7 +218,7 @@ covers:
 |---|---|
 | 시간 | 주입되는 `Clock` (4.9) |
 | 무작위(승계 추첨) | 주입되는 `RandomSource` (4.3) |
-| 알림 채널(웹 푸시), 소셜 로그인 공급자 | 인터페이스 + 가짜 구현 |
+| 알림 채널(웹 푸시), 소셜 로그인 공급자, 운영자 알림(디스코드 웹훅, `FeedbackNotifier`) | 인터페이스 + 가짜 구현 |
 | 정책 계산(판정, 점수, 거리) | DB·Spring·시간에 의존하지 않는 순수 클래스·함수. 입력을 받아 결과만 돌려준다 |
 | Repository | Spring Data 인터페이스를 그대로 쓴다. 쿼리는 통합 테스트로 검증하고, 서비스 단위 테스트가 꼭 필요할 때만 가짜를 쓴다 |
 

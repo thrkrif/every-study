@@ -1,0 +1,36 @@
+import styles from "./RecentEntrants.module.css";
+
+type RecentEntrantsProps = {
+  /** 최근 입장 인원 (API 4장 `recentEntrantCount`) */
+  count: number;
+  /** 세는 일수 (`/meta/options` 의 `online.recentEntryDays`). 모르면 "최근"만 쓴다 */
+  days?: number;
+  /** 목록 행처럼 좁은 곳: 한 줄로 줄인다 */
+  compact?: boolean;
+};
+
+/**
+ * 상시 공부방의 인원 표시 (PRD 4.15, DESIGN 3장). 실제 회의방 인원은 알 수 없어 정원 막대 대신
+ * "최근 N일 동안 회의방에 들어간 사람 수"를 글로 쓴다. 막대를 그리지 않는 것은 채울 정원이 없어서다.
+ */
+export function RecentEntrants({
+  count,
+  days,
+  compact = false,
+}: RecentEntrantsProps) {
+  const span = days ? `최근 ${days}일 동안` : "최근에";
+  const text = compact
+    ? `${days ? `최근 ${days}일` : "최근"} ${count}명 입장`
+    : count === 0
+      ? `${span} 회의방에 들어온 사람이 없어요`
+      : `${span} ${count}명이 회의방에 들어왔어요`;
+  return (
+    <p
+      className={`${styles.row} num`}
+      data-compact={compact || undefined}
+      data-empty={count === 0 || undefined}
+    >
+      {text}
+    </p>
+  );
+}

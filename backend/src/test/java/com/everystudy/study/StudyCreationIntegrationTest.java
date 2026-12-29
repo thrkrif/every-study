@@ -194,7 +194,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("비대면은 정원 10명까지 받고 입장 기준을 정할 수 없다. 대면은 6명까지다 (PRD 4.2·4.14 v0.35)")
+    @DisplayName("비대면은 입장 기준을 정할 수 없고, 날짜·정원 없는 상시 공부방으로 열린다. 대면 정원은 6명까지다 (PRD 4.2, 4.15)")
     void onlineCapacityAndNoEntryCriteria() {
         String online = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
                 .replace(
@@ -202,6 +202,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                         "\"kind\": \"ONLINE\", \"meetingUrl\": \"https://discord.gg/x\",");
         String onlineTen = online.replace("\"capacity\": 4", "\"capacity\": 10")
                 .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
+        // 대면 정원 검사가 먼저 실패하지 않게 비대면 요청만 따로 만든다
         String onlineEleven = onlineTen.replace("\"capacity\": 10", "\"capacity\": 11");
         String offlineSeven =
                 body(kstAt(2, LocalTime.of(20, 0)), 60, "[]").replace("\"capacity\": 4", "\"capacity\": 7");
@@ -212,21 +213,17 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactly("minAttendanceRate");
-        assertThat(create(onlineEleven))
-                .hasStatus(400)
-                .bodyJson()
-                .extractingPath("$.errors[*].field")
-                .asArray()
-                .containsExactly("capacity");
         assertThat(create(offlineSeven))
                 .hasStatus(400)
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactly("capacity");
-        assertThat(create(onlineTen)).hasStatus(201);
-        assertThat(jdbc.queryForMap("SELECT capacity, min_attendance_rate FROM study"))
-                .containsEntry("capacity", 10)
+        // 비대면은 보낸 일정·정원을 쓰지 않는다. 정원 11명을 보내도 정원 없는 상시 공부방이 된다
+        assertThat(create(onlineEleven)).hasStatus(201);
+        assertThat(jdbc.queryForMap("SELECT capacity, duration_min, min_attendance_rate FROM study"))
+                .containsEntry("capacity", null)
+                .containsEntry("duration_min", null)
                 .containsEntry("min_attendance_rate", null);
     }
 
