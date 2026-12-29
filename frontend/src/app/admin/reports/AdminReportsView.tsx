@@ -244,7 +244,7 @@ function ReportCard({ report }: { report: AdminReport }) {
             aria-label="강제 종료 확인"
           >
             <p>
-              이 스터디를 강제 종료할까요? 참여자와 대기자에게 알림이 가고
+              이 스터디를 강제 종료할까요?{"\n"}참여자와 대기자에게 알림이 가고
               되돌릴 수 없어요.
             </p>
             <div className={styles.actions}>

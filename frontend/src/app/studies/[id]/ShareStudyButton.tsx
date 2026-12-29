@@ -7,7 +7,7 @@ import styles from "./StudyDetailView.module.css";
 
 const MESSAGES: Partial<Record<ShareResult, string>> = {
   copied: "링크를 복사했어요",
-  failed: "링크를 복사하지 못했어요. 주소창의 주소를 복사해 주세요",
+  failed: "링크를 복사하지 못했어요.\n주소창의 주소를 복사해 주세요",
 };
 
 /**

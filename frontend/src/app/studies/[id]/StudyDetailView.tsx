@@ -348,13 +348,13 @@ export function StudyDetailView({
             )}
             {canKick && !kickedMember && !kicked && (
               <p className={styles.sub}>
-                회의방에서 방해하면 회의방에서 내보내 주세요. 여기서 내보내면
-                채팅방에서도 나가고 이 스터디에 다시 참여할 수 없어요.
+                회의방에서 방해하면 회의방에서 내보내 주세요.{"\n"}여기서
+                내보내면 채팅방에서도 나가고 이 스터디에 다시 참여할 수 없어요.
               </p>
             )}
             {kicked && (
               <p role="status" className={styles.guide}>
-                내보냈어요. 회의방에서도 막아 주세요.
+                내보냈어요.{"\n"}회의방에서도 막아 주세요.
                 <br />
                 디스코드는 &apos;추방&apos;하면 링크로 다시 들어올 수 있어
                 &apos;차단&apos;을, 줌은 &apos;참가자 제거&apos;를 쓰세요.
