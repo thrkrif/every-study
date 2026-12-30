@@ -11,6 +11,7 @@ import {
   fetchPublicProfile,
   type AttendanceRecord,
 } from "@/lib/api/profile";
+import { privacyPolicyReady } from "@/lib/privacyPolicy";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
   codeNames,
@@ -133,6 +134,11 @@ export function MyPageView() {
           <Link href="/me/withdraw" className={styles.link}>
             회원 탈퇴
           </Link>
+          {privacyPolicyReady() && (
+            <Link href="/privacy" className={styles.link}>
+              개인정보 처리방침
+            </Link>
+          )}
         </nav>
       </div>
 

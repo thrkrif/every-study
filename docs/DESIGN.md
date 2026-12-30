@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.64"
+version: "0.65"
 based_on:
-  - docs/PRD.md@0.48
+  - docs/PRD.md@0.49
 covers:
   - frontend/src/styles/**
   - frontend/src/components/**
@@ -276,6 +276,7 @@ covers:
 | SCR-18 | 탈퇴 | `/me/withdraw` |  |
 | SCR-19 | 채팅 목록 | `/chats` | 헤더 "채팅" (PLAN T-107) |
 | SCR-20 | 건의하기 | `/me/feedback` | 헤더 "건의하기", 마이페이지 바로가기 (PLAN T-135) |
+| SCR-21 | 개인정보 처리방침 | `/privacy` | 로그인 화면 아래와 마이페이지 바로가기에 링크. 글의 원본은 `frontend/src/lib/privacyPolicy.ts`다. 빈칸(운영자 이름·연락 이메일·시행일·모니터링 지역)이 남아 있으면 운영 빌드에서는 404이고 링크도 없다. 로컬 개발 서버에서는 위에 "초안이에요." 띠를 두고 빈칸을 [ ]로 보인다 (PLAN T-066). 법 문서라 다른 화면과 달리 "~합니다"로 쓴다 |
 
 ### 폭에 따른 배치
 

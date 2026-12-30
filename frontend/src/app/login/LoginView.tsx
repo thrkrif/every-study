@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { SocialLoginButtons } from "@/components/SocialLoginButtons";
+import { privacyPolicyReady } from "@/lib/privacyPolicy";
 import { rememberReturnTo, takeReturnTo } from "@/lib/returnTo";
 import { useSession } from "@/lib/session";
 import styles from "./LoginView.module.css";
@@ -70,6 +72,12 @@ export function LoginView({ error, next }: { error?: string; next?: string }) {
             </p>
           )}
         </div>
+        {/* 처리방침은 빈칸을 채워 공개한 뒤에만 잇는다 (PLAN T-066) */}
+        {privacyPolicyReady() && (
+          <p className={styles.policy}>
+            <Link href="/privacy">개인정보 처리방침</Link>
+          </p>
+        )}
       </div>
     </main>
   );

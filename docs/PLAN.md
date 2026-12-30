@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.127"
+version: "0.128"
 based_on:
-  - docs/PRD.md@0.48
+  - docs/PRD.md@0.49
   - docs/ARCHITECTURE.md@0.40
   - docs/DATA-MODEL.md@0.56
   - docs/API.md@0.66
@@ -270,6 +270,7 @@ based_on:
   - 참조: PRD 8장, ARCHITECTURE 7장
   - 완료: 처리방침 화면과 위치 사용 고지가 첫 체크인 전에 보임 · 로그 캡처 테스트로 로그인·체크인·이메일 발송 흐름에서 토큰·이메일·좌표 패턴이 0건
   - 문서: ARCHITECTURE 7장 확인
+  - 진행(2026-12-30): 처리방침 초안과 화면(SCR-21 `/privacy`)을 만들었다. 글은 `frontend/src/lib/privacyPolicy.ts`. **사람이 채울 빈칸**: 운영자 이름, 연락 이메일(서비스 전용 권장), 시행일, Grafana Cloud 스택 지역. 채우기 전에는 운영에서 404 다. 남은 일: 빈칸 채우고 공개, 위치정보법상 위치기반서비스사업 신고 대상인지 사람이 확인, 첫 체크인 전 위치 사용 고지, 로그 캡처 테스트. 사용자 확인: 운영자는 사업자가 아닌 개인이다
 
 - [ ] T-067 [공통] 출시 전 실기기 점검
   - 선행: T-044, T-051, T-065, T-066
