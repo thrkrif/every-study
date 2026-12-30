@@ -13,7 +13,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
-import { meetingCapacityNote, venueTags } from "@/lib/meeting";
+import { LEAVE_SEAT_TEXT, roomLimitText, venueTags } from "@/lib/meeting";
 import { loginHref } from "@/lib/returnTo";
 import { fetchStudy, recordMeetingEntry } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
@@ -30,18 +30,12 @@ import {
   trustText,
 } from "@/lib/studyFormat";
 import { formatDuration } from "../new/rules";
+import { JoinedMeetingCard } from "./JoinedMeetingCard";
 import { KickMemberConfirm } from "./KickMemberConfirm";
 import { ShareStudyButton } from "./ShareStudyButton";
 import { StudyActions } from "./StudyActions";
 import styles from "./StudyDetailView.module.css";
 import venueStyles from "@/components/VenueTag.module.css";
-
-/**
- * 시간을 정한 비대면 참여자에게. 회의방에서 나간 것은 알 수 없어 자리가 그대로 남으니,
- * 끝까지 함께하지 못하면 직접 나가기로 비워 달라고 한다 (PRD 4.14 v0.45, 2026-12-30 사용자 요청)
- */
-const LEAVE_SEAT_TEXT =
-  "회의방에서만 나가면 이 스터디의 인원은 그대로예요.\n끝까지 함께하지 못하면 기다리는 사람을 위해 '나가기'를 눌러 자리를 비워 주세요.\n자리가 나면 기다리는 사람에게 알려 드려요.";
 
 /** 진행 방식을 비대면으로 골라 둔 만들기 화면 (PRD 4.15 v0.43) */
 const CREATE_ONLINE_PATH = "/studies/new?kind=online";
@@ -74,6 +68,8 @@ export function StudyDetailView({
   /** 내보내기 확인 창을 연 참여자 id, 내보낸 뒤 안내 (비대면 주최자, T-126) */
   const [kickTarget, setKickTarget] = useState<number | null>(null);
   const [kicked, setKicked] = useState(false);
+  // 비대면에 참여한 직후 한 번 띄우는 카드 (2026-12-30 사용자 요청)
+  const [joinedCard, setJoinedCard] = useState(false);
   const queryClient = useQueryClient();
   const study = useQuery({
     queryKey: ["study", studyId],
@@ -155,15 +151,7 @@ export function StudyDetailView({
   // 닫힌 상시 공부방(주최자가 닫음·파투·강제 종료)은 "열려 있어요"와 최근 입장 인원을 보이지 않는다
   const closedRoom = data.alwaysOpen && data.status !== "ACTIVE";
   const roomWhen = closedRoom ? "닫힌 공부방이에요" : "언제든 열려 있어요";
-  // 회의방 인원은 우리 서비스가 알 수 없다 (PRD 4.15 v0.43). 서비스의 인원 한계가 있으면 함께 알린다
-  const roomLimitText = [
-    "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.",
-    "그래서 회의방이 이미 꽉 찼을 수도 있어요.",
-    meetingCapacityNote(data.meetingService),
-    "들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const roomLimit = roomLimitText(data.meetingService);
   // 회의방 들어가기: 새 창으로 링크를 열고, 기다리지 않고 입장을 남긴다. 다시 돌아오면 최근 입장 인원이 바뀌어 있다 (PRD 4.15)
   const enterMeeting = () => {
     recordMeetingEntry(data.id)
@@ -301,7 +289,7 @@ export function StudyDetailView({
                 ) : (
                   // 정원이 없어 참여는 되는데 회의방이 꽉 차 못 들어갈 수 있다. 직접 여는 길을 함께 보인다 (PRD 4.15 v0.43)
                   <>
-                    <p className={styles.sub}>{roomLimitText}</p>
+                    <p className={styles.sub}>{roomLimit}</p>
                     <Link
                       href={
                         meId !== null
@@ -320,7 +308,10 @@ export function StudyDetailView({
                 data.myState === "MEMBER" &&
                 data.status === "ACTIVE" &&
                 !hasFinished(data, current) && (
-                  <p className={styles.sub}>{LEAVE_SEAT_TEXT}</p>
+                  // 참여자가 꼭 봐야 해 회색 글씨가 아니라 파란 띠로 둔다 (2026-12-30 사용자 요청)
+                  <p className={styles.band} role="note">
+                    {LEAVE_SEAT_TEXT}
+                  </p>
                 )}
             </Section>
           )}
@@ -443,9 +434,27 @@ export function StudyDetailView({
             </p>
             {seats}
           </div>
-          <StudyActions study={data} now={current} names={names} />
+          <StudyActions
+            study={data}
+            now={current}
+            names={names}
+            onJoined={() => {
+              if (online) setJoinedCard(true);
+            }}
+          />
         </aside>
       </div>
+      {joinedCard && online && (
+        <JoinedMeetingCard
+          text={data.alwaysOpen ? roomLimit : LEAVE_SEAT_TEXT}
+          meetingUrl={data.meetingUrl}
+          onEnter={() => {
+            enterMeeting();
+            setJoinedCard(false);
+          }}
+          onClose={() => setJoinedCard(false)}
+        />
+      )}
     </main>
   );
 }

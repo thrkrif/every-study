@@ -37,13 +37,15 @@ type Props = {
   now: Date;
   /** 직군 코드 → 이름 */
   names: ReadonlyMap<string, string>;
+  /** 참여가 된 뒤. 비대면이면 상세가 참여 직후 카드를 띄운다 */
+  onJoined?: () => void;
 };
 
 /**
  * 상세의 참여·대기·나가기 영역 (PLAN T-024, DESIGN 6장 상세). 무엇을 보여 줄지는 `actionOf` 가 정하고 여기서는
  * 요청과 결과 안내만 맡는다. 나가기는 사전 조회 결과를 확인 창에 보여 준 뒤에 보낸다.
  */
-export function StudyActions({ study, now, names }: Props) {
+export function StudyActions({ study, now, names, onJoined }: Props) {
   const queryClient = useQueryClient();
   const session = useSession();
   const meta = useMetaOptions();
@@ -85,7 +87,10 @@ export function StudyActions({ study, now, names }: Props) {
 
   const join = useMutation({
     mutationFn: () => joinStudy(study.id),
-    onSuccess: () => succeed("참여했어요."),
+    onSuccess: () => {
+      succeed("참여했어요.");
+      onJoined?.();
+    },
     onError: fail,
   });
   const wait = useMutation({
