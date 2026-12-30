@@ -221,7 +221,8 @@ describe("StudyDetailView", () => {
     expect(
       await screen.findByRole("heading", { name: "회의" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/비대면 · 디스코드/).length).toBeGreaterThan(0);
+    // 회의 칸에는 "비대면 · 디스코드"를 다시 쓰지 않는다. 참여 조건 칩에 있다 (2026-12-30)
+    expect(screen.queryByText(/비대면 · 디스코드/)).not.toBeInTheDocument();
     expect(
       screen.getByText("참여가 확정되면 회의 링크가 보여요."),
     ).toBeInTheDocument();

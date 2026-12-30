@@ -13,11 +13,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
-import {
-  meetingCapacityNote,
-  meetingServiceName,
-  venueTags,
-} from "@/lib/meeting";
+import { meetingCapacityNote, venueTags } from "@/lib/meeting";
 import { loginHref } from "@/lib/returnTo";
 import { fetchStudy, recordMeetingEntry } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
@@ -279,11 +275,8 @@ export function StudyDetailView({
               </a>
             </Section>
           ) : (
+            // 진행 방식과 회의 서비스는 참여 조건 칩이 이미 보여 여기서 다시 쓰지 않는다 (2026-12-30 사용자 요청)
             <Section title="회의">
-              <p className={styles.placeName}>
-                비대면 ·{" "}
-                {meetingServiceName(data.meetingService, meetingServices)}
-              </p>
               {data.meetingUrl ? (
                 <a
                   className={styles.link}
