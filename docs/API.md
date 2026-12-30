@@ -1,8 +1,8 @@
 ---
 status: draft
-version: "0.65"
+version: "0.66"
 based_on:
-  - docs/PRD.md@0.46
+  - docs/PRD.md@0.47
   - docs/ARCHITECTURE.md@0.39
   - docs/DATA-MODEL.md@0.56
 covers:
@@ -243,14 +243,14 @@ covers:
                "startMinuteUnit": 10, "durationMinuteUnit": 10, "durationMinMinutes": 30, "durationMaxMinutes": 720,
                "minAttendanceRates": [50, 60, 70, 80, 90, 100] },
   "checkin": { "radiusMeters": 150 },
-  "online":  { "capacityMax": 10, "openableDays": 6, "recentEntryDays": 7,
+  "online":  { "capacityMax": 10, "openableDays": 6, "recentEntryDays": 1,
                "meetingServices": [{ "code": "DISCORD", "name": "디스코드", "hosts": ["discord.gg", "discord.com"], "retired": false },
                                    { "code": "ZEP", "name": "ZEP", "hosts": ["zep.us"], "retired": false },
                                    { "code": "ZOOM", "name": "줌", "hosts": ["zoom.us"], "retired": true }] } }
 ```
 - 지역은 권역이다(PRD 4.3). `selectable: false`인 항목("경기")은 화면에서 묶는 이름일 뿐 저장·요청에 쓰지 않는다. `description`은 권역에 드는 시 이름이다(없으면 생략).
 - `online.openableDays`·`online.capacityMax`는 **시간을 정한 비대면**의 개설·일정 수정 범위와 정원 상한이다(PRD 4.2 v0.38, 4.14 v0.35, 4.15 v0.42). 상시 공부방은 날짜·정원이 없어 쓰지 않는다(PRD 4.15). 대면은 `study.openableDays`·`study.capacityMax`이고 정원 하한은 `study.capacityMin`이다.
-- `online.recentEntryDays`는 상시 공부방의 최근 입장 인원을 세는 일수다(PRD 4.15, 설정 `everystudy.study.online.recent-entry-days`). 화면 문구("최근 7일")에 쓴다. 상시 공부방 목록의 최대 개수(`always-open-list-limit`)는 응답에 싣지 않는다.
+- `online.recentEntryDays`는 상시 공부방의 최근 입장 인원을 세는 일수다(PRD 4.15, 설정 `everystudy.study.online.recent-entry-days`). 화면 문구에 쓴다(1이면 "최근 24시간", 그보다 크면 "최근 N일". PRD 4.15 v0.47에 7에서 1로 바꿨다). 상시 공부방 목록의 최대 개수(`always-open-list-limit`)는 응답에 싣지 않는다.
 - `online.meetingServices`는 회의 서비스(디스코드·ZEP, 그리고 `retired: true`인 줌·구글 미트)와 그 호스트다. **`retired: true`인 서비스는 새 링크로 받지 않는다**(개설·링크 수정 400). 이미 만든 스터디의 이름 표시에만 쓰고, 화면은 개설의 서비스 선택지에서 뺀다(PRD 4.2 v0.37, 줌은 v0.43). 호스트 자신 또는 그 하위 도메인(`www.discord.com`)을 받는다. 화면은 `code`를 이 목록의 `name`으로 보여 준다. 목록의 원본은 설정 `everystudy.study.online.meeting-services`다.
 - 목록의 순서는 화면에 보일 순서다. 코드는 저장·요청에 쓰고, 화면에는 `name`을 쓴다.
 - 수치는 서버 설정값이라 바뀔 수 있다. 클라이언트는 값을 따로 갖지 않고 이 응답을 쓴다. 다른 설정값은 그 기능의 작업에서 더한다.
