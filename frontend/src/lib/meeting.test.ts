@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { MeetingService } from "./api/meta";
 import {
   acceptingServices,
+  LEAVE_SEAT_TEXT,
   meetingCapacityNote,
   meetingGuide,
   meetingServiceName,
   meetingServiceNames,
   meetingServiceOf,
   onlineLabel,
+  roomLimitText,
   venueTags,
 } from "./meeting";
 
@@ -128,6 +130,18 @@ describe("meetingGuide caution", () => {
     expect(meetingGuide(zep).caution).toMatch(/강퇴해도/);
     expect(meetingGuide(SERVICES[0]).caution).toBe(
       "디스코드는 '추방'하면 링크로 다시 들어올 수 있어 '차단'을 써야 해요.",
+    );
+  });
+});
+
+describe("비대면 참여자 안내", () => {
+  it("상시 공부방 안내는 서비스의 인원 한계를 끼워 문장마다 줄을 바꾸고, 자리 비우기 안내는 나가기를 눌러 달라고 한다", () => {
+    expect(roomLimitText("ZEP")).toBe(
+      "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.\n그래서 회의방이 이미 꽉 찼을 수도 있어요.\nZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요.\n들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
+    );
+    expect(roomLimitText("GOOGLE_MEET").split("\n")).toHaveLength(3);
+    expect(LEAVE_SEAT_TEXT).toBe(
+      "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 이 자리에 참여할 수 있어요.",
     );
   });
 });

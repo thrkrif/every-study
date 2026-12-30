@@ -1,0 +1,83 @@
+/* 참여 직후 카드. 휴대폰은 아래에서 올라오는 시트, 태블릿·PC는 가운데 카드 (WheelSheet 와 같은 틀) */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(15 23 42 / 0.4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--form-max-width);
+  padding: var(--space-5) var(--page-gutter)
+    calc(var(--space-5) + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: var(--color-surface);
+}
+
+.card:focus {
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: 700;
+}
+
+.close {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 0;
+  background: none;
+  color: var(--color-ink-sub);
+  font-size: var(--text-heading-size);
+  cursor: pointer;
+}
+
+/* 상세의 안내 띠와 같은 모양 */
+.band {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wait {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-sub);
+  font-size: var(--text-label-size);
+}
+
+@media (min-width: 768px) {
+  .backdrop {
+    align-items: center;
+  }
+
+  .card {
+    border-radius: 16px;
+  }
+}

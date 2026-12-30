@@ -342,6 +342,8 @@ describe("StudyDetailView", () => {
 
       expect(await screen.findByText("참여했어요.")).toBeInTheDocument();
       expect(calls("POST", "/studies/1/members")).toHaveLength(1);
+      // 참여 직후 카드는 비대면에만 띄운다
+      expect(screen.queryByRole("dialog")).toBeNull();
       // 신청 뒤 상세를 다시 읽는다
       await waitFor(() =>
         expect(calls("GET", "/studies/1").length).toBeGreaterThan(1),
@@ -667,6 +669,34 @@ describe("StudyDetailView", () => {
         );
       });
 
+      it("상시 공부방에 참여하면 회의방 인원 안내가 있는 카드를 띄우고, 확인을 누르면 닫힌다 (2026-12-30)", async () => {
+        let joined = false;
+        mockMember(
+          { ...ALWAYS_OPEN, myState: "NONE", meetingUrl: null },
+          (path, method) => {
+            if (path === "/studies/1/members" && method === "POST") {
+              joined = true;
+              return new Response(null, { status: 201 });
+            }
+            if (path === "/studies/1" && joined) return json(200, ALWAYS_OPEN);
+            return undefined;
+          },
+        );
+        renderDetail("1");
+
+        await userEvent.click(
+          await screen.findByRole("button", { name: "참여하기" }),
+        );
+        const card = await screen.findByRole("dialog", { name: "참여했어요" });
+        expect(within(card).getByRole("note")).toHaveTextContent(
+          "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.",
+        );
+        await userEvent.click(
+          within(card).getByRole("button", { name: "확인" }),
+        );
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+
       it("회의방 들어가기를 누르면 링크를 열면서 입장을 남긴다", async () => {
         mockMember(ALWAYS_OPEN, (path, method) =>
           path === "/studies/1/meeting-entries" && method === "POST"
@@ -819,7 +849,7 @@ describe("StudyDetailView", () => {
         expect(screen.queryByText(/직전 이탈/)).not.toBeInTheDocument();
       });
 
-      it("참여자에게는 회의방에서만 나가면 인원이 그대로라 끝까지 못 하면 나가기로 자리를 비워 달라고 알리고, 버튼 이름도 나가기다 (2026-12-30)", async () => {
+      it("참여자에게는 공부를 마치면 나가기로 자리를 비워 달라는 안내를 파란 띠로 보이고, 버튼 이름도 나가기다 (2026-12-30)", async () => {
         mockMember({
           ...OPEN_ONLINE,
           myState: "MEMBER",
@@ -831,12 +861,11 @@ describe("StudyDetailView", () => {
         });
         renderDetail("1");
 
-        expect(
-          await screen.findByText(
-            "회의방에서만 나가면 이 스터디의 인원은 그대로예요.\n끝까지 함께하지 못하면 기다리는 사람을 위해 '나가기'를 눌러 자리를 비워 주세요.\n자리가 나면 기다리는 사람에게 알려 드려요.",
-            { normalizer: (text) => text },
-          ),
-        ).toBeInTheDocument();
+        const notice = await screen.findByText(
+          "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 이 자리에 참여할 수 있어요.",
+          { normalizer: (text) => text },
+        );
+        expect(notice).toHaveAttribute("role", "note");
         expect(
           screen.getAllByRole("button", { name: "나가기" }).length,
         ).toBeGreaterThan(0);
@@ -849,13 +878,68 @@ describe("StudyDetailView", () => {
         mockMember(OPEN_ONLINE);
         const { unmount } = renderDetail("1");
         await screen.findAllByRole("link", { name: "회의방 들어가기" });
-        expect(screen.queryByText(/회의방에서만 나가면/)).toBeNull();
+        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
         unmount();
 
         mockMember({ ...OPEN_ONLINE, myState: "NONE", meetingUrl: null });
         renderDetail("1");
         await screen.findByRole("button", { name: "참여하기" });
-        expect(screen.queryByText(/회의방에서만 나가면/)).toBeNull();
+        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
+      });
+
+      it("비대면에 참여하면 자리 비우기 안내와 회의방 들어가기·확인이 있는 카드를 띄우고, 회의방 들어가기를 누르면 입장을 남기고 닫힌다 (2026-12-30)", async () => {
+        let joined = false;
+        const member = {
+          ...OPEN_ONLINE,
+          myState: "MEMBER",
+          host: { ...DETAIL.host, userId: 7, nickname: "주최자" },
+          members: [
+            { userId: 7, nickname: "주최자", trust: newcomer },
+            { userId: 9, nickname: "나", trust: newcomer },
+          ],
+        };
+        mockMember(
+          {
+            ...member,
+            myState: "NONE",
+            meetingUrl: null,
+            members: [member.members[0]],
+          },
+          (path, method) => {
+            if (path === "/studies/1/members" && method === "POST") {
+              joined = true;
+              return new Response(null, { status: 201 });
+            }
+            if (path === "/studies/1/meeting-entries" && method === "POST")
+              return new Response(null, { status: 204 });
+            if (path === "/studies/1" && joined) return json(200, member);
+            return undefined;
+          },
+        );
+        renderDetail("1");
+
+        await userEvent.click(
+          await screen.findByRole("button", { name: "참여하기" }),
+        );
+        const card = await screen.findByRole("dialog", { name: "참여했어요" });
+        expect(within(card).getByRole("note")).toHaveTextContent(
+          "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.",
+        );
+        // 참여한 뒤 상세를 다시 읽어 받은 회의 링크로 들어간다
+        const enter = await within(card).findByRole("link", {
+          name: "회의방 들어가기",
+        });
+        expect(enter).toHaveAttribute("href", "https://discord.gg/abc");
+        expect(enter).toHaveAttribute("target", "_blank");
+        expect(
+          within(card).getByRole("button", { name: "확인" }),
+        ).toBeInTheDocument();
+        await userEvent.click(enter);
+
+        await waitFor(() =>
+          expect(calls("POST", "/studies/1/meeting-entries")).toHaveLength(1),
+        );
+        expect(screen.queryByRole("dialog")).toBeNull();
       });
 
       it("열려 있으면 지금 열려 있음과 끝나는 시각까지 들어올 수 있다고 보인다", async () => {
