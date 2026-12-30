@@ -121,6 +121,28 @@ export function meetingCapacityNote(code: string | null): string | undefined {
   return code ? GUIDES[code]?.capacity : undefined;
 }
 
+/**
+ * 시간을 정한 비대면 참여자에게. 회의방에서 나간 것은 우리 서비스가 알 수 없어 자리가 그대로 남으니,
+ * 공부를 마치면 직접 나가기로 비워 달라고 한다. 상세 회의 칸과 참여 직후 카드가 함께 쓴다 (PRD 4.14 v0.46)
+ */
+export const LEAVE_SEAT_TEXT =
+  "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 이 자리에 참여할 수 있어요.";
+
+/**
+ * 상시 공부방에서 주최자가 아닌 사람에게. 회의방 인원은 우리 서비스가 알 수 없어 꽉 찼을 수 있다 (PRD 4.15 v0.43).
+ * 서비스의 인원 한계가 있으면 함께 알린다. 상세 회의 칸과 참여 직후 카드가 함께 쓴다
+ */
+export function roomLimitText(code: string | null): string {
+  return [
+    "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.",
+    "그래서 회의방이 이미 꽉 찼을 수도 있어요.",
+    meetingCapacityNote(code),
+    "들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** 서비스 코드 → 화면 이름 (예: DISCORD → 디스코드). 모르면 코드 그대로 */
 export function meetingServiceName(
   code: string | null,

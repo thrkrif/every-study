@@ -301,3 +301,13 @@
   gap: var(--space-2);
   flex: none;
 }
+
+/* 참여자가 꼭 봐야 하는 안내 (비대면 자리 비우기, 2026-12-30). 만들기 화면의 안내 띠와 같은 모양 */
+.band {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+}
