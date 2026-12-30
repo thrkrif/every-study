@@ -112,10 +112,10 @@ class AlwaysOpenRoomIntegrationTest extends IntegrationTestSupport {
             long busy = createRoom("붐비는 방", "{");
             long newer = createRoom("새 방", "{");
             assertThat(join(busy, member)).hasStatus(201);
-            entered(busy, hostId, now.minus(Duration.ofDays(1)));
+            entered(busy, hostId, now.minus(Duration.ofHours(23)));
             entered(busy, memberId, now.minus(Duration.ofHours(1)));
-            // 7일보다 오래된 입장은 세지 않는다
-            entered(quiet, hostId, now.minus(Duration.ofDays(8)));
+            // 하루(24시간)보다 오래된 입장은 세지 않는다 (PRD 4.15 v0.47)
+            entered(quiet, hostId, now.minus(Duration.ofHours(25)));
 
             assertThat(mvc.get().uri(STUDIES).exchange())
                     .hasStatusOk()

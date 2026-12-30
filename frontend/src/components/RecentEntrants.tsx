@@ -3,7 +3,7 @@ import styles from "./RecentEntrants.module.css";
 type RecentEntrantsProps = {
   /** 최근 입장 인원 (API 4장 `recentEntrantCount`) */
   count: number;
-  /** 세는 일수 (`/meta/options` 의 `online.recentEntryDays`). 모르면 "최근"만 쓴다 */
+  /** 세는 일수 (`/meta/options` 의 `online.recentEntryDays`, 지금 1). 모르면 "최근"만 쓴다 */
   days?: number;
   /** 목록 행처럼 좁은 곳: 한 줄로 줄인다 */
   compact?: boolean;
@@ -18,9 +18,11 @@ export function RecentEntrants({
   days,
   compact = false,
 }: RecentEntrantsProps) {
-  const span = days ? `최근 ${days}일 동안` : "최근에";
+  // 하루는 날짜가 아니라 지금부터 24시간이라 "최근 24시간"으로 쓴다 (PRD 4.15 v0.47)
+  const period = days === 1 ? "24시간" : `${days}일`;
+  const span = days ? `최근 ${period} 동안` : "최근에";
   const text = compact
-    ? `${days ? `최근 ${days}일` : "최근"} ${count}명 입장`
+    ? `${days ? `최근 ${period}` : "최근"} ${count}명 입장`
     : count === 0
       ? `${span} 회의방에 들어온 사람이 없어요`
       : `${span} ${count}명이 회의방에 들어왔어요`;
