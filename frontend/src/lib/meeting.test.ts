@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MeetingService } from "./api/meta";
 import {
   acceptingServices,
+  meetingCapacityNote,
   meetingGuide,
   meetingServiceName,
   meetingServiceNames,
@@ -103,5 +104,18 @@ describe("meetingGuide", () => {
         retired: false,
       }).placeholder,
     ).toBe("https://new.example/...");
+  });
+});
+
+describe("meetingCapacityNote", () => {
+  it("디스코드·ZEP은 한 회의방에 함께 들어올 수 있는 인원을 알리고, 뺀 줌과 대면은 안내가 없다 (PRD 4.15 v0.43)", () => {
+    expect(meetingCapacityNote("ZEP")).toBe(
+      "ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요.",
+    );
+    expect(meetingCapacityNote("DISCORD")).toBe(
+      "디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.",
+    );
+    expect(meetingCapacityNote("ZOOM")).toBeUndefined();
+    expect(meetingCapacityNote(null)).toBeUndefined();
   });
 });

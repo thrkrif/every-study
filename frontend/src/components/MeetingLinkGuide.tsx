@@ -19,6 +19,8 @@ export function MeetingLinkGuide({ guide }: MeetingLinkGuideProps) {
   return (
     <div className={styles.guide}>
       <p className={styles.howTo}>{guide.howTo}</p>
+      {/* 우리 서비스는 회의방 인원을 알 수 없어, 만들 때 그 서비스의 인원 한계를 알린다 (PRD 4.15 v0.43) */}
+      {guide.capacity && <p className={styles.howTo}>{guide.capacity}</p>}
       {guide.steps && guide.steps.length > 0 && (
         <details
           className={styles.details}

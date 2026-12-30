@@ -50,6 +50,8 @@ type Props = {
   searchPlaces?: (keyword: string) => Promise<PlaceResult[]>;
   /** 지금 시각. 테스트에서 고정한다 */
   now?: () => Date;
+  /** 처음 골라 둘 진행 방식. 없으면 대면 (주소의 `?kind=online`, PRD 4.15 v0.43) */
+  initialKind?: StudyKind;
 };
 
 /**
@@ -121,6 +123,7 @@ function CreateStudyForm({
   onlineOpenableDays,
   searchPlaces,
   now = () => new Date(),
+  initialKind = "OFFLINE",
 }: FormProps) {
   const router = useRouter();
   const districts = useMemo(() => districtsOf(regions), [regions]);
@@ -145,7 +148,7 @@ function CreateStudyForm({
   const [hour12, setHour12] = useState<number>();
   const [minute, setMinute] = useState<number>(0);
   const [duration, setDuration] = useState(120);
-  const [kind, setKind] = useState<StudyKind>("OFFLINE");
+  const [kind, setKind] = useState<StudyKind>(initialKind);
   // 비대면을 열어 두는 시간. 기본은 계속 열어 두는 상시 공부방이다 (PRD 4.15 v0.42)
   const [alwaysOpen, setAlwaysOpen] = useState(true);
   const [place, setPlace] = useState<PlaceResult>();

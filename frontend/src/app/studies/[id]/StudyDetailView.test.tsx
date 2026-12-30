@@ -28,7 +28,9 @@ const META = {
         hosts: ["discord.gg", "discord.com"],
         retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
+      { code: "ZEP", name: "ZEP", hosts: ["zep.us"], retired: false },
+      // 줌은 v0.43에 뺐다. 이미 만든 스터디는 그대로 보이고 들어갈 수 있다
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: true },
     ],
   },
   regions: [
@@ -599,10 +601,69 @@ describe("StudyDetailView", () => {
         expect(
           screen.getAllByText("최근 7일 동안 3명이 회의방에 들어왔어요").length,
         ).toBeGreaterThan(0);
-        expect(
-          screen.getByText("지금 누가 있는지는 회의방에서 볼 수 있어요."),
-        ).toBeInTheDocument();
         expect(screen.queryByRole("img", { name: /정원/ })).toBeNull();
+      });
+
+      it("회의방 인원은 알 수 없어 꽉 찼을 수 있다고 서비스의 인원 한계와 함께 알리고, 비대면 스터디 만들기를 보인다 (v0.43)", async () => {
+        mockMember(ALWAYS_OPEN);
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.\n그래서 회의방이 이미 꽉 찼을 수도 있어요.\n디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.\n들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
+            { normalizer: (text) => text },
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole("link", { name: "비대면 스터디 만들기" }),
+        ).toHaveAttribute("href", "/studies/new?kind=online");
+        expect(
+          screen.queryByText("지금 누가 있는지는 회의방에서 볼 수 있어요."),
+        ).toBeNull();
+      });
+
+      it("주최자에게는 인원 안내와 만들기 대신 지금 누가 있는지는 회의방에서 본다고 안내한다", async () => {
+        mockMember({ ...ALWAYS_OPEN, myState: "HOST" });
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            "지금 누가 있는지는 회의방에서 볼 수 있어요.",
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("link", { name: "비대면 스터디 만들기" }),
+        ).toBeNull();
+      });
+
+      it("비회원도 ZEP의 동시 10명 한계를 보고, 비대면 스터디 만들기는 로그인을 거쳐 간다", async () => {
+        fetchMock.mockImplementation(async (url) => {
+          const path = new URL(String(url)).pathname.replace("/api/v1", "");
+          if (path === "/me" || path === "/auth/refresh")
+            return json(401, { status: 401, code: "UNAUTHENTICATED" });
+          if (path === "/meta/options") return json(200, META);
+          if (path === "/studies/1")
+            return json(200, {
+              ...ALWAYS_OPEN,
+              meetingService: "ZEP",
+              meetingUrl: null,
+              myState: "NONE",
+            });
+          return json(404, { status: 404, code: "NOT_FOUND" });
+        });
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            /ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요\./,
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole("link", { name: "비대면 스터디 만들기" }),
+        ).toHaveAttribute(
+          "href",
+          `/login?next=${encodeURIComponent("/studies/new?kind=online")}`,
+        );
       });
 
       it("회의방 들어가기를 누르면 링크를 열면서 입장을 남긴다", async () => {
