@@ -603,7 +603,9 @@ describe("StudyDetailView", () => {
         ).toBeGreaterThan(0);
         // 상시 공부방은 정원이 없어 나가기 안내를 두지 않는다 (2026-12-30 사용자 결정)
         expect(screen.queryByText(/공부를 마치면 이 스터디에서도/)).toBeNull();
-        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
+        expect(
+          screen.queryByText(/화상 채팅방\(디스코드, ZEP\)에서 나갈 때/),
+        ).toBeNull();
         expect(
           screen.getAllByText("최근 7일 동안 3명이 회의방에 들어왔어요").length,
         ).toBeGreaterThan(0);
@@ -865,7 +867,7 @@ describe("StudyDetailView", () => {
         renderDetail("1");
 
         const notice = await screen.findByText(
-          "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 이 자리에 참여할 수 있어요.",
+          "공부를 마쳤다면, 화상 채팅방(디스코드, ZEP)에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 해당 스터디에 참여할 수 있어요.",
           { normalizer: (text) => text },
         );
         expect(notice).toHaveAttribute("role", "note");
@@ -887,14 +889,18 @@ describe("StudyDetailView", () => {
         mockMember(OPEN_ONLINE);
         const { unmount } = renderDetail("1");
         await screen.findAllByRole("link", { name: "회의방 들어가기" });
-        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
+        expect(
+          screen.queryByText(/화상 채팅방\(디스코드, ZEP\)에서 나갈 때/),
+        ).toBeNull();
         expect(screen.queryByText(/공부를 마치면 이 스터디에서도/)).toBeNull();
         unmount();
 
         mockMember({ ...OPEN_ONLINE, myState: "NONE", meetingUrl: null });
         renderDetail("1");
         await screen.findByRole("button", { name: "참여하기" });
-        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
+        expect(
+          screen.queryByText(/화상 채팅방\(디스코드, ZEP\)에서 나갈 때/),
+        ).toBeNull();
       });
 
       it("비대면에 참여하면 자리 비우기 안내와 회의방 들어가기·확인이 있는 카드를 띄우고, 회의방 들어가기를 누르면 입장을 남기고 닫힌다 (2026-12-30)", async () => {
@@ -933,7 +939,7 @@ describe("StudyDetailView", () => {
         );
         const card = await screen.findByRole("dialog", { name: "참여했어요" });
         expect(within(card).getByRole("note")).toHaveTextContent(
-          "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.",
+          "공부를 마쳤다면, 화상 채팅방(디스코드, ZEP)에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.",
         );
         // 참여한 뒤 상세를 다시 읽어 받은 회의 링크로 들어간다
         const enter = await within(card).findByRole("link", {
