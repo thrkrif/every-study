@@ -14,6 +14,7 @@ import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
 import {
+  kickHintText,
   leaveSeatText,
   meetingEnterLabel,
   meetingRoomName,
@@ -406,9 +407,7 @@ export function StudyDetailView({
               />
             )}
             {canKick && !kickedMember && !kicked && (
-              <p className={styles.sub}>
-                {`${room}에서 방해하는 사람은 거기서 내보내 주세요.\n여기서 내보내면 채팅방에서도 나가고 이 스터디에 다시 참여할 수 없어요.`}
-              </p>
+              <p className={styles.sub}>{kickHintText(data.meetingService)}</p>
             )}
             {kicked && (
               <p role="status" className={styles.guide}>
