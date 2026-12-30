@@ -105,6 +105,7 @@ DEPLOY_HOST=every-study-vm APP_DOMAIN=example.com NEXT_PUBLIC_SAMPLE_PLACES=true
 
 - **대시보드**: Grafana > Dashboards > New > Import에 `deploy/grafana/dashboard.json`을 올린다. 위쪽 선택 칸에서 지표는 `grafanacloud-<스택>-prom`, 로그는 `grafanacloud-<스택>-logs`를 고른다. 바꾼 대시보드는 Export한 JSON으로 이 파일을 갈아 끼운다.
 - **서비스 숫자**(DAU·WAU·MAU, 리텐션, 오늘 가입·개설·참여, 출석률·노쇼율)는 백엔드가 5분마다 DB에서 세어 `everystudy_*` 지표로 내보낸다. 정의는 `UserMetrics`, `StudyMetrics`, `AttendanceRateMetrics`의 설명에 있다. Grafana Cloud는 14일만 보관하므로 그보다 긴 추세는 DB에서 센다(DATA-MODEL 3장). 회원 ID는 내보내지 않는다.
+- **비로그인 방문자**(`everystudy_visitors_anonymous`, PLAN T-150): 오늘(한국 날짜) 들어온 비로그인 방문자 수. DAU 칸에 "비로그인"으로 함께 보인다. 개인정보를 남기지 않으려고 DB 에 쓰지 않고 백엔드 메모리에서만 센다. IP 와 브라우저 정보를 그날만 쓰는 무작위 키로 섞어 같은 기기를 한 번만 세고, 키는 다음 날 버린다. 같은 날 로그인한 기기는 뺀다. 그래서 주·월 단위의 고유 방문자는 없고, 배포로 백엔드가 다시 뜨면 그날 숫자가 조금 부풀 수 있다(어림값). 정의는 `AnonymousVisitorCounter`의 설명에 있다. 대시보드 JSON 이 바뀌었으니 Import 로 다시 올린다.
 - **알림 받을 곳**: 디스코드 채널(사용자 결정, 2026-12-24). 채널 설정 > 연동 > 웹후크에서 웹후크를 만들고 URL을 복사한 뒤, Grafana > Alerting > Contact points > Add contact point에서 Integration을 Discord로 고르고 URL을 붙여 넣어 Test로 확인한다. URL은 비밀값이라 저장소에 적지 않는다. 슬랙으로 바꿀 때는 Contact point만 바꾸면 되고 알림 규칙은 그대로 둔다.
 - **알림**: Grafana > Alerting > Alert rules에서 만들고, 받을 곳은 위 Contact point로 둔다.
 

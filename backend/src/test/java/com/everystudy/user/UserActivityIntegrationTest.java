@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.everystudy.auth.FakeSocialProvider;
 import com.everystudy.common.time.TimeProvider;
 import com.everystudy.support.IntegrationTestSupport;
+import com.everystudy.user.service.AnonymousVisitorCounter;
 import com.everystudy.user.service.UserActivityCleanupService;
 import com.everystudy.user.service.UserActivityProperties;
 import jakarta.servlet.http.Cookie;
@@ -41,6 +42,9 @@ class UserActivityIntegrationTest extends IntegrationTestSupport {
     @Autowired
     TimeProvider time;
 
+    @Autowired
+    AnonymousVisitorCounter visitors;
+
     @BeforeEach
     void setUp() {
         cleanDatabase(jdbc);
@@ -69,6 +73,29 @@ class UserActivityIntegrationTest extends IntegrationTestSupport {
         assertThat(mvc.get().uri("/api/v1/studies")).hasStatusOk();
 
         assertThat(count()).isZero();
+    }
+
+    @Test
+    @DisplayName("비회원 브라우저 요청은 DB 에 남기지 않고 오늘 비로그인 방문자로만 센다. 같은 기기가 로그인하면 빠진다 (PLAN T-150)")
+    void countsAnonymousVisitorsInMemoryOnly() {
+        String browser =
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36 " + nextUserId;
+        long before = visitors.countToday();
+
+        assertThat(mvc.get().uri("/api/v1/studies").header("User-Agent", browser))
+                .hasStatusOk();
+        assertThat(mvc.get().uri("/api/v1/meta/options").header("User-Agent", browser))
+                .hasStatusOk();
+
+        assertThat(visitors.countToday()).isEqualTo(before + 1);
+        assertThat(count()).isZero();
+
+        Cookie access = FakeSocialProvider.login(mvc, "kakao", kakaoUser(9602L, "visitor@example.com"))
+                .getCookie("access_token");
+        assertThat(mvc.get().uri("/api/v1/me").cookie(access).header("User-Agent", browser))
+                .hasStatusOk();
+
+        assertThat(visitors.countToday()).isEqualTo(before);
     }
 
     @Test
