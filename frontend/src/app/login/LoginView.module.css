@@ -70,3 +70,15 @@
   line-height: var(--text-label-line);
   text-align: left;
 }
+
+/* 처리방침 링크 (PLAN T-066) */
+.policy {
+  text-align: center;
+  font-size: var(--text-label-size);
+  color: var(--color-ink-sub);
+}
+
+.policy a {
+  color: inherit;
+  text-decoration: underline;
+}

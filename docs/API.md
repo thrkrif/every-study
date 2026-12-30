@@ -2,7 +2,7 @@
 status: draft
 version: "0.66"
 based_on:
-  - docs/PRD.md@0.48
+  - docs/PRD.md@0.49
   - docs/ARCHITECTURE.md@0.40
   - docs/DATA-MODEL.md@0.56
 covers:
