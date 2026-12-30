@@ -28,6 +28,7 @@ import {
   canCancelStudy,
 } from "@/lib/studyActions";
 import { showsCheckinLink } from "@/lib/checkin";
+import { LEAVE_SEAT_REMINDER, meetingEnterLabel } from "@/lib/meeting";
 import { loginHref } from "@/lib/returnTo";
 import { useMetaOptions, useSession } from "@/lib/session";
 import styles from "./StudyDetailView.module.css";
@@ -213,7 +214,7 @@ export function StudyActions({ study, now, names, onJoined }: Props) {
             .catch(() => {});
         }}
       >
-        회의방 들어가기
+        {meetingEnterLabel(study.meetingService)}
       </a>
     );
 
@@ -315,6 +316,16 @@ export function StudyActions({ study, now, names, onJoined }: Props) {
         <>
           {result}
           <p className={styles.guide}>{action.text}</p>
+          {/* 시간을 정한 비대면은 회의방에서만 나가면 자리가 남는다. 나가기 버튼 가까이에서 한 번 더 알린다 (2026-12-30 사용자 요청) */}
+          {!action.host &&
+            study.kind === "ONLINE" &&
+            !study.alwaysOpen &&
+            study.status === "ACTIVE" &&
+            !hasFinished(study, now) && (
+              <p className={styles.band} role="note">
+                {LEAVE_SEAT_REMINDER}
+              </p>
+            )}
           {checkinLink}
           {meetingLink}
           <Link

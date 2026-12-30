@@ -6,11 +6,13 @@ import buttonStyles from "@/components/Button.module.css";
 import styles from "./JoinedMeetingCard.module.css";
 
 type Props = {
-  /** 참여자가 꼭 알아야 할 안내 (시간을 정한 비대면은 자리 비우기, 상시 공부방은 회의방 인원) */
+  /** 참여자가 꼭 알아야 할 안내 (시간을 정한 비대면은 자리 비우기, 상시 공부방은 바깥 공간의 인원) */
   text: string;
+  /** 링크를 여는 버튼 이름 (예: 디스코드 들어가기, `meetingEnterLabel`) */
+  enterLabel: string;
   /** 참여한 뒤 상세를 다시 읽어 받는다. 받기 전이면 null */
   meetingUrl: string | null;
-  /** 회의방 들어가기를 눌렀다. 링크는 새 창으로 열리고, 입장을 남긴 뒤 카드를 닫는다 */
+  /** 들어가기를 눌렀다. 링크는 새 창으로 열리고, 입장을 남긴 뒤 카드를 닫는다 */
   onEnter: () => void;
   onClose: () => void;
 };
@@ -23,6 +25,7 @@ type Props = {
  */
 export function JoinedMeetingCard({
   text,
+  enterLabel,
   meetingUrl,
   onEnter,
   onClose,
@@ -73,7 +76,7 @@ export function JoinedMeetingCard({
               data-variant="primary"
               onClick={onEnter}
             >
-              회의방 들어가기
+              {enterLabel}
             </a>
           ) : (
             <p className={styles.wait} aria-live="polite">

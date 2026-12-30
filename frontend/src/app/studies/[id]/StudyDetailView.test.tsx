@@ -239,7 +239,7 @@ describe("StudyDetailView", () => {
       "online",
     );
     expect(
-      screen.queryByRole("link", { name: "회의방 들어가기" }),
+      screen.queryByRole("link", { name: "디스코드 들어가기" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "카카오맵에서 보기" }),
@@ -265,7 +265,7 @@ describe("StudyDetailView", () => {
     });
     renderDetail("1");
 
-    const link = await screen.findByRole("link", { name: "회의방 들어가기" });
+    const link = await screen.findByRole("link", { name: "줌 들어가기" });
     expect(link).toHaveAttribute("href", "https://zoom.us/j/1");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -601,19 +601,25 @@ describe("StudyDetailView", () => {
         expect(
           (await screen.findAllByText("언제든 열려 있어요")).length,
         ).toBeGreaterThan(0);
+        // 상시 공부방은 정원이 없어 나가기 안내를 두지 않는다 (2026-12-30 사용자 결정)
         expect(
-          screen.getAllByText("최근 7일 동안 3명이 회의방에 들어왔어요").length,
+          screen.queryByText(/공부를 마쳤다면 모두의 스터디에서도/),
+        ).toBeNull();
+        expect(screen.queryByText(/디스코드 채널에서 나갈 때/)).toBeNull();
+        expect(
+          screen.getAllByText("최근 7일 동안 3명이 디스코드 채널에 들어왔어요")
+            .length,
         ).toBeGreaterThan(0);
         expect(screen.queryByRole("img", { name: /정원/ })).toBeNull();
       });
 
-      it("회의방 인원은 알 수 없어 꽉 찼을 수 있다고 서비스의 인원 한계와 함께 알리고, 비대면 스터디 만들기를 보인다 (v0.43)", async () => {
+      it("디스코드 채널 인원은 알 수 없어 꽉 찼을 수 있다고 서비스의 인원 한계와 함께 알리고, 비대면 스터디 만들기를 보인다 (v0.43)", async () => {
         mockMember(ALWAYS_OPEN);
         renderDetail("1");
 
         expect(
           await screen.findByText(
-            "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.\n그래서 회의방이 이미 꽉 찼을 수도 있어요.\n디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.\n들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
+            "디스코드 채널에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.\n그래서 디스코드 채널이 이미 꽉 찼을 수도 있어요.\n디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.\n들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
             { normalizer: (text) => text },
           ),
         ).toBeInTheDocument();
@@ -621,17 +627,19 @@ describe("StudyDetailView", () => {
           screen.getByRole("link", { name: "비대면 스터디 만들기" }),
         ).toHaveAttribute("href", "/studies/new?kind=online");
         expect(
-          screen.queryByText("지금 누가 있는지는 회의방에서 볼 수 있어요."),
+          screen.queryByText(
+            "지금 누가 있는지는 디스코드 채널에서 볼 수 있어요.",
+          ),
         ).toBeNull();
       });
 
-      it("주최자에게는 인원 안내와 만들기 대신 지금 누가 있는지는 회의방에서 본다고 안내한다", async () => {
+      it("주최자에게는 인원 안내와 만들기 대신 지금 누가 있는지는 디스코드 채널에서 본다고 안내한다", async () => {
         mockMember({ ...ALWAYS_OPEN, myState: "HOST" });
         renderDetail("1");
 
         expect(
           await screen.findByText(
-            "지금 누가 있는지는 회의방에서 볼 수 있어요.",
+            "지금 누가 있는지는 디스코드 채널에서 볼 수 있어요.",
           ),
         ).toBeInTheDocument();
         expect(
@@ -669,7 +677,7 @@ describe("StudyDetailView", () => {
         );
       });
 
-      it("상시 공부방에 참여하면 회의방 인원 안내가 있는 카드를 띄우고, 확인을 누르면 닫힌다 (2026-12-30)", async () => {
+      it("상시 공부방에 참여하면 디스코드 채널 인원 안내가 있는 카드를 띄우고, 확인을 누르면 닫힌다 (2026-12-30)", async () => {
         let joined = false;
         mockMember(
           { ...ALWAYS_OPEN, myState: "NONE", meetingUrl: null },
@@ -689,7 +697,7 @@ describe("StudyDetailView", () => {
         );
         const card = await screen.findByRole("dialog", { name: "참여했어요" });
         expect(within(card).getByRole("note")).toHaveTextContent(
-          "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.",
+          "디스코드 채널에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.",
         );
         await userEvent.click(
           within(card).getByRole("button", { name: "확인" }),
@@ -697,7 +705,7 @@ describe("StudyDetailView", () => {
         expect(screen.queryByRole("dialog")).toBeNull();
       });
 
-      it("회의방 들어가기를 누르면 링크를 열면서 입장을 남긴다", async () => {
+      it("디스코드 들어가기를 누르면 링크를 열면서 입장을 남긴다", async () => {
         mockMember(ALWAYS_OPEN, (path, method) =>
           path === "/studies/1/meeting-entries" && method === "POST"
             ? new Response(null, { status: 204 })
@@ -706,7 +714,7 @@ describe("StudyDetailView", () => {
         renderDetail("1");
 
         const links = await screen.findAllByRole("link", {
-          name: "회의방 들어가기",
+          name: "디스코드 들어가기",
         });
         expect(links[0]).toHaveAttribute("href", "https://discord.gg/room");
         await userEvent.click(links[0]);
@@ -743,7 +751,7 @@ describe("StudyDetailView", () => {
           screen.getByText("다른 공부방을 둘러보세요."),
         ).toBeInTheDocument();
         expect(screen.queryByText("언제든 열려 있어요")).toBeNull();
-        expect(screen.queryByText(/회의방에 들어왔어요/)).toBeNull();
+        expect(screen.queryByText(/에 들어왔어요/)).toBeNull();
       });
 
       it("주최자의 버튼은 공부방 닫기이고, 나가면 승계 없이 닫힌다고 확인한 뒤에 닫는다 (v0.41)", async () => {
@@ -787,7 +795,7 @@ describe("StudyDetailView", () => {
         expect(calls("DELETE", "/studies/1/members/me")).toHaveLength(1);
       });
 
-      it("주최자에게는 내보내기 옆에 회의방과 막는 곳이 다르다는 안내를 보인다", async () => {
+      it("주최자에게는 내보내기 옆에 디스코드 채널과 막는 곳이 다르다는 안내를 보인다", async () => {
         mockMember({
           ...ALWAYS_OPEN,
           myState: "HOST",
@@ -802,8 +810,12 @@ describe("StudyDetailView", () => {
         expect(
           await screen.findByRole("button", { name: "방해꾼 내보내기" }),
         ).toBeInTheDocument();
+        // 두 내보내기의 차이와, 이미 받은 링크로 돌아올 수 있으니 디스코드에서 차단하라는 것까지 문장마다 줄을 바꿔 알린다 (2026-12-30)
         expect(
-          screen.getByText(/회의방에서 방해하면 회의방에서 내보내 주세요/),
+          screen.getByText(
+            "디스코드 채널에서 방해하는 사람은 거기서 내보내 주세요.\n모두의 스터디에서 내보내면 채팅방에서도 내보내지고, 해당 스터디에 다시 들어올 수 없어요.\n하지만 이미 받은 링크로 디스코드 채널에는 다시 들어갈 수 있어요.\n막으려면 디스코드에서 '차단'해 주세요.",
+            { normalizer: (text) => text },
+          ),
         ).toBeInTheDocument();
       });
     });
@@ -830,12 +842,12 @@ describe("StudyDetailView", () => {
         ],
       };
 
-      it("열려 있으면 참여자에게 회의방 들어가기가 주요 버튼이고, 주최자 이탈 지표는 보이지 않는다", async () => {
+      it("열려 있으면 참여자에게 디스코드 들어가기가 주요 버튼이고, 주최자 이탈 지표는 보이지 않는다", async () => {
         mockMember(OPEN_ONLINE);
         renderDetail("1");
 
         const meeting = await screen.findAllByRole("link", {
-          name: "회의방 들어가기",
+          name: "디스코드 들어가기",
         });
         expect(
           meeting.some(
@@ -862,10 +874,16 @@ describe("StudyDetailView", () => {
         renderDetail("1");
 
         const notice = await screen.findByText(
-          "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 이 자리에 참여할 수 있어요.",
+          "공부를 마쳤다면, 디스코드 채널에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 해당 스터디에 참여할 수 있어요.",
           { normalizer: (text) => text },
         );
         expect(notice).toHaveAttribute("role", "note");
+        // 나가기 버튼 가까이에서도 한 줄로 한 번 더 알린다 (2026-12-30)
+        expect(
+          screen.getByText(
+            "공부를 마쳤다면 모두의 스터디에서도 '나가기'를 눌러 주세요.",
+          ),
+        ).toHaveAttribute("role", "note");
         expect(
           screen.getAllByRole("button", { name: "나가기" }).length,
         ).toBeGreaterThan(0);
@@ -877,17 +895,20 @@ describe("StudyDetailView", () => {
       it("주최자와 참여하지 않은 사람에게는 자리 비우기 안내가 없다", async () => {
         mockMember(OPEN_ONLINE);
         const { unmount } = renderDetail("1");
-        await screen.findAllByRole("link", { name: "회의방 들어가기" });
-        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
+        await screen.findAllByRole("link", { name: "디스코드 들어가기" });
+        expect(screen.queryByText(/디스코드 채널에서 나갈 때/)).toBeNull();
+        expect(
+          screen.queryByText(/공부를 마쳤다면 모두의 스터디에서도/),
+        ).toBeNull();
         unmount();
 
         mockMember({ ...OPEN_ONLINE, myState: "NONE", meetingUrl: null });
         renderDetail("1");
         await screen.findByRole("button", { name: "참여하기" });
-        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
+        expect(screen.queryByText(/디스코드 채널에서 나갈 때/)).toBeNull();
       });
 
-      it("비대면에 참여하면 자리 비우기 안내와 회의방 들어가기·확인이 있는 카드를 띄우고, 회의방 들어가기를 누르면 입장을 남기고 닫힌다 (2026-12-30)", async () => {
+      it("비대면에 참여하면 자리 비우기 안내와 디스코드 들어가기·확인이 있는 카드를 띄우고, 디스코드 들어가기를 누르면 입장을 남기고 닫힌다 (2026-12-30)", async () => {
         let joined = false;
         const member = {
           ...OPEN_ONLINE,
@@ -923,11 +944,11 @@ describe("StudyDetailView", () => {
         );
         const card = await screen.findByRole("dialog", { name: "참여했어요" });
         expect(within(card).getByRole("note")).toHaveTextContent(
-          "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.",
+          "공부를 마쳤다면, 디스코드 채널에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.",
         );
         // 참여한 뒤 상세를 다시 읽어 받은 회의 링크로 들어간다
         const enter = await within(card).findByRole("link", {
-          name: "회의방 들어가기",
+          name: "디스코드 들어가기",
         });
         expect(enter).toHaveAttribute("href", "https://discord.gg/abc");
         expect(enter).toHaveAttribute("target", "_blank");
@@ -957,7 +978,7 @@ describe("StudyDetailView", () => {
         ).not.toBeInTheDocument();
       });
 
-      it("주최자는 확인 창을 거쳐 참여자를 내보내고, 회의방에서도 차단하라는 안내를 받는다", async () => {
+      it("주최자는 확인 창을 거쳐 참여자를 내보내고, 디스코드 채널에서도 차단하라는 안내를 받는다", async () => {
         mockMember(OPEN_ONLINE, (path, method) =>
           path === "/studies/1/members/10" && method === "DELETE"
             ? new Response(null, { status: 204 })
@@ -983,14 +1004,14 @@ describe("StudyDetailView", () => {
 
         expect(await screen.findByText(/내보냈어요/)).toBeInTheDocument();
         expect(
-          screen.getByText(/회의방에서도 막아 주세요/),
+          screen.getByText(/디스코드 채널에서도 막아 주세요/),
         ).toBeInTheDocument();
-        // 디스코드는 추방하면 같은 링크로 다시 들어올 수 있어 차단을 쓰라고 한다 (PRD 4.13 v0.40)
-        expect(screen.getByText(/'차단'을/)).toBeInTheDocument();
-        // ZEP은 강퇴를 쓰되, 로그인하지 않은 사람은 인터넷을 바꾸면 돌아올 수 있다고 알린다 (PRD 4.13 v0.44)
+        // 디스코드는 추방하면 같은 링크로 다시 들어올 수 있어 차단을 쓰라고 한다 (PRD 4.13 v0.40).
+        // 그 스터디의 서비스에서 막는 방법만 보이고 ZEP 안내는 없다 (PRD 4.15 v0.48)
         expect(screen.getByText(/'차단'을/)).toHaveTextContent(
-          "ZEP에서 로그인하지 않은 사람은 강퇴해도 인터넷을 바꾸면 다시 들어올 수 있어요.",
+          "'추방'하면 링크로 다시 들어올 수 있어 '차단'을 쓰세요.",
         );
+        expect(screen.queryByText(/강퇴/)).not.toBeInTheDocument();
         expect(screen.queryByText(/초대 링크를 새로/)).not.toBeInTheDocument();
         expect(calls("DELETE", "/studies/1/members/10")).toHaveLength(1);
       });

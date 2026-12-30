@@ -14,12 +14,15 @@ export function KickMemberConfirm({
   studyId,
   userId,
   nickname,
+  roomName,
   onDone,
   onCancel,
 }: {
   studyId: number;
   userId: number;
   nickname: string;
+  /** 바깥 회의 공간 이름 (예: 디스코드 채널, `meetingRoomName`) */
+  roomName: string;
   onDone: () => void;
   onCancel: () => void;
 }) {
@@ -41,7 +44,7 @@ export function KickMemberConfirm({
         없어요.
       </p>
       <p className={styles.sub}>
-        이미 받은 링크로 회의방에 다시 오지 못하게 회의방에서도 차단해 주세요.
+        이미 받은 링크로 다시 오지 못하게 {roomName}에서도 막아 주세요.
       </p>
       {kick.isError && (
         <p role="alert" className={styles.guide}>

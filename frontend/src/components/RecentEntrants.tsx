@@ -3,10 +3,12 @@ import styles from "./RecentEntrants.module.css";
 type RecentEntrantsProps = {
   /** 최근 입장 인원 (API 4장 `recentEntrantCount`) */
   count: number;
-  /** 세는 일수 (`/meta/options` 의 `online.recentEntryDays`). 모르면 "최근"만 쓴다 */
+  /** 세는 일수 (`/meta/options` 의 `online.recentEntryDays`, 지금 1). 모르면 "최근"만 쓴다 */
   days?: number;
   /** 목록 행처럼 좁은 곳: 한 줄로 줄인다 */
   compact?: boolean;
+  /** 바깥 회의 공간 이름 (예: 디스코드 채널, `meetingRoomName`). 줄인 글에는 쓰지 않는다 */
+  roomName?: string;
 };
 
 /**
@@ -17,13 +19,16 @@ export function RecentEntrants({
   count,
   days,
   compact = false,
+  roomName = "회의 공간",
 }: RecentEntrantsProps) {
-  const span = days ? `최근 ${days}일 동안` : "최근에";
+  // 하루는 날짜가 아니라 지금부터 24시간이라 "최근 24시간"으로 쓴다 (PRD 4.15 v0.47)
+  const period = days === 1 ? "24시간" : `${days}일`;
+  const span = days ? `최근 ${period} 동안` : "최근에";
   const text = compact
-    ? `${days ? `최근 ${days}일` : "최근"} ${count}명 입장`
+    ? `${days ? `최근 ${period}` : "최근"} ${count}명 입장`
     : count === 0
-      ? `${span} 회의방에 들어온 사람이 없어요`
-      : `${span} ${count}명이 회의방에 들어왔어요`;
+      ? `${span} ${roomName}에 들어온 사람이 없어요`
+      : `${span} ${count}명이 ${roomName}에 들어왔어요`;
   return (
     <p
       className={`${styles.row} num`}

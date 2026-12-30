@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { MeetingService } from "./api/meta";
 import {
   acceptingServices,
-  LEAVE_SEAT_TEXT,
+  leaveSeatText,
+  kickHintText,
   meetingCapacityNote,
+  meetingEnterLabel,
+  meetingRoomName,
   meetingGuide,
   meetingServiceName,
   meetingServiceNames,
@@ -11,6 +14,7 @@ import {
   onlineLabel,
   roomLimitText,
   venueTags,
+  withJosa,
 } from "./meeting";
 
 const SERVICES: MeetingService[] = [
@@ -135,13 +139,47 @@ describe("meetingGuide caution", () => {
 });
 
 describe("비대면 참여자 안내", () => {
-  it("상시 공부방 안내는 서비스의 인원 한계를 끼워 문장마다 줄을 바꾸고, 자리 비우기 안내는 나가기를 눌러 달라고 한다", () => {
+  it("바깥 회의 공간은 그 앱이 부르는 이름으로 쓰고, 모르면 디스코드 채널이나 ZEP 스페이스라고 쓴다 (PRD 4.15 v0.48)", () => {
+    expect(meetingRoomName("DISCORD")).toBe("디스코드 채널");
+    expect(meetingRoomName("ZEP")).toBe("ZEP 스페이스");
+    expect(meetingRoomName("ZOOM")).toBe("줌 회의");
+    expect(meetingRoomName(null)).toBe("디스코드 채널이나 ZEP 스페이스");
+    expect(meetingEnterLabel("DISCORD")).toBe("디스코드 들어가기");
+    expect(meetingEnterLabel("ZEP")).toBe("ZEP 들어가기");
+    expect(meetingEnterLabel(null)).toBe("회의 들어가기");
+  });
+
+  it("받침에 맞는 조사를 붙인다", () => {
+    expect(withJosa("디스코드 채널", "이/가")).toBe("디스코드 채널이");
+    expect(withJosa("ZEP 스페이스", "이/가")).toBe("ZEP 스페이스가");
+    expect(withJosa("디스코드 채널", "은/는")).toBe("디스코드 채널은");
+    expect(withJosa("ZEP 스페이스", "은/는")).toBe("ZEP 스페이스는");
+  });
+
+  it("상시 공부방 안내는 서비스의 공간 이름과 인원 한계를 끼워 문장마다 줄을 바꾸고, 자리 비우기 안내는 그 공간에서 나갈 때 나가기를 눌러 달라고 한다", () => {
     expect(roomLimitText("ZEP")).toBe(
-      "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.\n그래서 회의방이 이미 꽉 찼을 수도 있어요.\nZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요.\n들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
+      "ZEP 스페이스에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.\n그래서 ZEP 스페이스가 이미 꽉 찼을 수도 있어요.\nZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요.\n들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
     );
     expect(roomLimitText("GOOGLE_MEET").split("\n")).toHaveLength(3);
-    expect(LEAVE_SEAT_TEXT).toBe(
-      "공부를 마치고 회의방에서 나갈 때는 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 이 자리에 참여할 수 있어요.",
+    expect(leaveSeatText("DISCORD")).toBe(
+      "공부를 마쳤다면, 디스코드 채널에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 해당 스터디에 참여할 수 있어요.",
+    );
+  });
+});
+
+describe("kickHintText", () => {
+  it("모두의 스터디에서 내보내도 이미 받은 링크로 돌아올 수 있어, 그 서비스에서 막는 방법을 마지막 줄에 쓴다 (2026-12-30)", () => {
+    expect(kickHintText("ZEP").split("\n")).toEqual([
+      "ZEP 스페이스에서 방해하는 사람은 거기서 내보내 주세요.",
+      "모두의 스터디에서 내보내면 채팅방에서도 내보내지고, 해당 스터디에 다시 들어올 수 없어요.",
+      "하지만 이미 받은 링크로 ZEP 스페이스에는 다시 들어갈 수 있어요.",
+      "막으려면 ZEP에서 '강퇴'해 주세요.",
+    ]);
+    expect(kickHintText("DISCORD")).toMatch(
+      /막으려면 디스코드에서 '차단'해 주세요\.$/,
+    );
+    expect(kickHintText("ZOOM")).toMatch(
+      /막으려면 그곳에서도 내보내 주세요\.$/,
     );
   });
 });
