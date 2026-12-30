@@ -3,18 +3,18 @@ import { describe, expect, it } from "vitest";
 import { PrivacyPolicyView } from "./PrivacyPolicyView";
 
 describe("PrivacyPolicyView", () => {
-  it("초안이면 빈칸을 채우기 전에는 공개하지 않는다는 안내와 함께 13개 항목을 보인다", () => {
+  it("초안이면 빈칸을 채우기 전에는 공개하지 않는다는 안내와 함께 11개 항목을 보인다", () => {
     render(<PrivacyPolicyView draft />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "개인정보 처리방침" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("초안이에요.");
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(13);
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(11);
     expect(
       screen.getByRole("heading", {
         level: 2,
-        name: "11. 개인정보 보호책임자",
+        name: "9. 개인정보 보호책임자",
       }),
     ).toBeInTheDocument();
   });

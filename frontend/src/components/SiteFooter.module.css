@@ -1,0 +1,25 @@
+/* 하단 안내 (DESIGN 5장): 목록 아래 얇은 선 위에 작은 글자. 처리방침은 굵게 써서 다른 안내와 구분한다 */
+.footer {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 0 var(--page-gutter)
+    calc(var(--space-10) + env(safe-area-inset-bottom));
+}
+
+.inner {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  color: var(--color-ink-sub);
+}
+
+.policy {
+  color: var(--color-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.policy:hover {
+  text-decoration: underline;
+}
