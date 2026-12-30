@@ -11,6 +11,7 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -143,7 +144,7 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
         String online = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
                 .replace(
                         "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
-                        "\"kind\": \"ONLINE\", \"meetingUrl\": \" https://us02web.zoom.us/j/123 \",")
+                        "\"kind\": \"ONLINE\", \"meetingUrl\": \" https://zep.us/play/abc123 \",")
                 .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
 
         assertThat(create(online)).hasStatus(201);
@@ -154,8 +155,28 @@ class StudyCreationIntegrationTest extends IntegrationTestSupport {
                 .containsEntry("district_code", null)
                 .containsEntry("place_name", null)
                 .containsEntry("latitude", null)
-                .containsEntry("meeting_url", "https://us02web.zoom.us/j/123")
-                .containsEntry("meeting_service", "ZOOM");
+                .containsEntry("meeting_url", "https://zep.us/play/abc123")
+                .containsEntry("meeting_service", "ZEP");
+    }
+
+    @Test
+    @DisplayName("더 받지 않는 줌·구글 미트 링크로는 비대면을 만들 수 없다 (PRD 4.2 v0.37·v0.43)")
+    void retiredMeetingServicesAreRejected() {
+        String base = body(kstAt(2, LocalTime.of(20, 0)), 60, "[]")
+                .replace("\"minAttendanceRate\": 70", "\"minAttendanceRate\": null");
+        for (String link : List.of("https://us02web.zoom.us/j/123", "https://meet.google.com/abc-defg-hij")) {
+            String online = base.replace(
+                    "\"place\": {\"name\": \"스터디 카페\", \"address\": \"경기 수원시 장안구\", \"latitude\": 37.3, \"longitude\": 127.0100004},",
+                    "\"kind\": \"ONLINE\", \"meetingUrl\": \"" + link + "\",");
+
+            assertThat(create(online))
+                    .hasStatus(400)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("meetingUrl");
+        }
+        assertThat(count("study")).isZero();
     }
 
     @Test
