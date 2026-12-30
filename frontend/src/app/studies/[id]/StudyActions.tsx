@@ -28,7 +28,7 @@ import {
   canCancelStudy,
 } from "@/lib/studyActions";
 import { showsCheckinLink } from "@/lib/checkin";
-import { LEAVE_SEAT_REMINDER } from "@/lib/meeting";
+import { LEAVE_SEAT_REMINDER, meetingEnterLabel } from "@/lib/meeting";
 import { loginHref } from "@/lib/returnTo";
 import { useMetaOptions, useSession } from "@/lib/session";
 import styles from "./StudyDetailView.module.css";
@@ -214,7 +214,7 @@ export function StudyActions({ study, now, names, onJoined }: Props) {
             .catch(() => {});
         }}
       >
-        회의방 들어가기
+        {meetingEnterLabel(study.meetingService)}
       </a>
     );
 

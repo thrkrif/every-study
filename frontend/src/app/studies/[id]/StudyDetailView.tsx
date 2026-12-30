@@ -13,7 +13,13 @@ import { StatusChip } from "@/components/StatusChip";
 import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
-import { LEAVE_SEAT_TEXT, roomLimitText, venueTags } from "@/lib/meeting";
+import {
+  leaveSeatText,
+  meetingEnterLabel,
+  meetingRoomName,
+  roomLimitText,
+  venueTags,
+} from "@/lib/meeting";
 import { loginHref } from "@/lib/returnTo";
 import { fetchStudy, recordMeetingEntry } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
@@ -152,6 +158,24 @@ export function StudyDetailView({
   const closedRoom = data.alwaysOpen && data.status !== "ACTIVE";
   const roomWhen = closedRoom ? "닫힌 공부방이에요" : "언제든 열려 있어요";
   const roomLimit = roomLimitText(data.meetingService);
+  // 바깥 회의 공간은 그 앱이 부르는 이름으로 쓴다 (예: 디스코드 채널, PRD 4.15 v0.48)
+  const room = meetingRoomName(data.meetingService);
+  const enterLabel = meetingEnterLabel(data.meetingService);
+  const leaveSeat = leaveSeatText(data.meetingService);
+  // 내보낸 뒤: 그 서비스에서 막는 방법만 보인다 (PRD 4.13)
+  const kickedText = [
+    "내보냈어요.",
+    `${room}에서도 막아 주세요.`,
+    ...(data.meetingService === "DISCORD"
+      ? ["'추방'하면 링크로 다시 들어올 수 있어 '차단'을 쓰세요."]
+      : []),
+    ...(data.meetingService === "ZEP"
+      ? [
+          "'강퇴'를 쓰세요.",
+          "로그인하지 않은 사람은 강퇴해도 인터넷을 바꾸면 다시 들어올 수 있어요.",
+        ]
+      : []),
+  ].join("\n");
   // 회의방 들어가기: 새 창으로 링크를 열고, 기다리지 않고 입장을 남긴다. 다시 돌아오면 최근 입장 인원이 바뀌어 있다 (PRD 4.15)
   const enterMeeting = () => {
     recordMeetingEntry(data.id)
@@ -164,6 +188,7 @@ export function StudyDetailView({
     <RecentEntrants
       count={data.recentEntrantCount ?? 0}
       days={recentEntryDays}
+      roomName={room}
     />
   ) : (
     <SeatRow capacity={data.capacity ?? 0} memberCount={data.memberCount} />
@@ -273,7 +298,7 @@ export function StudyDetailView({
                   rel="noopener noreferrer"
                   onClick={enterMeeting}
                 >
-                  회의방 들어가기
+                  {enterLabel}
                 </a>
               ) : (
                 <p className={styles.sub}>
@@ -284,7 +309,7 @@ export function StudyDetailView({
                 !closedRoom &&
                 (data.myState === "HOST" ? (
                   <p className={styles.sub}>
-                    지금 누가 있는지는 회의방에서 볼 수 있어요.
+                    지금 누가 있는지는 {room}에서 볼 수 있어요.
                   </p>
                 ) : (
                   // 정원이 없어 참여는 되는데 회의방이 꽉 차 못 들어갈 수 있다. 직접 여는 길을 함께 보인다 (PRD 4.15 v0.43)
@@ -310,7 +335,7 @@ export function StudyDetailView({
                 !hasFinished(data, current) && (
                   // 참여자가 꼭 봐야 해 회색 글씨가 아니라 파란 띠로 둔다 (2026-12-30 사용자 요청)
                   <p className={styles.band} role="note">
-                    {LEAVE_SEAT_TEXT}
+                    {leaveSeat}
                   </p>
                 )}
             </Section>
@@ -372,6 +397,7 @@ export function StudyDetailView({
                 studyId={data.id}
                 userId={kickedMember.userId}
                 nickname={nicknameOf(kickedMember.nickname)}
+                roomName={room}
                 onCancel={() => setKickTarget(null)}
                 onDone={() => {
                   setKickTarget(null);
@@ -381,18 +407,12 @@ export function StudyDetailView({
             )}
             {canKick && !kickedMember && !kicked && (
               <p className={styles.sub}>
-                회의방에서 방해하면 회의방에서 내보내 주세요.{"\n"}여기서
-                내보내면 채팅방에서도 나가고 이 스터디에 다시 참여할 수 없어요.
+                {`${room}에서 방해하는 사람은 거기서 내보내 주세요.\n여기서 내보내면 채팅방에서도 나가고 이 스터디에 다시 참여할 수 없어요.`}
               </p>
             )}
             {kicked && (
               <p role="status" className={styles.guide}>
-                내보냈어요.{"\n"}회의방에서도 막아 주세요.
-                <br />
-                디스코드는 &apos;추방&apos;하면 링크로 다시 들어올 수 있어
-                &apos;차단&apos;을, ZEP은 &apos;강퇴&apos;를 쓰세요.{"\n"}
-                ZEP에서 로그인하지 않은 사람은 강퇴해도 인터넷을 바꾸면 다시
-                들어올 수 있어요.
+                {kickedText}
               </p>
             )}
             {reportedMember && (
@@ -446,7 +466,8 @@ export function StudyDetailView({
       </div>
       {joinedCard && online && (
         <JoinedMeetingCard
-          text={data.alwaysOpen ? roomLimit : LEAVE_SEAT_TEXT}
+          text={data.alwaysOpen ? roomLimit : leaveSeat}
+          enterLabel={enterLabel}
           meetingUrl={data.meetingUrl}
           onEnter={() => {
             enterMeeting();
