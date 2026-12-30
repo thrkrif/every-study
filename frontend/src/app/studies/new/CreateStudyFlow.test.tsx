@@ -279,6 +279,13 @@ describe("CreateStudyFlow", () => {
     expect(
       screen.getByText("ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요."),
     ).toBeInTheDocument();
+    // 무료 스페이스는 로그인·비밀번호로 막을 수 없고, 로그인하지 않은 사람은 강퇴해도 돌아올 수 있다고 알린다 (PRD 4.13 v0.44)
+    expect(
+      screen.getByText(
+        "무료 스페이스는 로그인 없이 링크만으로 들어오고, 비밀번호를 걸 수 없어요.\n로그인하지 않은 사람은 강퇴해도 인터넷(와이파이·데이터)을 바꾸면 다시 들어올 수 있어요.\n방해하는 사람을 확실히 막아야 한다면 계정으로 차단할 수 있는 디스코드가 나아요.",
+        { normalizer: (text) => text },
+      ),
+    ).toBeInTheDocument();
     await user.type(
       screen.getByLabelText("회의 링크"),
       "https://example.com/x",
@@ -483,16 +490,15 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("button", { name: "이전" }));
     expect(screen.getByText("어떻게 만날까요?")).toBeInTheDocument();
 
-    // 시간을 정해 열면 일시·정원 단계가 돌아오고, 일주일 밖의 날짜는 오늘로 돌아간다
+    // 시간을 정해 열면 그 자리에 일시가 펼쳐지고 정원 단계가 돌아오며, 일주일 밖의 날짜는 오늘로 돌아간다
     await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
-    await next(user);
-    expect(screen.getByText("4/6")).toBeInTheDocument();
+    expect(screen.getByText("3/5")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "날짜" })).toHaveValue(
       "2026-11-18",
     );
   });
 
-  it("비대면에서 정한 시간에만 열기를 고르면 일시·정원을 정한다. 날짜는 일주일 안, 정원은 10명까지, 입장 기준은 없다 (PRD 4.15 v0.42)", async () => {
+  it("비대면에서 정한 시간에만 열기를 고르면 그 자리에서 일시를 고르고 다음 화면에서 정원을 정한다. 날짜는 일주일 안, 정원은 10명까지, 입장 기준은 없다 (PRD 4.15 v0.42)", async () => {
     const user = userEvent.setup();
     renderFlow();
 
@@ -501,12 +507,26 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
     await user.click(screen.getByRole("radio", { name: "비대면" }));
+    // 계속 열어 두기(기본)에는 일시가 없다
+    expect(
+      screen.queryByRole("combobox", { name: "날짜" }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
     expect(
       screen.getByText(
-        "날짜·시간·정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요.",
+        "아래에서 날짜와 시간을 정하고, 다음 화면에서 정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요.",
       ),
     ).toBeInTheDocument();
+    // 칩을 고른 자리에 날짜·시작 시각·진행 시간이 바로 펼쳐진다 (2026-12-30 사용자 요청)
+    const select = screen.getByRole("combobox", { name: "날짜" });
+    expect(within(select).getAllByRole("option")).toHaveLength(7);
+    // 시작 시각을 고르지 않으면 넘어가지 못한다
+    await next(user);
+    expect(
+      screen.getAllByText("시작 시각을 골라 주세요.").length,
+    ).toBeGreaterThan(0);
+    await user.selectOptions(select, "2026-11-20");
+    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "8시" });
     // 닫히는 건 이 서비스의 공부방이고, 직접 만든 회의방은 직접 지워야 한다고 알린다
     expect(
       screen.getByText(/닫히는 건 모두의 스터디의 공부방이에요/),
@@ -521,12 +541,7 @@ describe("CreateStudyFlow", () => {
       screen.getByText(/참여자가 생기면 바꿀 수 없어요/),
     ).toBeInTheDocument();
     await next(user);
-
-    const select = screen.getByRole("combobox", { name: "날짜" });
-    expect(within(select).getAllByRole("option")).toHaveLength(7);
-    await user.selectOptions(select, "2026-11-20");
-    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "8시" });
-    await next(user);
+    expect(screen.getByText("4/5")).toBeInTheDocument();
 
     const more = screen.getByRole("button", {
       name: "정원 (나를 포함) 늘리기",
@@ -538,7 +553,7 @@ describe("CreateStudyFlow", () => {
     ).not.toBeInTheDocument();
     await next(user);
 
-    expect(screen.getByText("6/6")).toBeInTheDocument();
+    expect(screen.getByText("5/5")).toBeInTheDocument();
     expect(
       screen.getByText("11월 20일 (금) 오후 8:00 · 2시간"),
     ).toBeInTheDocument();
