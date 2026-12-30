@@ -279,10 +279,12 @@ describe("CreateStudyFlow", () => {
     expect(
       screen.getByText("ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요."),
     ).toBeInTheDocument();
+    // ZEP을 고르면 디스코드의 추방·차단 안내는 없다
+    expect(screen.queryByText(/'추방'하면/)).not.toBeInTheDocument();
     // 무료 스페이스는 로그인·비밀번호로 막을 수 없고, 로그인하지 않은 사람은 강퇴해도 돌아올 수 있다고 알린다 (PRD 4.13 v0.44)
     expect(
       screen.getByText(
-        "무료 스페이스는 로그인 없이 링크만으로 들어오고, 비밀번호를 걸 수 없어요.\n로그인하지 않은 사람은 강퇴해도 인터넷(와이파이·데이터)을 바꾸면 다시 들어올 수 있어요.\n방해하는 사람을 확실히 막아야 한다면 계정으로 차단할 수 있는 디스코드가 나아요.",
+        "ZEP은 '강퇴'로 내보내요.\n무료 스페이스는 로그인 없이 링크만으로 들어오고, 비밀번호를 걸 수 없어요.\n로그인하지 않은 사람은 강퇴해도 인터넷(와이파이·데이터)을 바꾸면 다시 들어올 수 있어요.\n방해하는 사람을 확실히 막아야 한다면 계정으로 차단할 수 있는 디스코드가 나아요.",
         { normalizer: (text) => text },
       ),
     ).toBeInTheDocument();
@@ -323,11 +325,19 @@ describe("CreateStudyFlow", () => {
       screen.getByText("링크 만드는 방법").closest("details"),
     ).not.toHaveAttribute("open");
     expect(screen.getByText("펼치기")).toBeInTheDocument();
-    // 누구나 들어오는 방이라 회의방의 주최자 권한을 켜 두고, 디스코드는 추방이 아니라 차단을 쓰라고 안내한다
+    // 누구나 들어오는 방이라 회의방에서 내보낼 권한을 확인하라고 띠에 알린다. 어느 서비스에나 맞는 말만 둔다 (2026-12-30)
     expect(
-      screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),
+      screen.getByText(/방해하는 사람은 회의방에서 막아야 해요/),
+    ).toHaveTextContent(
+      "회의방에서 사람을 내보낼 수 있는 주최자 권한이 있는지 확인해 두세요.",
+    );
+    expect(screen.queryByText(/음소거/)).not.toBeInTheDocument();
+    // 디스코드는 추방이 아니라 차단을 쓰라는 말은 디스코드 링크 안내에만 있다
+    expect(
+      screen.getByText(
+        "디스코드는 '추방'하면 링크로 다시 들어올 수 있어 '차단'을 써야 해요.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/'추방'하면 링크로 다시/)).toBeInTheDocument();
     await next(user);
     // 비대면은 날짜·정원 없는 상시 공부방이라 일시·정원 단계 없이 바로 확인으로 간다 (PRD 4.15)
     expect(

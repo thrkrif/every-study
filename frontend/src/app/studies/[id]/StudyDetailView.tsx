@@ -40,6 +40,13 @@ import { StudyActions } from "./StudyActions";
 import styles from "./StudyDetailView.module.css";
 import venueStyles from "@/components/VenueTag.module.css";
 
+/**
+ * 시간을 정한 비대면 참여자에게. 회의방에서 나간 것은 알 수 없어 자리가 그대로 남으니,
+ * 끝까지 함께하지 못하면 직접 나가기로 비워 달라고 한다 (PRD 4.14 v0.45, 2026-12-30 사용자 요청)
+ */
+const LEAVE_SEAT_TEXT =
+  "회의방에서만 나가면 이 스터디의 인원은 그대로예요.\n끝까지 함께하지 못하면 기다리는 사람을 위해 '나가기'를 눌러 자리를 비워 주세요.\n자리가 나면 기다리는 사람에게 알려 드려요.";
+
 /** 진행 방식을 비대면으로 골라 둔 만들기 화면 (PRD 4.15 v0.43) */
 const CREATE_ONLINE_PATH = "/studies/new?kind=online";
 
@@ -315,6 +322,13 @@ export function StudyDetailView({
                     </Link>
                   </>
                 ))}
+              {online &&
+                !data.alwaysOpen &&
+                data.myState === "MEMBER" &&
+                data.status === "ACTIVE" &&
+                !hasFinished(data, current) && (
+                  <p className={styles.sub}>{LEAVE_SEAT_TEXT}</p>
+                )}
             </Section>
           )}
 
