@@ -343,7 +343,10 @@ export function StudyActions({ study, now, names }: Props) {
                   : study.kind === "ONLINE"
                     ? "나가기"
                     : "주최 그만두기"
-              : "참여 취소"}
+              : // 비대면은 열린 공부방이라 확인 창도 "나갈까요?"다. 대면은 시작 전에만 나가므로 참여 취소다
+                study.kind === "ONLINE"
+                ? "나가기"
+                : "참여 취소"}
           </Button>
         </>
       );

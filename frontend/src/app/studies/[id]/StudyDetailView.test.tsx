@@ -818,6 +818,45 @@ describe("StudyDetailView", () => {
         expect(screen.queryByText(/직전 이탈/)).not.toBeInTheDocument();
       });
 
+      it("참여자에게는 회의방에서만 나가면 인원이 그대로라 끝까지 못 하면 나가기로 자리를 비워 달라고 알리고, 버튼 이름도 나가기다 (2026-12-30)", async () => {
+        mockMember({
+          ...OPEN_ONLINE,
+          myState: "MEMBER",
+          host: { ...DETAIL.host, userId: 7, nickname: "주최자" },
+          members: [
+            { userId: 7, nickname: "주최자", trust: newcomer },
+            { userId: 9, nickname: "나", trust: newcomer },
+          ],
+        });
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            "회의방에서만 나가면 이 스터디의 인원은 그대로예요.\n끝까지 함께하지 못하면 기다리는 사람을 위해 '나가기'를 눌러 자리를 비워 주세요.\n자리가 나면 기다리는 사람에게 알려 드려요.",
+            { normalizer: (text) => text },
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.getAllByRole("button", { name: "나가기" }).length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.queryByRole("button", { name: "참여 취소" }),
+        ).not.toBeInTheDocument();
+      });
+
+      it("주최자와 참여하지 않은 사람에게는 자리 비우기 안내가 없다", async () => {
+        mockMember(OPEN_ONLINE);
+        const { unmount } = renderDetail("1");
+        await screen.findAllByRole("link", { name: "회의방 들어가기" });
+        expect(screen.queryByText(/회의방에서만 나가면/)).toBeNull();
+        unmount();
+
+        mockMember({ ...OPEN_ONLINE, myState: "NONE", meetingUrl: null });
+        renderDetail("1");
+        await screen.findByRole("button", { name: "참여하기" });
+        expect(screen.queryByText(/회의방에서만 나가면/)).toBeNull();
+      });
+
       it("열려 있으면 지금 열려 있음과 끝나는 시각까지 들어올 수 있다고 보인다", async () => {
         mockMember({ ...OPEN_ONLINE, myState: "NONE" });
         renderDetail("1");
