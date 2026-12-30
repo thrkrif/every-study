@@ -863,6 +863,10 @@ describe("StudyDetailView", () => {
         ).toBeInTheDocument();
         // 디스코드는 추방하면 같은 링크로 다시 들어올 수 있어 차단을 쓰라고 한다 (PRD 4.13 v0.40)
         expect(screen.getByText(/'차단'을/)).toBeInTheDocument();
+        // ZEP은 강퇴를 쓰되, 로그인하지 않은 사람은 인터넷을 바꾸면 돌아올 수 있다고 알린다 (PRD 4.13 v0.44)
+        expect(screen.getByText(/'차단'을/)).toHaveTextContent(
+          "ZEP에서 로그인하지 않은 사람은 강퇴해도 인터넷을 바꾸면 다시 들어올 수 있어요.",
+        );
         expect(screen.queryByText(/초대 링크를 새로/)).not.toBeInTheDocument();
         expect(calls("DELETE", "/studies/1/members/10")).toHaveLength(1);
       });

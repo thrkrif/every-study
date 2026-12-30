@@ -392,7 +392,9 @@ export function StudyDetailView({
                 내보냈어요.{"\n"}회의방에서도 막아 주세요.
                 <br />
                 디스코드는 &apos;추방&apos;하면 링크로 다시 들어올 수 있어
-                &apos;차단&apos;을, ZEP은 &apos;강퇴&apos;를 쓰세요.
+                &apos;차단&apos;을, ZEP은 &apos;강퇴&apos;를 쓰세요.{"\n"}
+                ZEP에서 로그인하지 않은 사람은 강퇴해도 인터넷을 바꾸면 다시
+                들어올 수 있어요.
               </p>
             )}
             {reportedMember && (

@@ -119,3 +119,12 @@ describe("meetingCapacityNote", () => {
     expect(meetingCapacityNote(null)).toBeUndefined();
   });
 });
+
+describe("meetingGuide caution", () => {
+  it("ZEP만 무료 스페이스의 로그인·비밀번호·강퇴 한계를 알린다 (PRD 4.13 v0.44)", () => {
+    const zep = { code: "ZEP", name: "ZEP", hosts: ["zep.us"], retired: false };
+    expect(meetingGuide(zep).caution).toMatch(/비밀번호를 걸 수 없어요/);
+    expect(meetingGuide(zep).caution).toMatch(/강퇴해도/);
+    expect(meetingGuide(SERVICES[0]).caution).toBeUndefined();
+  });
+});

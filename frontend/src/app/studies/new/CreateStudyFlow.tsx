@@ -168,9 +168,12 @@ function CreateStudyForm({
   const dates = online ? onlineDates : allDates;
   // 비대면에서 대면으로 바꾸면 정원이 상한을 넘을 수 있어 보낼 때 맞춘다
   const effectiveCapacity = Math.min(capacity, capacityMax);
-  // 상시 공부방은 날짜·정원이 없어 일시·정원 단계를 건너뛴다 (PRD 4.15)
-  const steps = roomOpen
-    ? CREATE_STEPS.filter((item) => item !== "schedule" && item !== "people")
+  // 비대면은 일시를 진행 방식 단계에서 "정한 시간에만 열기"를 고른 자리에 바로 펼쳐 고르므로 일시 단계가 없다
+  // (2026-12-30 사용자 요청). 상시 공부방은 날짜·정원이 없어 정원 단계도 건너뛴다 (PRD 4.15)
+  const steps = online
+    ? CREATE_STEPS.filter(
+        (item) => item !== "schedule" && !(alwaysOpen && item === "people"),
+      )
     : CREATE_STEPS;
   // 비대면은 출석과 무관한 열린 방이라 입장 기준이 없다 (PRD 4.2 v0.35)
   const effectiveMinRate = online ? null : minRate;
@@ -198,6 +201,21 @@ function CreateStudyForm({
       setDate(allDates[0]?.date);
   };
 
+  // 일시를 고르지 못한 이유. 대면은 일시 단계, 시간을 정한 비대면은 진행 방식 단계에서 쓴다
+  function scheduleProblem(): Errors {
+    if (!date || !dates.some((option) => option.date === date))
+      return { startAt: "날짜를 골라 주세요." };
+    if (minuteOfDay === undefined)
+      return { startAt: "시작 시각을 골라 주세요." };
+    if (isPastStart(date, minuteOfDay, now()))
+      return { startAt: "지금보다 뒤의 시각을 골라 주세요." };
+    if (effectiveDuration < rules.durationMinMinutes)
+      return {
+        durationMin: `진행 시간은 ${formatDuration(rules.durationMinMinutes)} 이상이어야 해요.`,
+      };
+    return {};
+  }
+
   // 단계마다 다음으로 넘어가지 못하는 이유. 없으면 undefined
   function problemOf(target: CreateStep): Errors {
     switch (target) {
@@ -209,19 +227,12 @@ function CreateStudyForm({
       case "topic":
         return { topicCode: topic ? undefined : "주제를 골라 주세요." };
       case "schedule":
-        if (!date || !dates.some((option) => option.date === date))
-          return { startAt: "날짜를 골라 주세요." };
-        if (minuteOfDay === undefined)
-          return { startAt: "시작 시각을 골라 주세요." };
-        if (isPastStart(date, minuteOfDay, now()))
-          return { startAt: "지금보다 뒤의 시각을 골라 주세요." };
-        if (effectiveDuration < rules.durationMinMinutes)
-          return {
-            durationMin: `진행 시간은 ${formatDuration(rules.durationMinMinutes)} 이상이어야 해요.`,
-          };
-        return {};
+        return scheduleProblem();
       case "place":
         if (kind === "ONLINE") {
+          // 일시가 화면에서 서비스보다 위에 있어 먼저 본다
+          const schedule = alwaysOpen ? {} : scheduleProblem();
+          if (Object.values(schedule).some(Boolean)) return schedule;
           if (!pickedServiceInfo)
             return { meetingService: "회의 서비스를 골라 주세요." };
           if (!meetingUrl.trim())
@@ -289,8 +300,13 @@ function CreateStudyForm({
         const errors: Errors = {};
         let first: CreateStep | undefined;
         for (const fieldError of error.fieldErrors) {
-          const target = fieldTarget(fieldError.field);
-          if (!target) continue;
+          const found = fieldTarget(fieldError.field);
+          if (!found) continue;
+          // 비대면은 일시를 진행 방식 단계에서 고른다
+          const target =
+            online && found.step === "schedule"
+              ? { ...found, step: "place" as const }
+              : found;
           errors[target.key] ??= fieldError.message;
           if (!steps.includes(target.step)) continue;
           if (
@@ -327,6 +343,61 @@ function CreateStudyForm({
 
   const topicName = topics.find((item) => item.code === topic)?.name;
   const districtLabel = districts.find((item) => item.code === district)?.label;
+
+  // 날짜·시작 시각·진행 시간. 대면은 일시 단계에, 시간을 정한 비대면은 진행 방식 단계에 둔다
+  const scheduleFields = (
+    <>
+      {date && minuteOfDay !== undefined && (
+        <p className={`${styles.picked} num`} aria-live="polite">
+          {pickedDateLabel(dates, date)} · {formatClock(minuteOfDay)}
+        </p>
+      )}
+      <DateSelect
+        label="날짜"
+        options={dates}
+        value={date}
+        onChange={(value) => {
+          setDate(value);
+          clear("startAt");
+        }}
+      />
+      <TimeSelect
+        label="시작 시각"
+        period={period}
+        hour12={hour12}
+        minute={minute}
+        minuteUnit={rules.startMinuteUnit}
+        onPeriodChange={setPeriod}
+        onHourChange={(value) => {
+          setHour12(value);
+          clear("startAt");
+        }}
+        onMinuteChange={setMinute}
+      />
+      {errorOf("startAt") && (
+        <p className={styles.fieldError} role="alert">
+          {errorOf("startAt")}
+        </p>
+      )}
+      <DurationPicker
+        label="진행 시간"
+        value={effectiveDuration}
+        min={rules.durationMinMinutes}
+        max={durationMax}
+        step={rules.durationMinuteUnit}
+        format={formatDuration}
+        onChange={(value) => {
+          setDuration(value);
+          clear("durationMin");
+        }}
+      />
+      {errorOf("durationMin") && (
+        <p className={styles.fieldError} role="alert">
+          {errorOf("durationMin")}
+        </p>
+      )}
+    </>
+  );
 
   return (
     <main className={styles.page}>
@@ -423,59 +494,9 @@ function CreateStudyForm({
               언제 만날까요?
             </h1>
             <p className={styles.band}>
-              {online
-                ? "참여자가 한 명이라도 생기면 일정과 회의 링크는 바꿀 수 없어요.\n비대면은 오늘부터 일주일 안의 날짜만 고를 수 있어요."
-                : "참여자가 한 명이라도 생기면 일정과 장소는 바꿀 수 없어요."}
+              참여자가 한 명이라도 생기면 일정과 장소는 바꿀 수 없어요.
             </p>
-            {date && minuteOfDay !== undefined && (
-              <p className={`${styles.picked} num`} aria-live="polite">
-                {pickedDateLabel(dates, date)} · {formatClock(minuteOfDay)}
-              </p>
-            )}
-            <DateSelect
-              label="날짜"
-              options={dates}
-              value={date}
-              onChange={(value) => {
-                setDate(value);
-                clear("startAt");
-              }}
-            />
-            <TimeSelect
-              label="시작 시각"
-              period={period}
-              hour12={hour12}
-              minute={minute}
-              minuteUnit={rules.startMinuteUnit}
-              onPeriodChange={setPeriod}
-              onHourChange={(value) => {
-                setHour12(value);
-                clear("startAt");
-              }}
-              onMinuteChange={setMinute}
-            />
-            {errorOf("startAt") && (
-              <p className={styles.fieldError} role="alert">
-                {errorOf("startAt")}
-              </p>
-            )}
-            <DurationPicker
-              label="진행 시간"
-              value={effectiveDuration}
-              min={rules.durationMinMinutes}
-              max={durationMax}
-              step={rules.durationMinuteUnit}
-              format={formatDuration}
-              onChange={(value) => {
-                setDuration(value);
-                clear("durationMin");
-              }}
-            />
-            {errorOf("durationMin") && (
-              <p className={styles.fieldError} role="alert">
-                {errorOf("durationMin")}
-              </p>
-            )}
+            {scheduleFields}
           </section>
         )}
 
@@ -533,8 +554,19 @@ function CreateStudyForm({
                 <p className={styles.help}>
                   {alwaysOpen
                     ? "날짜·정원 없이 계속 열어 두고, 원할 때 직접 닫아요."
-                    : "날짜·시간·정원을 정해요.\n그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요."}
+                    : "아래에서 날짜와 시간을 정하고, 다음 화면에서 정원을 정해요.\n그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요."}
                 </p>
+                {/* 정한 시간에만 열기를 고르면 그 자리에서 일시를 고른다 (2026-12-30 사용자 요청) */}
+                {!alwaysOpen && (
+                  <>
+                    {scheduleFields}
+                    <p className={styles.help}>
+                      비대면은 오늘부터 일주일 안의 날짜만 고를 수 있어요.
+                      {"\n"}참여자가 한 명이라도 생기면 일정과 회의 링크는 바꿀
+                      수 없어요.
+                    </p>
+                  </>
+                )}
                 {/* 닫히는 것은 우리 서비스의 공부방이고 회의방은 남는다 (2026-12-29 사용자 요청) */}
                 <p className={styles.help}>
                   닫히는 건 모두의 스터디의 공부방이에요.{"\n"}직접 만든
