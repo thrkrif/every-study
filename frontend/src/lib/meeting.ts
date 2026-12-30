@@ -178,6 +178,27 @@ export function leaveSeatText(code: string | null): string {
   return `공부를 마쳤다면, ${meetingRoomName(code)}에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 해당 스터디에 참여할 수 있어요.`;
 }
 
+/** 바깥 공간에서 다시 못 들어오게 막는 방법 (PRD 4.13). 디스코드는 추방하면 링크로 다시 들어와 차단을 쓴다 */
+const BLOCK_HOW: Record<string, string> = {
+  DISCORD: "디스코드에서 '차단'해 주세요.",
+  ZEP: "ZEP에서 '강퇴'해 주세요.",
+};
+
+/**
+ * 비대면 주최자에게 참여자 목록 아래에서 두 내보내기의 차이를 알린다 (PRD 4.13 v0.40).
+ * 모두의 스터디에서 내보내도 이미 받은 링크로 바깥 공간에는 다시 들어갈 수 있어, 그곳에서 막는 방법까지 쓴다
+ * (2026-12-30 사용자 요청)
+ */
+export function kickHintText(code: string | null): string {
+  const room = meetingRoomName(code);
+  return [
+    `${room}에서 방해하는 사람은 거기서 내보내 주세요.`,
+    "모두의 스터디에서 내보내면 채팅방에서도 내보내지고, 해당 스터디에 다시 들어올 수 없어요.",
+    `하지만 이미 받은 링크로 ${room}에는 다시 들어갈 수 있어요.`,
+    `막으려면 ${(code && BLOCK_HOW[code]) || "그곳에서도 내보내 주세요."}`,
+  ].join("\n");
+}
+
 /**
  * 시간을 정한 비대면 참여자에게 나가기 버튼 바로 위(휴대폰은 화면 아래 영역)에서 한 번 더 알리는 짧은 글.
  * 이 영역은 휴대폰 화면을 가려 한 줄로 줄였다 (PRD 4.14 v0.47)

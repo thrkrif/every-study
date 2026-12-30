@@ -3,6 +3,7 @@ import type { MeetingService } from "./api/meta";
 import {
   acceptingServices,
   leaveSeatText,
+  kickHintText,
   meetingCapacityNote,
   meetingEnterLabel,
   meetingRoomName,
@@ -162,6 +163,23 @@ describe("비대면 참여자 안내", () => {
     expect(roomLimitText("GOOGLE_MEET").split("\n")).toHaveLength(3);
     expect(leaveSeatText("DISCORD")).toBe(
       "공부를 마쳤다면, 디스코드 채널에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 해당 스터디에 참여할 수 있어요.",
+    );
+  });
+});
+
+describe("kickHintText", () => {
+  it("모두의 스터디에서 내보내도 이미 받은 링크로 돌아올 수 있어, 그 서비스에서 막는 방법을 마지막 줄에 쓴다 (2026-12-30)", () => {
+    expect(kickHintText("ZEP").split("\n")).toEqual([
+      "ZEP 스페이스에서 방해하는 사람은 거기서 내보내 주세요.",
+      "모두의 스터디에서 내보내면 채팅방에서도 내보내지고, 해당 스터디에 다시 들어올 수 없어요.",
+      "하지만 이미 받은 링크로 ZEP 스페이스에는 다시 들어갈 수 있어요.",
+      "막으려면 ZEP에서 '강퇴'해 주세요.",
+    ]);
+    expect(kickHintText("DISCORD")).toMatch(
+      /막으려면 디스코드에서 '차단'해 주세요\.$/,
+    );
+    expect(kickHintText("ZOOM")).toMatch(
+      /막으려면 그곳에서도 내보내 주세요\.$/,
     );
   });
 });

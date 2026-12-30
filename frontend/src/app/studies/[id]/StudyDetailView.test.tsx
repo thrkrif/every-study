@@ -810,9 +810,11 @@ describe("StudyDetailView", () => {
         expect(
           await screen.findByRole("button", { name: "방해꾼 내보내기" }),
         ).toBeInTheDocument();
+        // 두 내보내기의 차이와, 이미 받은 링크로 돌아올 수 있으니 디스코드에서 차단하라는 것까지 문장마다 줄을 바꿔 알린다 (2026-12-30)
         expect(
           screen.getByText(
-            /디스코드 채널에서 방해하는 사람은 거기서 내보내 주세요/,
+            "디스코드 채널에서 방해하는 사람은 거기서 내보내 주세요.\n모두의 스터디에서 내보내면 채팅방에서도 내보내지고, 해당 스터디에 다시 들어올 수 없어요.\n하지만 이미 받은 링크로 디스코드 채널에는 다시 들어갈 수 있어요.\n막으려면 디스코드에서 '차단'해 주세요.",
+            { normalizer: (text) => text },
           ),
         ).toBeInTheDocument();
       });
