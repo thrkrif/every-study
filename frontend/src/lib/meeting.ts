@@ -122,12 +122,61 @@ export function meetingCapacityNote(code: string | null): string | undefined {
 }
 
 /**
- * 시간을 정한 비대면 참여자에게. 회의방에서 나간 것은 우리 서비스가 알 수 없어 자리가 그대로 남으니,
- * 공부를 마치면 직접 나가기로 비워 달라고 한다. 상세 회의 칸과 참여 직후 카드가 함께 쓴다 (PRD 4.14 v0.46).
- * "회의방"만으로는 어느 방인지 알기 어려워 "화상 채팅방(디스코드, ZEP)"과 "모두의 스터디"로 나눠 쓴다 (2026-12-30 사용자 요청)
+ * 바깥 회의 공간의 이름. "회의방"은 모두의 스터디의 채팅방인지 디스코드·ZEP의 공간인지 모호해, 그 앱이 부르는
+ * 이름을 그대로 쓴다 (PRD 4.15 v0.48, 2026-12-30 사용자 결정). 우리 서비스 쪽은 "채팅방"·"공부방"이다.
  */
-export const LEAVE_SEAT_TEXT =
-  "공부를 마쳤다면, 화상 채팅방(디스코드, ZEP)에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 해당 스터디에 참여할 수 있어요.";
+const ROOM_NAMES: Record<string, string> = {
+  DISCORD: "디스코드 채널",
+  ZEP: "ZEP 스페이스",
+  // 더 받지 않는 서비스로 만든 예전 스터디 (PRD 4.2 v0.37·v0.43)
+  ZOOM: "줌 회의",
+  GOOGLE_MEET: "구글 미트 회의",
+};
+
+/** 서비스를 아직 모를 때(만들기 화면에서 서비스를 고르기 전) 쓰는 이름 */
+export const ANY_ROOM_NAME = "디스코드 채널이나 ZEP 스페이스";
+
+/** 들어가기 버튼에 쓰는 짧은 서비스 이름 */
+const ENTER_NAMES: Record<string, string> = {
+  DISCORD: "디스코드",
+  ZEP: "ZEP",
+  ZOOM: "줌",
+  GOOGLE_MEET: "구글 미트",
+};
+
+/** 서비스 코드 → 바깥 회의 공간 이름 (예: DISCORD → 디스코드 채널). 모르면 {@link ANY_ROOM_NAME} */
+export function meetingRoomName(code: string | null): string {
+  return (code && ROOM_NAMES[code]) || ANY_ROOM_NAME;
+}
+
+/** 회의 링크를 여는 버튼 이름 (예: 디스코드 들어가기) */
+export function meetingEnterLabel(code: string | null): string {
+  const name = code && ENTER_NAMES[code];
+  return name ? `${name} 들어가기` : "회의 들어가기";
+}
+
+/**
+ * 받침에 맞는 조사를 붙인다 (예: 디스코드 채널이, ZEP 스페이스가). 끝 글자가 한글이어야 맞다.
+ * 영어로 끝나는 말(예: ZEP)은 읽는 소리를 알 수 없어 받침이 없는 것으로 보니 쓰지 않는다.
+ * `pair` 는 "받침 있을 때/없을 때" 순서다: "이/가", "은/는", "을/를"
+ */
+export function withJosa(
+  word: string,
+  pair: "이/가" | "은/는" | "을/를",
+): string {
+  const [withBatchim, without] = pair.split("/");
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const hasBatchim = code >= 0 && code <= 11171 && code % 28 !== 0;
+  return word + (hasBatchim ? withBatchim : without);
+}
+
+/**
+ * 시간을 정한 비대면 참여자에게. 바깥 공간에서 나간 것은 우리 서비스가 알 수 없어 자리가 그대로 남으니,
+ * 공부를 마치면 직접 나가기로 비워 달라고 한다. 상세 회의 칸과 참여 직후 카드가 함께 쓴다 (PRD 4.14 v0.46)
+ */
+export function leaveSeatText(code: string | null): string {
+  return `공부를 마쳤다면, ${meetingRoomName(code)}에서 나갈 때 모두의 스터디에서도 '나가기'를 눌러 주세요.\n그래야 기다리는 사람이 해당 스터디에 참여할 수 있어요.`;
+}
 
 /**
  * 시간을 정한 비대면 참여자에게 나가기 버튼 바로 위(휴대폰은 화면 아래 영역)에서 한 번 더 알리는 짧은 글.
@@ -137,13 +186,14 @@ export const LEAVE_SEAT_REMINDER =
   "공부를 마쳤다면 모두의 스터디에서도 '나가기'를 눌러 주세요.";
 
 /**
- * 상시 공부방에서 주최자가 아닌 사람에게. 회의방 인원은 우리 서비스가 알 수 없어 꽉 찼을 수 있다 (PRD 4.15 v0.43).
+ * 상시 공부방에서 주최자가 아닌 사람에게. 바깥 공간의 인원은 우리 서비스가 알 수 없어 꽉 찼을 수 있다 (PRD 4.15 v0.43).
  * 서비스의 인원 한계가 있으면 함께 알린다. 상세 회의 칸과 참여 직후 카드가 함께 쓴다
  */
 export function roomLimitText(code: string | null): string {
+  const room = meetingRoomName(code);
   return [
-    "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.",
-    "그래서 회의방이 이미 꽉 찼을 수도 있어요.",
+    `${room}에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.`,
+    `그래서 ${withJosa(room, "이/가")} 이미 꽉 찼을 수도 있어요.`,
     meetingCapacityNote(code),
     "들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
   ]

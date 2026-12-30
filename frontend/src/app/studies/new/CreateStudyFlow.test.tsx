@@ -325,11 +325,11 @@ describe("CreateStudyFlow", () => {
       screen.getByText("링크 만드는 방법").closest("details"),
     ).not.toHaveAttribute("open");
     expect(screen.getByText("펼치기")).toBeInTheDocument();
-    // 누구나 들어오는 방이라 회의방에서 내보낼 권한을 확인하라고 띠에 알린다. 어느 서비스에나 맞는 말만 둔다 (2026-12-30)
+    // 누구나 들어오는 방이라 고른 서비스의 공간에서 내보낼 권한을 확인하라고 띠에 알린다 (PRD 4.15 v0.48)
     expect(
-      screen.getByText(/방해하는 사람은 회의방에서 막아야 해요/),
+      screen.getByText(/방해하는 사람은 디스코드 채널에서 막아야 해요/),
     ).toHaveTextContent(
-      "회의방에서 사람을 내보낼 수 있는 주최자 권한이 있는지 확인해 두세요.",
+      "그곳에서 사람을 내보낼 수 있는 주최자 권한이 있는지 확인해 두세요.",
     );
     expect(screen.queryByText(/음소거/)).not.toBeInTheDocument();
     // 디스코드는 추방이 아니라 차단을 쓰라는 말은 디스코드 링크 안내에만 있다
@@ -537,7 +537,13 @@ describe("CreateStudyFlow", () => {
     ).toBeGreaterThan(0);
     await user.selectOptions(select, "2026-11-20");
     await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "8시" });
-    // 닫히는 건 이 서비스의 공부방이고, 직접 만든 회의방은 직접 지워야 한다고 알린다
+    // 닫히는 건 이 서비스의 공부방이고, 직접 만든 디스코드 채널·ZEP 스페이스는 직접 지워야 한다고 알린다.
+    // 서비스를 고르기 전에는 둘 다 쓴다 (PRD 4.15 v0.48)
+    expect(
+      screen.getByText(/닫히는 건 모두의 스터디의 공부방이에요/),
+    ).toHaveTextContent(
+      "직접 만든 디스코드 채널이나 ZEP 스페이스는 그대로 남으니",
+    );
     expect(
       screen.getByText(/닫히는 건 모두의 스터디의 공부방이에요/),
     ).toHaveTextContent("필요 없으면 직접 지워 주세요.");

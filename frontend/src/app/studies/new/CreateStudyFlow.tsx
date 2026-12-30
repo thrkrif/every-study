@@ -23,8 +23,10 @@ import type { PlaceResult } from "@/lib/kakaoMap";
 import {
   acceptingServices,
   meetingGuide,
+  meetingRoomName,
   meetingServiceName,
   meetingServiceOf,
+  withJosa,
 } from "@/lib/meeting";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
@@ -192,6 +194,8 @@ function CreateStudyForm({
   const pickedServiceInfo = choosableServices.find(
     (service) => service.code === pickedService,
   );
+  // 바깥 회의 공간 이름. 서비스를 고르기 전에는 "디스코드 채널이나 ZEP 스페이스" (PRD 4.15 v0.48)
+  const room = meetingRoomName(pickedServiceInfo?.code ?? null);
 
   const clear = (key: string) =>
     setServerErrors((errors) => ({ ...errors, [key]: undefined }));
@@ -567,11 +571,10 @@ function CreateStudyForm({
                     </p>
                   </>
                 )}
-                {/* 닫히는 것은 우리 서비스의 공부방이고 회의방은 남는다 (2026-12-29 사용자 요청) */}
+                {/* 닫히는 것은 우리 서비스의 공부방이고 디스코드 채널·ZEP 스페이스는 남는다 (2026-12-29 사용자 요청).
+                    서비스를 고르면 그 이름으로, 고르기 전에는 둘 다 쓴다 (PRD 4.15 v0.48) */}
                 <p className={styles.help}>
-                  닫히는 건 모두의 스터디의 공부방이에요.{"\n"}직접 만든
-                  회의방(디스코드 채널 등)은 그대로 남으니, 필요 없으면 직접
-                  지워 주세요.
+                  {`닫히는 건 모두의 스터디의 공부방이에요.\n직접 만든 ${withJosa(room, "은/는")} 그대로 남으니, 필요 없으면 직접 지워 주세요.`}
                 </p>
                 <ChoiceChips
                   legend="회의 서비스"
@@ -621,9 +624,7 @@ function CreateStudyForm({
                     ? "날짜 없이 닫을 때까지 열려 있는 상시 공부방이에요.\n누구나 들어오고 나갈 수 있어요."
                     : "정한 시간 동안 누구나 들어오고 나갈 수 있는 공부방이에요."}
                   {/* 어느 서비스에나 맞는 말만 둔다. 서비스별 내보내는 방법은 링크 안내에 있다 (2026-12-30 사용자 요청) */}
-                  {
-                    "\n방해하는 사람은 회의방에서 막아야 해요.\n회의방에서 사람을 내보낼 수 있는 주최자 권한이 있는지 확인해 두세요."
-                  }
+                  {`\n방해하는 사람은 ${room}에서 막아야 해요.\n그곳에서 사람을 내보낼 수 있는 주최자 권한이 있는지 확인해 두세요.`}
                 </p>
               </>
             )}

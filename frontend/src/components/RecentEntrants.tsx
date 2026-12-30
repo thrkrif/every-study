@@ -7,6 +7,8 @@ type RecentEntrantsProps = {
   days?: number;
   /** 목록 행처럼 좁은 곳: 한 줄로 줄인다 */
   compact?: boolean;
+  /** 바깥 회의 공간 이름 (예: 디스코드 채널, `meetingRoomName`). 줄인 글에는 쓰지 않는다 */
+  roomName?: string;
 };
 
 /**
@@ -17,6 +19,7 @@ export function RecentEntrants({
   count,
   days,
   compact = false,
+  roomName = "회의 공간",
 }: RecentEntrantsProps) {
   // 하루는 날짜가 아니라 지금부터 24시간이라 "최근 24시간"으로 쓴다 (PRD 4.15 v0.47)
   const period = days === 1 ? "24시간" : `${days}일`;
@@ -24,8 +27,8 @@ export function RecentEntrants({
   const text = compact
     ? `${days ? `최근 ${period}` : "최근"} ${count}명 입장`
     : count === 0
-      ? `${span} 회의방에 들어온 사람이 없어요`
-      : `${span} ${count}명이 회의방에 들어왔어요`;
+      ? `${span} ${roomName}에 들어온 사람이 없어요`
+      : `${span} ${count}명이 ${roomName}에 들어왔어요`;
   return (
     <p
       className={`${styles.row} num`}
