@@ -43,7 +43,7 @@
     },
     {
       "type": "stat",
-      "title": "DAU",
+      "title": "DAU / 비로그인 방문자",
       "id": 2,
       "datasource": {
         "type": "prometheus",
@@ -62,7 +62,17 @@
             "uid": "${prom}"
           },
           "expr": "everystudy_users_active{period=\"day\"}",
+          "legendFormat": "회원",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "expr": "everystudy_visitors_anonymous",
+          "legendFormat": "비로그인",
+          "refId": "B"
         }
       ],
       "fieldConfig": {
@@ -81,7 +91,7 @@
         "graphMode": "area",
         "textMode": "auto"
       },
-      "description": "오늘(한국 날짜) 활동한 회원 수"
+      "description": "오늘(한국 날짜) 활동한 회원 수와, 오늘 들어온 비로그인 방문자 수(기기 기준 어림값. 같은 날 로그인한 기기는 빼고, IP 는 남기지 않는다. PLAN T-150)"
     },
     {
       "type": "stat",
