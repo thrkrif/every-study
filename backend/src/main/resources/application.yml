@@ -114,7 +114,7 @@ everystudy:
       # 아래 둘은 시간을 정한 비대면에만 쓴다. 상시 공부방은 날짜·정원이 없다 (PRD 4.15 v0.42)
       capacity-max: 10   # 시간을 정한 비대면의 정원 상한(주최자 포함, PRD 4.14 v0.35). 대면은 위 capacity-max
       openable-days: 6   # 시간을 정한 비대면의 개설·일정 수정 범위: 오늘부터 6일 뒤까지(PRD 4.2 v0.38)
-      recent-entry-days: 7        # 상시 공부방의 최근 입장 인원: 최근 며칠 동안 회의방에 들어간 사람을 세나 (PRD 4.15)
+      recent-entry-days: 1        # 상시 공부방의 최근 입장 인원: 최근 며칠 동안 회의방에 들어간 사람을 세나 (PRD 4.15 v0.47: 7일에서 하루로)
       always-open-list-limit: 20  # 목록 위 상시 공부방 묶음에 보이는 최대 개수 (PRD 4.15)
       meeting-services:
         - code: DISCORD
