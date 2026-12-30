@@ -602,7 +602,9 @@ describe("StudyDetailView", () => {
           (await screen.findAllByText("언제든 열려 있어요")).length,
         ).toBeGreaterThan(0);
         // 상시 공부방은 정원이 없어 나가기 안내를 두지 않는다 (2026-12-30 사용자 결정)
-        expect(screen.queryByText(/공부를 마치면 이 스터디에서도/)).toBeNull();
+        expect(
+          screen.queryByText(/공부를 마쳤다면 모두의 스터디에서도/),
+        ).toBeNull();
         expect(
           screen.queryByText(/화상 채팅방\(디스코드, ZEP\)에서 나갈 때/),
         ).toBeNull();
@@ -874,7 +876,7 @@ describe("StudyDetailView", () => {
         // 나가기 버튼 가까이에서도 한 줄로 한 번 더 알린다 (2026-12-30)
         expect(
           screen.getByText(
-            "공부를 마치면 이 스터디에서도 '나가기'를 눌러 주세요.",
+            "공부를 마쳤다면 모두의 스터디에서도 '나가기'를 눌러 주세요.",
           ),
         ).toHaveAttribute("role", "note");
         expect(
@@ -892,7 +894,9 @@ describe("StudyDetailView", () => {
         expect(
           screen.queryByText(/화상 채팅방\(디스코드, ZEP\)에서 나갈 때/),
         ).toBeNull();
-        expect(screen.queryByText(/공부를 마치면 이 스터디에서도/)).toBeNull();
+        expect(
+          screen.queryByText(/공부를 마쳤다면 모두의 스터디에서도/),
+        ).toBeNull();
         unmount();
 
         mockMember({ ...OPEN_ONLINE, myState: "NONE", meetingUrl: null });
