@@ -40,7 +40,9 @@ const META = {
         hosts: ["discord.gg", "discord.com"],
         retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
+      { code: "ZEP", name: "ZEP", hosts: ["zep.us"], retired: false },
+      // 줌은 v0.43에 뺐다. 이미 만든 스터디의 이름 표시에만 남는다
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: true },
     ],
   },
   regions: [
@@ -110,7 +112,7 @@ const fetchMock = vi.fn<typeof fetch>();
 let createResponse: () => Response;
 let sentBody: Record<string, unknown> | undefined;
 
-function renderFlow() {
+function renderFlow(initialKind?: "OFFLINE" | "ONLINE") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -118,6 +120,7 @@ function renderFlow() {
     <QueryClientProvider client={client}>
       <CreateStudyFlow
         now={() => NOW}
+        initialKind={initialKind}
         searchPlaces={async (keyword) =>
           keyword.includes("기흥") ? [OUTSIDE] : [CAFE]
         }
@@ -232,6 +235,19 @@ describe("CreateStudyFlow", () => {
     });
   });
 
+  it("상시 공부방 상세에서 비대면 스터디 만들기로 오면 진행 방식이 비대면으로 골라져 있다", async () => {
+    const user = userEvent.setup();
+    renderFlow("ONLINE");
+
+    await user.type(await screen.findByLabelText("제목"), "모각코");
+    await next(user);
+    await user.click(screen.getByRole("radio", { name: "취업준비" }));
+    await next(user);
+
+    expect(screen.getByRole("radio", { name: "비대면" })).toBeChecked();
+    expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
+  });
+
   it("비대면을 고르면 회의 서비스를 고르고 그 서비스의 안내로 링크를 받으며, 받지 않는 링크는 막는다", async () => {
     const user = userEvent.setup();
     renderFlow();
@@ -251,19 +267,26 @@ describe("CreateStudyFlow", () => {
       screen.getAllByText("회의 서비스를 골라 주세요.").length,
     ).toBeGreaterThan(0);
 
-    // 서비스를 고르면 그 서비스의 예시와 링크 받는 방법이 보인다
-    await user.click(screen.getByRole("radio", { name: "줌" }));
+    // 줌은 무료 회의가 40분마다 끊겨 더 받지 않는다 (PRD 4.2 v0.43)
+    expect(screen.queryByRole("radio", { name: "줌" })).not.toBeInTheDocument();
+    // 서비스를 고르면 그 서비스의 예시와 링크 받는 방법, 함께 들어올 수 있는 인원이 보인다 (PRD 4.15 v0.43)
+    await user.click(screen.getByRole("radio", { name: "ZEP" }));
     expect(screen.getByLabelText("회의 링크")).toHaveAttribute(
       "placeholder",
-      "https://zoom.us/j/회의번호",
+      "https://zep.us/play/스페이스코드",
     );
-    expect(screen.getByText(/개인 회의실/)).toBeInTheDocument();
+    expect(screen.getByText(/'초대 링크 복사'/)).toBeInTheDocument();
+    expect(
+      screen.getByText("ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요."),
+    ).toBeInTheDocument();
     await user.type(
       screen.getByLabelText("회의 링크"),
       "https://example.com/x",
     );
     await next(user);
-    expect(screen.getAllByText(/줌 링크가 아니에요/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/ZEP 링크가 아니에요/).length).toBeGreaterThan(
+      0,
+    );
 
     // 다른 서비스의 링크를 붙여 넣으면 그 서비스로 바뀐다
     await user.clear(screen.getByLabelText("회의 링크"));
@@ -274,6 +297,13 @@ describe("CreateStudyFlow", () => {
     expect(screen.getByRole("radio", { name: "디스코드" })).toBeChecked();
     // 계속 열려 있는 방이라 초대 링크를 만료되지 않게 만들라고 안내한다 (PRD 4.15)
     expect(screen.getAllByText(/만료되지 않음/).length).toBeGreaterThan(0);
+    // 디스코드는 카메라·화면 공유·음성만 쓸 때의 인원을 문장마다 줄을 바꿔 알린다
+    expect(
+      screen.getByText(
+        "디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.",
+        { normalizer: (text) => text },
+      ),
+    ).toBeInTheDocument();
     // 디스코드 화면 그림으로 링크 만드는 세 단계를 펼쳐 볼 수 있다 (톱니바퀴 → 초대·만들기 → 잔여 유효 기간)
     // 처음부터 펼쳐 두고, 제목 줄 오른쪽의 "접기"로 접고 "펼치기"로 다시 연다
     expect(screen.getByText("링크 만드는 방법")).toBeInTheDocument();

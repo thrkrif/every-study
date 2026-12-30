@@ -39,7 +39,7 @@ public record OnlineMeetingProperties(
      * @param code  저장·응답 코드 (예: {@code DISCORD})
      * @param name  화면 이름 (예: 디스코드)
      * @param hosts   받는 호스트 (예: {@code discord.gg}). 하위 도메인도 받는다
-     * @param retired 더 받지 않는 서비스. 새 링크로는 고를 수 없고, 이미 저장된 스터디의 이름 표시에만 쓴다 (PRD 4.2 v0.37: 구글 미트)
+     * @param retired 더 받지 않는 서비스. 새 링크로는 고를 수 없고, 이미 저장된 스터디의 이름 표시에만 쓴다 (PRD 4.2: 구글 미트 v0.37, 줌 v0.43)
      */
     public record MeetingService(
             @NotBlank String code,

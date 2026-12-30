@@ -259,19 +259,19 @@ class AlwaysOpenRoomIntegrationTest extends IntegrationTestSupport {
             long id = createRoom("모각코", "{");
             assertThat(join(id, member)).hasStatus(201);
 
-            assertThat(patch(id, "{\"meetingUrl\": \"https://zoom.us/j/123\"}"))
+            assertThat(patch(id, "{\"meetingUrl\": \"https://zep.us/play/room2\"}"))
                     .hasStatusOk()
                     .bodyJson()
                     .satisfies(json -> {
-                        assertThat(json).extractingPath("$.meetingUrl").isEqualTo("https://zoom.us/j/123");
-                        assertThat(json).extractingPath("$.meetingService").isEqualTo("ZOOM");
+                        assertThat(json).extractingPath("$.meetingUrl").isEqualTo("https://zep.us/play/room2");
+                        assertThat(json).extractingPath("$.meetingService").isEqualTo("ZEP");
                     });
             List<String> system = jdbc.queryForList(
                     "SELECT m.content FROM chat_message m JOIN chat_room r ON r.id = m.room_id"
                             + " WHERE r.study_id = ? AND m.kind = 'SYSTEM' ORDER BY m.id",
                     String.class,
                     id);
-            assertThat(system.getLast()).startsWith("회의 링크가 바뀌었어요").doesNotContain("zoom.us");
+            assertThat(system.getLast()).startsWith("회의 링크가 바뀌었어요").doesNotContain("zep.us");
         }
 
         @Test

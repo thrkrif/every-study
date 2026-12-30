@@ -13,7 +13,12 @@ import { StatusChip } from "@/components/StatusChip";
 import { StudyCover } from "@/components/StudyCover";
 import { isApiError } from "@/lib/api/errors";
 import { districtsOf } from "@/lib/api/meta";
-import { meetingServiceName, venueTags } from "@/lib/meeting";
+import {
+  meetingCapacityNote,
+  meetingServiceName,
+  venueTags,
+} from "@/lib/meeting";
+import { loginHref } from "@/lib/returnTo";
 import { fetchStudy, recordMeetingEntry } from "@/lib/api/studies";
 import { useMetaOptions, useSession } from "@/lib/session";
 import {
@@ -34,6 +39,9 @@ import { ShareStudyButton } from "./ShareStudyButton";
 import { StudyActions } from "./StudyActions";
 import styles from "./StudyDetailView.module.css";
 import venueStyles from "@/components/VenueTag.module.css";
+
+/** 진행 방식을 비대면으로 골라 둔 만들기 화면 (PRD 4.15 v0.43) */
+const CREATE_ONLINE_PATH = "/studies/new?kind=online";
 
 type DetailViewProps = {
   /** 주소의 id. 숫자가 아니면 없는 스터디로 본다 */
@@ -144,6 +152,15 @@ export function StudyDetailView({
   // 닫힌 상시 공부방(주최자가 닫음·파투·강제 종료)은 "열려 있어요"와 최근 입장 인원을 보이지 않는다
   const closedRoom = data.alwaysOpen && data.status !== "ACTIVE";
   const roomWhen = closedRoom ? "닫힌 공부방이에요" : "언제든 열려 있어요";
+  // 회의방 인원은 우리 서비스가 알 수 없다 (PRD 4.15 v0.43). 서비스의 인원 한계가 있으면 함께 알린다
+  const roomLimitText = [
+    "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.",
+    "그래서 회의방이 이미 꽉 찼을 수도 있어요.",
+    meetingCapacityNote(data.meetingService),
+    "들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
+  ]
+    .filter(Boolean)
+    .join("\n");
   // 회의방 들어가기: 새 창으로 링크를 열고, 기다리지 않고 입장을 남긴다. 다시 돌아오면 최근 입장 인원이 바뀌어 있다 (PRD 4.15)
   const enterMeeting = () => {
     recordMeetingEntry(data.id)
@@ -275,11 +292,29 @@ export function StudyDetailView({
                   참여가 확정되면 회의 링크가 보여요.
                 </p>
               )}
-              {data.alwaysOpen && !closedRoom && (
-                <p className={styles.sub}>
-                  지금 누가 있는지는 회의방에서 볼 수 있어요.
-                </p>
-              )}
+              {data.alwaysOpen &&
+                !closedRoom &&
+                (data.myState === "HOST" ? (
+                  <p className={styles.sub}>
+                    지금 누가 있는지는 회의방에서 볼 수 있어요.
+                  </p>
+                ) : (
+                  // 정원이 없어 참여는 되는데 회의방이 꽉 차 못 들어갈 수 있다. 직접 여는 길을 함께 보인다 (PRD 4.15 v0.43)
+                  <>
+                    <p className={styles.sub}>{roomLimitText}</p>
+                    <Link
+                      href={
+                        meId !== null
+                          ? CREATE_ONLINE_PATH
+                          : loginHref(CREATE_ONLINE_PATH)
+                      }
+                      className={buttonStyles.button}
+                      data-variant="secondary"
+                    >
+                      비대면 스터디 만들기
+                    </Link>
+                  </>
+                ))}
             </Section>
           )}
 
@@ -357,7 +392,7 @@ export function StudyDetailView({
                 내보냈어요.{"\n"}회의방에서도 막아 주세요.
                 <br />
                 디스코드는 &apos;추방&apos;하면 링크로 다시 들어올 수 있어
-                &apos;차단&apos;을, 줌은 &apos;참가자 제거&apos;를 쓰세요.
+                &apos;차단&apos;을, ZEP은 &apos;강퇴&apos;를 쓰세요.
               </p>
             )}
             {reportedMember && (
