@@ -601,6 +601,9 @@ describe("StudyDetailView", () => {
         expect(
           (await screen.findAllByText("언제든 열려 있어요")).length,
         ).toBeGreaterThan(0);
+        // 상시 공부방은 정원이 없어 나가기 안내를 두지 않는다 (2026-12-30 사용자 결정)
+        expect(screen.queryByText(/공부를 마치면 이 스터디에서도/)).toBeNull();
+        expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
         expect(
           screen.getAllByText("최근 7일 동안 3명이 회의방에 들어왔어요").length,
         ).toBeGreaterThan(0);
@@ -866,6 +869,12 @@ describe("StudyDetailView", () => {
           { normalizer: (text) => text },
         );
         expect(notice).toHaveAttribute("role", "note");
+        // 나가기 버튼 가까이에서도 한 줄로 한 번 더 알린다 (2026-12-30)
+        expect(
+          screen.getByText(
+            "공부를 마치면 이 스터디에서도 '나가기'를 눌러 주세요.",
+          ),
+        ).toHaveAttribute("role", "note");
         expect(
           screen.getAllByRole("button", { name: "나가기" }).length,
         ).toBeGreaterThan(0);
@@ -879,6 +888,7 @@ describe("StudyDetailView", () => {
         const { unmount } = renderDetail("1");
         await screen.findAllByRole("link", { name: "회의방 들어가기" });
         expect(screen.queryByText(/공부를 마치고 회의방에서/)).toBeNull();
+        expect(screen.queryByText(/공부를 마치면 이 스터디에서도/)).toBeNull();
         unmount();
 
         mockMember({ ...OPEN_ONLINE, myState: "NONE", meetingUrl: null });
