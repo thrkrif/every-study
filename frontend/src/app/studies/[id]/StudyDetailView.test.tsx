@@ -28,7 +28,9 @@ const META = {
         hosts: ["discord.gg", "discord.com"],
         retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
+      { code: "ZEP", name: "ZEP", hosts: ["zep.us"], retired: false },
+      // 줌은 v0.43에 뺐다. 이미 만든 스터디는 그대로 보이고 들어갈 수 있다
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: true },
     ],
   },
   regions: [
@@ -219,7 +221,8 @@ describe("StudyDetailView", () => {
     expect(
       await screen.findByRole("heading", { name: "회의" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/비대면 · 디스코드/).length).toBeGreaterThan(0);
+    // 회의 칸에는 "비대면 · 디스코드"를 다시 쓰지 않는다. 참여 조건 칩에 있다 (2026-12-30)
+    expect(screen.queryByText(/비대면 · 디스코드/)).not.toBeInTheDocument();
     expect(
       screen.getByText("참여가 확정되면 회의 링크가 보여요."),
     ).toBeInTheDocument();
@@ -599,10 +602,69 @@ describe("StudyDetailView", () => {
         expect(
           screen.getAllByText("최근 7일 동안 3명이 회의방에 들어왔어요").length,
         ).toBeGreaterThan(0);
-        expect(
-          screen.getByText("지금 누가 있는지는 회의방에서 볼 수 있어요."),
-        ).toBeInTheDocument();
         expect(screen.queryByRole("img", { name: /정원/ })).toBeNull();
+      });
+
+      it("회의방 인원은 알 수 없어 꽉 찼을 수 있다고 서비스의 인원 한계와 함께 알리고, 비대면 스터디 만들기를 보인다 (v0.43)", async () => {
+        mockMember(ALWAYS_OPEN);
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            "회의방에 지금 몇 명이 있는지는 모두의 스터디에서 알 수 없어요.\n그래서 회의방이 이미 꽉 찼을 수도 있어요.\n디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.\n들어가지 못하면 직접 비대면 스터디를 열 수 있어요.",
+            { normalizer: (text) => text },
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole("link", { name: "비대면 스터디 만들기" }),
+        ).toHaveAttribute("href", "/studies/new?kind=online");
+        expect(
+          screen.queryByText("지금 누가 있는지는 회의방에서 볼 수 있어요."),
+        ).toBeNull();
+      });
+
+      it("주최자에게는 인원 안내와 만들기 대신 지금 누가 있는지는 회의방에서 본다고 안내한다", async () => {
+        mockMember({ ...ALWAYS_OPEN, myState: "HOST" });
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            "지금 누가 있는지는 회의방에서 볼 수 있어요.",
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("link", { name: "비대면 스터디 만들기" }),
+        ).toBeNull();
+      });
+
+      it("비회원도 ZEP의 동시 10명 한계를 보고, 비대면 스터디 만들기는 로그인을 거쳐 간다", async () => {
+        fetchMock.mockImplementation(async (url) => {
+          const path = new URL(String(url)).pathname.replace("/api/v1", "");
+          if (path === "/me" || path === "/auth/refresh")
+            return json(401, { status: 401, code: "UNAUTHENTICATED" });
+          if (path === "/meta/options") return json(200, META);
+          if (path === "/studies/1")
+            return json(200, {
+              ...ALWAYS_OPEN,
+              meetingService: "ZEP",
+              meetingUrl: null,
+              myState: "NONE",
+            });
+          return json(404, { status: 404, code: "NOT_FOUND" });
+        });
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            /ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요\./,
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole("link", { name: "비대면 스터디 만들기" }),
+        ).toHaveAttribute(
+          "href",
+          `/login?next=${encodeURIComponent("/studies/new?kind=online")}`,
+        );
       });
 
       it("회의방 들어가기를 누르면 링크를 열면서 입장을 남긴다", async () => {
@@ -757,6 +819,45 @@ describe("StudyDetailView", () => {
         expect(screen.queryByText(/직전 이탈/)).not.toBeInTheDocument();
       });
 
+      it("참여자에게는 회의방에서만 나가면 인원이 그대로라 끝까지 못 하면 나가기로 자리를 비워 달라고 알리고, 버튼 이름도 나가기다 (2026-12-30)", async () => {
+        mockMember({
+          ...OPEN_ONLINE,
+          myState: "MEMBER",
+          host: { ...DETAIL.host, userId: 7, nickname: "주최자" },
+          members: [
+            { userId: 7, nickname: "주최자", trust: newcomer },
+            { userId: 9, nickname: "나", trust: newcomer },
+          ],
+        });
+        renderDetail("1");
+
+        expect(
+          await screen.findByText(
+            "회의방에서만 나가면 이 스터디의 인원은 그대로예요.\n끝까지 함께하지 못하면 기다리는 사람을 위해 '나가기'를 눌러 자리를 비워 주세요.\n자리가 나면 기다리는 사람에게 알려 드려요.",
+            { normalizer: (text) => text },
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.getAllByRole("button", { name: "나가기" }).length,
+        ).toBeGreaterThan(0);
+        expect(
+          screen.queryByRole("button", { name: "참여 취소" }),
+        ).not.toBeInTheDocument();
+      });
+
+      it("주최자와 참여하지 않은 사람에게는 자리 비우기 안내가 없다", async () => {
+        mockMember(OPEN_ONLINE);
+        const { unmount } = renderDetail("1");
+        await screen.findAllByRole("link", { name: "회의방 들어가기" });
+        expect(screen.queryByText(/회의방에서만 나가면/)).toBeNull();
+        unmount();
+
+        mockMember({ ...OPEN_ONLINE, myState: "NONE", meetingUrl: null });
+        renderDetail("1");
+        await screen.findByRole("button", { name: "참여하기" });
+        expect(screen.queryByText(/회의방에서만 나가면/)).toBeNull();
+      });
+
       it("열려 있으면 지금 열려 있음과 끝나는 시각까지 들어올 수 있다고 보인다", async () => {
         mockMember({ ...OPEN_ONLINE, myState: "NONE" });
         renderDetail("1");
@@ -802,6 +903,10 @@ describe("StudyDetailView", () => {
         ).toBeInTheDocument();
         // 디스코드는 추방하면 같은 링크로 다시 들어올 수 있어 차단을 쓰라고 한다 (PRD 4.13 v0.40)
         expect(screen.getByText(/'차단'을/)).toBeInTheDocument();
+        // ZEP은 강퇴를 쓰되, 로그인하지 않은 사람은 인터넷을 바꾸면 돌아올 수 있다고 알린다 (PRD 4.13 v0.44)
+        expect(screen.getByText(/'차단'을/)).toHaveTextContent(
+          "ZEP에서 로그인하지 않은 사람은 강퇴해도 인터넷을 바꾸면 다시 들어올 수 있어요.",
+        );
         expect(screen.queryByText(/초대 링크를 새로/)).not.toBeInTheDocument();
         expect(calls("DELETE", "/studies/1/members/10")).toHaveLength(1);
       });

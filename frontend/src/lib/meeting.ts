@@ -46,6 +46,10 @@ export type MeetingGuideStep = {
 export type MeetingGuide = {
   placeholder: string;
   howTo: string;
+  /** 한 회의방에 함께 들어올 수 있는 인원 (PRD 4.15 v0.43). 상세에서도 같은 글을 쓴다 */
+  capacity?: string;
+  /** 주최자가 미리 알아야 할 내보내는 방법과 그 서비스의 한계. 만들기·관리 화면에만 보인다 (PRD 4.13 v0.44) */
+  caution?: string;
   steps?: MeetingGuideStep[];
 };
 
@@ -54,6 +58,11 @@ const GUIDES: Record<string, MeetingGuide> = {
     placeholder: "https://discord.gg/초대코드",
     howTo:
       "공부방으로 쓸 채널의 초대 링크를 잔여 유효 기간 '만료되지 않음'으로 만들어 넣어 주세요.\n그대로 두면 정해진 기간(지금은 30일)이 지나 링크가 만료되고, 그 뒤로는 아무도 들어오지 못해요.",
+    // 카메라 25명·화면 공유 50명은 2026-12 디스코드 고객센터에서 확인했다. 음성만 쓰면 제한이 없다는 안내는 사용자 요청이다
+    capacity:
+      "디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.",
+    caution:
+      "디스코드는 '추방'하면 링크로 다시 들어올 수 있어 '차단'을 써야 해요.",
     // 디스코드 화면 이름을 그대로 쓴다 (2026-12-29 사용자가 보낸 화면)
     steps: [
       {
@@ -85,19 +94,19 @@ const GUIDES: Record<string, MeetingGuide> = {
       },
     ],
   },
-  ZOOM: {
-    placeholder: "https://zoom.us/j/회의번호",
-    howTo:
-      "줌의 개인 회의실(PMI) 초대 링크를 넣으면 계속 같은 방을 쓸 수 있어요.\n예약한 회의 링크는 나중에 만료될 수 있어요.",
-  },
   ZEP: {
     placeholder: "https://zep.us/play/스페이스코드",
     howTo:
       "ZEP 스페이스에서 '초대 링크 복사'로 받은 링크를 넣어 주세요.\n스페이스 주소는 계속 그대로예요.",
+    // 스페이스의 모든 맵을 합쳐 센다 (2026-12 ZEP 요금 안내 확인)
+    capacity: "ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요.",
+    // 비밀번호와 로그인한 사람만 받기는 유료다. 로그인하지 않은 사람은 강퇴하면 IP로 막는다 (2026-12 ZEP 호스트 설정 안내 확인, 사용자 요청)
+    caution:
+      "ZEP은 '강퇴'로 내보내요.\n무료 스페이스는 로그인 없이 링크만으로 들어오고, 비밀번호를 걸 수 없어요.\n로그인하지 않은 사람은 강퇴해도 인터넷(와이파이·데이터)을 바꾸면 다시 들어올 수 있어요.\n방해하는 사람을 확실히 막아야 한다면 계정으로 차단할 수 있는 디스코드가 나아요.",
   },
 };
 
-/** 서비스별 안내. 모르는 서비스면 첫 호스트로 예시만 만든다 */
+/** 서비스별 안내. 모르는 서비스면 첫 호스트로 예시만 만든다. 줌은 v0.43에 빼서 안내가 없다 */
 export function meetingGuide(service: MeetingService): MeetingGuide {
   return (
     GUIDES[service.code] ?? {
@@ -105,6 +114,11 @@ export function meetingGuide(service: MeetingService): MeetingGuide {
       howTo: `${service.name}의 https 링크를 넣어 주세요.`,
     }
   );
+}
+
+/** 그 서비스의 회의방에 함께 들어올 수 있는 인원 안내. 없으면 undefined (PRD 4.15 v0.43) */
+export function meetingCapacityNote(code: string | null): string | undefined {
+  return code ? GUIDES[code]?.capacity : undefined;
 }
 
 /** 서비스 코드 → 화면 이름 (예: DISCORD → 디스코드). 모르면 코드 그대로 */
@@ -116,7 +130,7 @@ export function meetingServiceName(
   return services.find((service) => service.code === code)?.name ?? code;
 }
 
-/** 받는 서비스 이름을 이어 쓴 안내 (예: "디스코드·줌") */
+/** 받는 서비스 이름을 이어 쓴 안내 (예: "디스코드·ZEP") */
 export function meetingServiceNames(
   services: readonly MeetingService[],
 ): string {

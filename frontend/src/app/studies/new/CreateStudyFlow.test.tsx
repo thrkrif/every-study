@@ -40,7 +40,9 @@ const META = {
         hosts: ["discord.gg", "discord.com"],
         retired: false,
       },
-      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: false },
+      { code: "ZEP", name: "ZEP", hosts: ["zep.us"], retired: false },
+      // 줌은 v0.43에 뺐다. 이미 만든 스터디의 이름 표시에만 남는다
+      { code: "ZOOM", name: "줌", hosts: ["zoom.us"], retired: true },
     ],
   },
   regions: [
@@ -110,7 +112,7 @@ const fetchMock = vi.fn<typeof fetch>();
 let createResponse: () => Response;
 let sentBody: Record<string, unknown> | undefined;
 
-function renderFlow() {
+function renderFlow(initialKind?: "OFFLINE" | "ONLINE") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -118,6 +120,7 @@ function renderFlow() {
     <QueryClientProvider client={client}>
       <CreateStudyFlow
         now={() => NOW}
+        initialKind={initialKind}
         searchPlaces={async (keyword) =>
           keyword.includes("기흥") ? [OUTSIDE] : [CAFE]
         }
@@ -232,6 +235,19 @@ describe("CreateStudyFlow", () => {
     });
   });
 
+  it("상시 공부방 상세에서 비대면 스터디 만들기로 오면 진행 방식이 비대면으로 골라져 있다", async () => {
+    const user = userEvent.setup();
+    renderFlow("ONLINE");
+
+    await user.type(await screen.findByLabelText("제목"), "모각코");
+    await next(user);
+    await user.click(screen.getByRole("radio", { name: "취업준비" }));
+    await next(user);
+
+    expect(screen.getByRole("radio", { name: "비대면" })).toBeChecked();
+    expect(screen.queryByLabelText("장소 검색")).not.toBeInTheDocument();
+  });
+
   it("비대면을 고르면 회의 서비스를 고르고 그 서비스의 안내로 링크를 받으며, 받지 않는 링크는 막는다", async () => {
     const user = userEvent.setup();
     renderFlow();
@@ -251,19 +267,35 @@ describe("CreateStudyFlow", () => {
       screen.getAllByText("회의 서비스를 골라 주세요.").length,
     ).toBeGreaterThan(0);
 
-    // 서비스를 고르면 그 서비스의 예시와 링크 받는 방법이 보인다
-    await user.click(screen.getByRole("radio", { name: "줌" }));
+    // 줌은 무료 회의가 40분마다 끊겨 더 받지 않는다 (PRD 4.2 v0.43)
+    expect(screen.queryByRole("radio", { name: "줌" })).not.toBeInTheDocument();
+    // 서비스를 고르면 그 서비스의 예시와 링크 받는 방법, 함께 들어올 수 있는 인원이 보인다 (PRD 4.15 v0.43)
+    await user.click(screen.getByRole("radio", { name: "ZEP" }));
     expect(screen.getByLabelText("회의 링크")).toHaveAttribute(
       "placeholder",
-      "https://zoom.us/j/회의번호",
+      "https://zep.us/play/스페이스코드",
     );
-    expect(screen.getByText(/개인 회의실/)).toBeInTheDocument();
+    expect(screen.getByText(/'초대 링크 복사'/)).toBeInTheDocument();
+    expect(
+      screen.getByText("ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요."),
+    ).toBeInTheDocument();
+    // ZEP을 고르면 디스코드의 추방·차단 안내는 없다
+    expect(screen.queryByText(/'추방'하면/)).not.toBeInTheDocument();
+    // 무료 스페이스는 로그인·비밀번호로 막을 수 없고, 로그인하지 않은 사람은 강퇴해도 돌아올 수 있다고 알린다 (PRD 4.13 v0.44)
+    expect(
+      screen.getByText(
+        "ZEP은 '강퇴'로 내보내요.\n무료 스페이스는 로그인 없이 링크만으로 들어오고, 비밀번호를 걸 수 없어요.\n로그인하지 않은 사람은 강퇴해도 인터넷(와이파이·데이터)을 바꾸면 다시 들어올 수 있어요.\n방해하는 사람을 확실히 막아야 한다면 계정으로 차단할 수 있는 디스코드가 나아요.",
+        { normalizer: (text) => text },
+      ),
+    ).toBeInTheDocument();
     await user.type(
       screen.getByLabelText("회의 링크"),
       "https://example.com/x",
     );
     await next(user);
-    expect(screen.getAllByText(/줌 링크가 아니에요/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/ZEP 링크가 아니에요/).length).toBeGreaterThan(
+      0,
+    );
 
     // 다른 서비스의 링크를 붙여 넣으면 그 서비스로 바뀐다
     await user.clear(screen.getByLabelText("회의 링크"));
@@ -274,6 +306,13 @@ describe("CreateStudyFlow", () => {
     expect(screen.getByRole("radio", { name: "디스코드" })).toBeChecked();
     // 계속 열려 있는 방이라 초대 링크를 만료되지 않게 만들라고 안내한다 (PRD 4.15)
     expect(screen.getAllByText(/만료되지 않음/).length).toBeGreaterThan(0);
+    // 디스코드는 카메라·화면 공유·음성만 쓸 때의 인원을 문장마다 줄을 바꿔 알린다
+    expect(
+      screen.getByText(
+        "디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.",
+        { normalizer: (text) => text },
+      ),
+    ).toBeInTheDocument();
     // 디스코드 화면 그림으로 링크 만드는 세 단계를 펼쳐 볼 수 있다 (톱니바퀴 → 초대·만들기 → 잔여 유효 기간)
     // 처음부터 펼쳐 두고, 제목 줄 오른쪽의 "접기"로 접고 "펼치기"로 다시 연다
     expect(screen.getByText("링크 만드는 방법")).toBeInTheDocument();
@@ -286,11 +325,19 @@ describe("CreateStudyFlow", () => {
       screen.getByText("링크 만드는 방법").closest("details"),
     ).not.toHaveAttribute("open");
     expect(screen.getByText("펼치기")).toBeInTheDocument();
-    // 누구나 들어오는 방이라 회의방의 주최자 권한을 켜 두고, 디스코드는 추방이 아니라 차단을 쓰라고 안내한다
+    // 누구나 들어오는 방이라 회의방에서 내보낼 권한을 확인하라고 띠에 알린다. 어느 서비스에나 맞는 말만 둔다 (2026-12-30)
     expect(
-      screen.getByText(/주최자\s*권한\(내보내기·차단·음소거\)/),
+      screen.getByText(/방해하는 사람은 회의방에서 막아야 해요/),
+    ).toHaveTextContent(
+      "회의방에서 사람을 내보낼 수 있는 주최자 권한이 있는지 확인해 두세요.",
+    );
+    expect(screen.queryByText(/음소거/)).not.toBeInTheDocument();
+    // 디스코드는 추방이 아니라 차단을 쓰라는 말은 디스코드 링크 안내에만 있다
+    expect(
+      screen.getByText(
+        "디스코드는 '추방'하면 링크로 다시 들어올 수 있어 '차단'을 써야 해요.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/'추방'하면 링크로 다시/)).toBeInTheDocument();
     await next(user);
     // 비대면은 날짜·정원 없는 상시 공부방이라 일시·정원 단계 없이 바로 확인으로 간다 (PRD 4.15)
     expect(
@@ -453,16 +500,15 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("button", { name: "이전" }));
     expect(screen.getByText("어떻게 만날까요?")).toBeInTheDocument();
 
-    // 시간을 정해 열면 일시·정원 단계가 돌아오고, 일주일 밖의 날짜는 오늘로 돌아간다
+    // 시간을 정해 열면 그 자리에 일시가 펼쳐지고 정원 단계가 돌아오며, 일주일 밖의 날짜는 오늘로 돌아간다
     await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
-    await next(user);
-    expect(screen.getByText("4/6")).toBeInTheDocument();
+    expect(screen.getByText("3/5")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "날짜" })).toHaveValue(
       "2026-11-18",
     );
   });
 
-  it("비대면에서 정한 시간에만 열기를 고르면 일시·정원을 정한다. 날짜는 일주일 안, 정원은 10명까지, 입장 기준은 없다 (PRD 4.15 v0.42)", async () => {
+  it("비대면에서 정한 시간에만 열기를 고르면 그 자리에서 일시를 고르고 다음 화면에서 정원을 정한다. 날짜는 일주일 안, 정원은 10명까지, 입장 기준은 없다 (PRD 4.15 v0.42)", async () => {
     const user = userEvent.setup();
     renderFlow();
 
@@ -471,12 +517,26 @@ describe("CreateStudyFlow", () => {
     await user.click(screen.getByRole("radio", { name: "취업준비" }));
     await next(user);
     await user.click(screen.getByRole("radio", { name: "비대면" }));
+    // 계속 열어 두기(기본)에는 일시가 없다
+    expect(
+      screen.queryByRole("combobox", { name: "날짜" }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "정한 시간에만 열기" }));
     expect(
       screen.getByText(
-        "날짜·시간·정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요.",
+        "아래에서 날짜와 시간을 정하고, 다음 화면에서 정원을 정해요. 그 시간에만 열리고, 끝나는 시각에 자동으로 닫혀요.",
       ),
     ).toBeInTheDocument();
+    // 칩을 고른 자리에 날짜·시작 시각·진행 시간이 바로 펼쳐진다 (2026-12-30 사용자 요청)
+    const select = screen.getByRole("combobox", { name: "날짜" });
+    expect(within(select).getAllByRole("option")).toHaveLength(7);
+    // 시작 시각을 고르지 않으면 넘어가지 못한다
+    await next(user);
+    expect(
+      screen.getAllByText("시작 시각을 골라 주세요.").length,
+    ).toBeGreaterThan(0);
+    await user.selectOptions(select, "2026-11-20");
+    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "8시" });
     // 닫히는 건 이 서비스의 공부방이고, 직접 만든 회의방은 직접 지워야 한다고 알린다
     expect(
       screen.getByText(/닫히는 건 모두의 스터디의 공부방이에요/),
@@ -491,12 +551,7 @@ describe("CreateStudyFlow", () => {
       screen.getByText(/참여자가 생기면 바꿀 수 없어요/),
     ).toBeInTheDocument();
     await next(user);
-
-    const select = screen.getByRole("combobox", { name: "날짜" });
-    expect(within(select).getAllByRole("option")).toHaveLength(7);
-    await user.selectOptions(select, "2026-11-20");
-    await pickWheel(user, "시작 시각", { "오전/오후": "오후", 시: "8시" });
-    await next(user);
+    expect(screen.getByText("4/5")).toBeInTheDocument();
 
     const more = screen.getByRole("button", {
       name: "정원 (나를 포함) 늘리기",
@@ -508,7 +563,7 @@ describe("CreateStudyFlow", () => {
     ).not.toBeInTheDocument();
     await next(user);
 
-    expect(screen.getByText("6/6")).toBeInTheDocument();
+    expect(screen.getByText("5/5")).toBeInTheDocument();
     expect(
       screen.getByText("11월 20일 (금) 오후 8:00 · 2시간"),
     ).toBeInTheDocument();

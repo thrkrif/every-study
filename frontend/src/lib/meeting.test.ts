@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MeetingService } from "./api/meta";
 import {
   acceptingServices,
+  meetingCapacityNote,
   meetingGuide,
   meetingServiceName,
   meetingServiceNames,
@@ -103,5 +104,30 @@ describe("meetingGuide", () => {
         retired: false,
       }).placeholder,
     ).toBe("https://new.example/...");
+  });
+});
+
+describe("meetingCapacityNote", () => {
+  it("디스코드·ZEP은 한 회의방에 함께 들어올 수 있는 인원을 알리고, 뺀 줌과 대면은 안내가 없다 (PRD 4.15 v0.43)", () => {
+    expect(meetingCapacityNote("ZEP")).toBe(
+      "ZEP 무료 스페이스는 동시에 10명까지 들어올 수 있어요.",
+    );
+    expect(meetingCapacityNote("DISCORD")).toBe(
+      "디스코드 음성 채널은 한 명이라도 카메라를 켜면 25명, 카메라 없이 화면 공유만 하면 50명까지 들어올 수 있어요.\n음성만 쓰면 인원 제한이 없어요.",
+    );
+    expect(meetingCapacityNote("ZOOM")).toBeUndefined();
+    expect(meetingCapacityNote(null)).toBeUndefined();
+  });
+});
+
+describe("meetingGuide caution", () => {
+  it("서비스마다 내보내는 방법을 알리고, ZEP은 무료 스페이스의 로그인·비밀번호·강퇴 한계도 알린다 (PRD 4.13 v0.44)", () => {
+    const zep = { code: "ZEP", name: "ZEP", hosts: ["zep.us"], retired: false };
+    expect(meetingGuide(zep).caution).toMatch(/^ZEP은 '강퇴'로 내보내요\.\n/);
+    expect(meetingGuide(zep).caution).toMatch(/비밀번호를 걸 수 없어요/);
+    expect(meetingGuide(zep).caution).toMatch(/강퇴해도/);
+    expect(meetingGuide(SERVICES[0]).caution).toBe(
+      "디스코드는 '추방'하면 링크로 다시 들어올 수 있어 '차단'을 써야 해요.",
+    );
   });
 });

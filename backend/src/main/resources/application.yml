@@ -120,13 +120,15 @@ everystudy:
         - code: DISCORD
           name: 디스코드
           hosts: [discord.gg, discord.com]
-        - code: ZOOM
-          name: 줌
-          hosts: [zoom.us]
         - code: ZEP
           name: ZEP
           hosts: [zep.us]
-        # 더 받지 않는다 (PRD 4.2 v0.37). 이미 만든 스터디의 이름 표시에만 남긴다
+        # 더 받지 않는다. 이미 만든 스터디의 이름 표시에만 남긴다
+        # 구글 미트는 PRD 4.2 v0.37, 줌은 v0.43(무료 회의가 40분마다 끊겨 오래 여는 공부방에 맞지 않는다)
+        - code: ZOOM
+          name: 줌
+          hosts: [zoom.us]
+          retired: true
         - code: GOOGLE_MEET
           name: 구글 미트
           hosts: [meet.google.com]
