@@ -24,6 +24,7 @@ status: confirmed
 | 패키지 구조, 모듈 간 의존 | [ADR-0003](adr/0003-modular-monolith.md) |
 | 정원·승계·락·멱등성 | [ADR-0004](adr/0004-concurrency-and-consistency.md) |
 | 채팅·알림·스케줄러 | [ADR-0005](adr/0005-realtime-notification-scheduling.md) |
+| 로컬에서 전체 서비스 띄우기 | [guides/local-run.md](guides/local-run.md) |
 | Git flow, 커밋·PR 규칙, 보안 가드(훅) | [`AGENTS.md`](../AGENTS.md) 와 [guides/agent-hooks.md](guides/agent-hooks.md) |
 
 <!-- harness:begin -->
